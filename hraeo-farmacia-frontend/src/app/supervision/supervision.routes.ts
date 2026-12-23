@@ -19,6 +19,10 @@ import { Responsables } from '../farmacia/responsables/responsables';
 import { ConsumoFuenteReporte } from './reportes/consumo-fuente';
 import { EntradasSalidasReporte } from './reportes/entradas-salidas';
 import { RecetasReporte } from './reportes/recetas-reporte';
+import { ProveedoresReporte } from './proveedores/proveedores-reporte';
+import { PartidasContrato } from './contratos/partidas-contrato';
+import { ContratosLista } from './contratos/contratos-lista';
+import { ConsumoContratos } from './contratos/consumo-contratos';
 
 export const SUPERVISION_ROUTES: Routes = [
   { path: '', component: PanelSupervision, canActivate: [roleGuard], data: { roles: ['SUPERVISION'] } },
@@ -70,6 +74,27 @@ export const SUPERVISION_ROUTES: Routes = [
       { path: 'consumo-fuente', component: ConsumoFuenteReporte },
       { path: 'entradas-salidas', component: EntradasSalidasReporte },
       { path: 'recetas', component: RecetasReporte },
+    ],
+  },
+  // Proveedores de medicinas con contratos y sanciones (módulo de SIGEPA).
+  {
+    path: 'proveedores',
+    component: SeccionSupervision,
+    canActivate: [roleGuard],
+    data: { roles: ['SUPERVISION'] },
+    children: [{ path: '', component: ProveedoresReporte }],
+  },
+  // Contratos (módulo de SIGEPA): partidas, contratos con sus condiciones de sanción y consumo.
+  {
+    path: 'contratos',
+    component: SeccionSupervision,
+    canActivate: [roleGuard],
+    data: { roles: ['SUPERVISION'] },
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: 'partidas' },
+      { path: 'partidas', component: PartidasContrato },
+      { path: 'lista', component: ContratosLista },
+      { path: 'consumo', component: ConsumoContratos },
     ],
   },
 ];

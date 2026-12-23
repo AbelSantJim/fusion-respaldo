@@ -30,6 +30,19 @@ export const SUPERVISION_MENU: ItemMenu[] = [
       { etiqueta: 'Responsables por clave', routerLink: '/supervision/farmacia/responsables' },
     ],
   },
+  // Proveedores de medicinas: contratos, pedidos y sanciones por atraso (módulo de SIGEPA).
+  { etiqueta: 'Proveedores', routerLink: '/supervision/proveedores', icono: 'abasto' },
+  {
+    // Contratos de SIGEPA: partidas, contratos (con condiciones de sanción) y consumo.
+    etiqueta: 'Contratos',
+    icono: 'reportes',
+    routerLink: '/supervision/contratos',
+    hijos: [
+      { etiqueta: 'Partidas de contrato', routerLink: '/supervision/contratos/partidas' },
+      { etiqueta: 'Contratos', routerLink: '/supervision/contratos/lista' },
+      { etiqueta: 'Consumo de contratos', routerLink: '/supervision/contratos/consumo' },
+    ],
+  },
   {
     // HU62–HU69: reportes de auditoría.
     etiqueta: 'Auditoría',
