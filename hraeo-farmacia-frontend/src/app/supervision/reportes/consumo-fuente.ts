@@ -1,7 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { AREAS_ENTREGA, AuditoriaApi, ConsumoFuente, SIN_FUENTE, mesActual, periodoTexto } from './auditoria-api';
+import { AREAS_ENTREGA, AuditoriaApi, ConsumoFuente, SIN_FUENTE, mesActual, periodoTexto, filtroGuardado } from './auditoria-api';
 import { Columna, Fila, TablaReporte } from './tabla-reporte';
 
 type Agrupar = 'DETALLE' | 'FUENTE' | 'CLAVE' | 'AREA';
@@ -17,7 +17,7 @@ type Agrupar = 'DETALLE' | 'FUENTE' | 'CLAVE' | 'AREA';
       <h1>Consumo por fuente de financiamiento</h1>
       <p>Piezas que Farmacia entregó (menos lo devuelto) según la fuente de cada lote: FONSABI y su subfondo, Entrada UNOPS,
         compra del hospital, traspaso IMSS u otra donación. El recorrido completo de un lote, de Almacén al paciente, está en
-        <a routerLink="/supervision/farmacia/trazabilidad">Trazabilidad</a>.</p>
+        <a routerLink="/supervision/auditoria/trazabilidad">Trazabilidad</a>.</p>
     </header>
 
     @if (sinFuente() > 0) {
@@ -59,10 +59,10 @@ export class ConsumoFuenteReporte {
   readonly areas = Object.entries(AREAS_ENTREGA);
   readonly desde = signal(mesActual().desde);
   readonly hasta = signal(mesActual().hasta);
-  readonly area = signal('');
+  readonly area = filtroGuardado('consumo-fuente', 'area', '');
   readonly clave = signal('');
-  readonly fuente = signal('');
-  readonly agrupar = signal<Agrupar>('DETALLE');
+  readonly fuente = filtroGuardado('consumo-fuente', 'fuente', '');
+  readonly agrupar = filtroGuardado<Agrupar>('consumo-fuente', 'agrupar', 'DETALLE');
   readonly datos = signal<ConsumoFuente[]>([]);
   readonly cargando = signal(false);
   readonly error = signal('');

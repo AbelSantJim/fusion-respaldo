@@ -543,7 +543,7 @@ public class ServicioSincronizacionIntelisis {
 
     /** Pedidos a proveedor del almacen principal (pendientes, concluidos y cancelados) del periodo. */
     private Collection<Object[]> leerPedidos(JdbcTemplate intelisis, LocalDate desde) {
-        // Empresa, fecha requerida, conclusión y procedimiento: los usa el cálculo de sanciones (SIGEPA, V89).
+        // Empresa, fecha requerida, conclusión y procedimiento: los usa el cálculo de sanciones (SIGEPA, V96).
         String sql = "SELECT c.ID, c.MovID, c.Estatus, c.FechaEmision, c.FechaEntrega, c.FechaCancelacion, c.Proveedor, c.ContratoID, "
                 + "c.NoContratoInterno, c.Referencia, LTRIM(RTRIM(c.Empresa)), c.FechaRequerida, c.FechaConclusion, "
                 + "NULLIF(LTRIM(RTRIM(c.NoProcedimiento)), ''), CAST(c.Importe AS DECIMAL(19, 4)), "
@@ -554,7 +554,7 @@ public class ServicioSincronizacionIntelisis {
         Map<Integer, Object[]> filas = new LinkedHashMap<>();
         intelisis.query(sql, rs -> {
             int id = rs.getInt(1);
-            // Un pedido SINAFECTAR puede no tener folio todavía (V92: mov_id admite NULL; Almacén no lo copia).
+            // Un pedido SINAFECTAR puede no tener folio todavía (V99: mov_id admite NULL; Almacén no lo copia).
             filas.putIfAbsent(id, new Object[]{
                     id, texto(rs, 2, 20), texto(rs, 3, 15), fecha(rs, 4), fecha(rs, 5), rs.getTimestamp(6),
                     texto(rs, 7, 20), entero(texto(rs, 8, 20)), texto(rs, 9, 60), texto(rs, 10, 100),
@@ -566,11 +566,11 @@ public class ServicioSincronizacionIntelisis {
 
     /**
      * Pedidos que se copian: de cualquier estatus (PENDIENTE, CONCLUIDO, CANCELADO, SINAFECTAR...), como la pantalla de
-     * Pedidos de SIGEPA (V92). Almacén sigue tomando solo PENDIENTE, CONCLUIDO y CANCELADO (ver actualizarPedidosHaero).
+     * Pedidos de SIGEPA (V99). Almacén sigue tomando solo PENDIENTE, CONCLUIDO y CANCELADO (ver actualizarPedidosHaero).
      */
     private static final String PEDIDO_CON_ESTATUS = "ISNULL(c.Estatus, '') <> ''";
 
-    /** Estatus de intelisis_pedido que ve Almacén: los de siempre, antes de V92. */
+    /** Estatus de intelisis_pedido que ve Almacén: los de siempre, antes de V99. */
     public static final String ESTATUS_ALMACEN = "('PENDIENTE', 'CONCLUIDO', 'CANCELADO')";
 
     /** Movimientos de Compra que son una bolsa de contrato (cada uno es un periodo con mínimos y máximos). */
@@ -616,7 +616,7 @@ public class ServicioSincronizacionIntelisis {
     }
 
     /**
-     * Bolsas de contrato (SIGEPA, V89): las de los ejercicios del periodo y las que consumen los pedidos leídos, con
+     * Bolsas de contrato (SIGEPA, V96): las de los ejercicios del periodo y las que consumen los pedidos leídos, con
      * cualquier estatus (la consulta decide cuáles cuenta).
      */
     private Collection<Object[]> leerContratos(JdbcTemplate intelisis, LocalDate desde) {
@@ -641,8 +641,8 @@ public class ServicioSincronizacionIntelisis {
 
     /**
      * Renglones de esas bolsas que son de farmacia o almacén (mismo criterio que la pantalla de Contratos de SIGEPA),
-     * con la descripción y el CUCOP del artículo (V90) y lo pedido y recibido por pedidos que no se copian a
-     * intelisis_pedido_partida (V91, ver leerPedidosNoCopiados).
+     * con la descripción y el CUCOP del artículo (V97) y lo pedido y recibido por pedidos que no se copian a
+     * intelisis_pedido_partida (V98, ver leerPedidosNoCopiados).
      */
     private Collection<Object[]> leerPartidasContrato(JdbcTemplate intelisis, LocalDate desde) {
         String sql = """
@@ -729,9 +729,9 @@ public class ServicioSincronizacionIntelisis {
     }
 
     /**
-     * Renglones de entradas CONCLUIDAS (de cualquier movimiento) aplicados a los pedidos leídos (SIGEPA, V89): lo
+     * Renglones de entradas CONCLUIDAS (de cualquier movimiento) aplicados a los pedidos leídos (SIGEPA, V96): lo
      * recibido de cada pedido. Si el folio del pedido está repetido en Intelisis, gana el no cancelado. no_factura
-     * (V93): la factura de la entrada, para el oficio de sanción.
+     * (V100): la factura de la entrada, para el oficio de sanción.
      */
     private Collection<Object[]> leerEntradasPedido(JdbcTemplate intelisis, LocalDate desde) {
         String sql = """
@@ -763,7 +763,7 @@ public class ServicioSincronizacionIntelisis {
     }
 
     /**
-     * Lotes de los renglones de entrada leídos (V92): SerieLoteMov del módulo COMS, de cualquier movimiento de entrada.
+     * Lotes de los renglones de entrada leídos (V99): SerieLoteMov del módulo COMS, de cualquier movimiento de entrada.
      * Se leen los de las entradas concluidas del periodo y se quedan solo los de renglones aplicados a pedidos copiados.
      * Un mismo lote puede venir en varias filas del renglón: se suman.
      */
@@ -804,7 +804,7 @@ public class ServicioSincronizacionIntelisis {
     }
 
     /**
-     * Garantías de cumplimiento (tabla Contrato de Intelisis) de los contratos de los pedidos del periodo (V92), con el
+     * Garantías de cumplimiento (tabla Contrato de Intelisis) de los contratos de los pedidos del periodo (V99), con el
      * monto del contrato: Σ máximo × costo de sus bolsas vigentes o concluidas. Mismo criterio que SIGEPA.
      */
     private Collection<Object[]> leerGarantias(JdbcTemplate intelisis, LocalDate desde) {
@@ -1087,7 +1087,7 @@ public class ServicioSincronizacionIntelisis {
                   AND EXISTS (SELECT 1 FROM intelisis_pedido_partida pp JOIN medicamento m ON m.clave = pp.clave
                               WHERE pp.compra_id = p.compra_id);
 
-                -- intelisis_pedido_partida trae un renglón por fila (V89); aquí se suman por clave, como antes.
+                -- intelisis_pedido_partida trae un renglón por fila (V96); aquí se suman por clave, como antes.
                 SELECT pp.compra_id, pp.clave, MAX(pp.cucop) AS cucop, SUM(pp.cantidad) AS cantidad,
                        SUM(pp.pendiente) AS pendiente, SUM(pp.cancelada) AS cancelada,
                        MAX(pp.orden_suministro) AS orden_suministro

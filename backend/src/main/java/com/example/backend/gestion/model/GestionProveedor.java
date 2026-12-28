@@ -2,7 +2,7 @@ package com.example.backend.gestion.model;
 
 import java.time.LocalDateTime;
 
-/** Proveedores capturados en la plataforma (origen SISTEMA, tabla proveedor_sistema, V95). */
+/** Proveedores capturados en la plataforma (origen SISTEMA, tabla proveedor_sistema, V102). */
 public final class GestionProveedor {
 
     private GestionProveedor() {}

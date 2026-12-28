@@ -1,3 +1,4 @@
+import { CartaCanje } from './reportes/carta-canje';
 import { Routes } from '@angular/router';
 import { PanelSupervision } from './panel-supervision/panel-supervision';
 import { AlertasSupervision } from './alertas/alertas-supervision';
@@ -34,6 +35,18 @@ import { ContratosGestionComponent } from './gestion/contratos-gestion/contratos
 import { PedidoEditorComponent } from './gestion/pedido-editor/pedido-editor.component';
 import { CorreosComponent } from './correos/correos.component';
 import { ProveedoresPropiosComponent } from './gestion/proveedores-propios/proveedores-propios.component';
+import { AbastoReporte } from './reportes/abasto-reporte';
+import { CaducadosReporte } from './reportes/caducados-reporte';
+import { Bitacora } from './reportes/bitacora';
+import { AlertasAuditoria } from './reportes/alertas-auditoria';
+import { ErroresQuimicos } from './reportes/errores-quimicos';
+import { FichaQuimico } from './reportes/ficha-quimico';
+import { InventarioAuditoria } from './reportes/inventario-auditoria';
+import { ResponsablesAuditoria } from './reportes/responsables-auditoria';
+import { DatosCompra } from './reportes/datos-compra';
+import { ReportesInstituto } from './reportes/reportes-instituto';
+import { InventarioGenerico } from './reportes/inventario-generico';
+import { RecetasClaveReporte } from './reportes/recetas-clave';
 
 export const SUPERVISION_ROUTES: Routes = [
   { path: '', component: PanelSupervision, canActivate: [roleGuard], data: { roles: ['SUPERVISION'] } },
@@ -75,6 +88,7 @@ export const SUPERVISION_ROUTES: Routes = [
     ],
   },
   // HU62–HU69: reportes de auditoría.
+  { path: 'auditoria/trazabilidad', component: Trazabilidad, canActivate: [roleGuard], data: { roles: ['SUPERVISION'] } },
   {
     path: 'auditoria',
     component: SeccionSupervision,
@@ -85,6 +99,29 @@ export const SUPERVISION_ROUTES: Routes = [
       { path: 'consumo-fuente', component: ConsumoFuenteReporte },
       { path: 'entradas-salidas', component: EntradasSalidasReporte },
       { path: 'recetas', component: RecetasReporte },
+      { path: 'abasto', component: AbastoReporte },
+      { path: 'caducados', component: CaducadosReporte },
+      { path: 'bitacora', component: Bitacora },
+      { path: 'alertas', component: AlertasAuditoria },
+      { path: 'errores', component: ErroresQuimicos },
+      { path: 'ficha', component: FichaQuimico },
+      { path: 'responsables', component: ResponsablesAuditoria },
+      { path: 'inventario', component: InventarioAuditoria },
+    ],
+  },
+  // HU67–HU71: Transparencia y carta canje.
+  {
+    path: 'transparencia',
+    component: SeccionSupervision,
+    canActivate: [roleGuard],
+    data: { roles: ['SUPERVISION'] },
+    children: [
+      { path: '', pathMatch: 'full', redirectTo: 'datos-compra' },
+      { path: 'datos-compra', component: DatosCompra },
+      { path: 'instituto', component: ReportesInstituto },
+      { path: 'inventario', component: InventarioGenerico },
+      { path: 'recetas', component: RecetasClaveReporte },
+      { path: 'carta-canje', component: CartaCanje },
     ],
   },
   // Proveedores de medicinas con contratos y sanciones (módulo de SIGEPA).

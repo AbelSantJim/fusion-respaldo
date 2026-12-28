@@ -25,7 +25,7 @@ import java.util.Set;
 /**
  * Pedidos a proveedor de medicinas (módulo de SIGEPA integrado a SICOMED): listado con semáforo de entrega y filtros,
  * detalle con medicinas y lotes recibidos, calendario de entregas y el resumen de sanciones. Solo lee las copias de
- * Intelisis (v_pedido, v_pedido_partida, intelisis_entrada_pedido y sus lotes, V92). El id de cada
+ * Intelisis (v_pedido, v_pedido_partida, intelisis_entrada_pedido y sus lotes, V99). El id de cada
  * pedido es su compra_id de Intelisis.
  */
 @Service
@@ -69,7 +69,7 @@ public class ServicioPedidosProveedor {
 
     /**
      * Entregado parcialmente: pendiente (no concluido, cancelado ni sin afectar), con algo recibido y con al menos un
-     * renglón al que aún le falta (vista v_pedido_partida_recibido, V90).
+     * renglón al que aún le falta (vista v_pedido_partida_recibido, V97).
      */
     private static final String PARCIAL = """
             p.estatus NOT IN ('CONCLUIDO', 'CANCELADO', 'SINAFECTAR')

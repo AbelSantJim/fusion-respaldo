@@ -21,7 +21,7 @@ import com.example.backend.rescision.service.RescisionService;
 import com.example.backend.seguimiento.model.Pagina;
 
 /**
- * Rescisión de contratos (módulo de SIGEPA, V94), pantalla de Farmacia en Supervisión: faltas por contrato, su
+ * Rescisión de contratos (módulo de SIGEPA, V101), pantalla de Farmacia en Supervisión: faltas por contrato, su
  * evidencia y el trámite. Los pasos quedan a nombre del usuario de la sesión.
  */
 @RestController

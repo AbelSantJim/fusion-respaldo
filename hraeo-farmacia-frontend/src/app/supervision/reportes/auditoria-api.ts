@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { Injectable, WritableSignal, effect, inject, signal } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_BASE_URL } from '../../api-config';
 import { Session } from '../../auth/session';
@@ -15,7 +15,7 @@ export const SIN_FUENTE = 'Sin fuente identificada';
 
 export interface ConsumoFuente { clave: string; descripcion: string; area: string; fuente: string; piezas: number; lotes: number }
 
-/** Reportes de Supervisión (/api/supervision): solo consultas (GET). */
+/** Reportes de Supervisión (/api/supervision). Lo único que se escribe es la carta canje (HU70, HU71). */
 @Injectable({ providedIn: 'root' })
 export class AuditoriaApi {
   private readonly http = inject(HttpClient);
@@ -26,6 +26,19 @@ export class AuditoriaApi {
     return this.http.get<T>(`${API_BASE_URL}/supervision/${ruta}`, {
       headers: { Authorization: `Bearer ${this.session.obtenerToken()}` },
       params: limpios,
+    });
+  }
+
+  /** POST o PUT con JSON, o con un archivo (campo "documento"). */
+  enviar<T>(metodo: 'POST' | 'PUT', ruta: string, cuerpo: object | File): Observable<T> {
+    let datos: object | FormData = cuerpo;
+    if (cuerpo instanceof File) {
+      datos = new FormData();
+      (datos as FormData).append('documento', cuerpo);
+    }
+    return this.http.request<T>(metodo, `${API_BASE_URL}/supervision/${ruta}`, {
+      headers: { Authorization: `Bearer ${this.session.obtenerToken()}` },
+      body: datos,
     });
   }
 }
@@ -40,4 +53,20 @@ export function mesActual(): { desde: string; hasta: string } {
 export function periodoTexto(desde: string, hasta: string): string {
   const f = (d: string) => d.split('-').reverse().join('/');
   return `Del ${f(desde)} al ${f(hasta)}`;
+}
+
+/**
+ * HU72: un filtro del reporte que se recuerda para la próxima vez (en esta computadora y para este usuario).
+ * Las fechas y las claves no se guardan: cada consulta las cambia.
+ */
+export function filtroGuardado<T>(reporte: string, filtro: string, inicial: T): WritableSignal<T> {
+  const clave = `reporte.${inject(Session).usuarioActual()?.nombreUsuario ?? ''}.${reporte}.${filtro}`;
+  let valor = inicial;
+  try {
+    const leido = localStorage.getItem(clave);
+    if (leido !== null) valor = JSON.parse(leido) as T;
+  } catch { /* si no se puede leer, el valor de siempre */ }
+  const s = signal<T>(valor);
+  effect(() => localStorage.setItem(clave, JSON.stringify(s())));
+  return s;
 }

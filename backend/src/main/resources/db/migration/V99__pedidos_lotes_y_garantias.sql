@@ -9,7 +9,7 @@ ALTER TABLE intelisis_pedido ADD proyecto VARCHAR(50) NULL;
 ALTER TABLE intelisis_pedido ADD tipo_licitacion VARCHAR(50) NULL;
 ALTER TABLE intelisis_pedido ALTER COLUMN mov_id VARCHAR(20) NULL;
 
--- 2) Descripción de cada renglón de pedido (Art.Descripcion1), igual que en intelisis_contrato_partida (V90).
+-- 2) Descripción de cada renglón de pedido (Art.Descripcion1), igual que en intelisis_contrato_partida (V97).
 ALTER TABLE intelisis_pedido_partida ADD descripcion VARCHAR(500) NULL;
 GO
 

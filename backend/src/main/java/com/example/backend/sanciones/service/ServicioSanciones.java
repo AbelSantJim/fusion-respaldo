@@ -38,8 +38,8 @@ import java.util.Set;
 /**
  * Sanciones de pedidos atrasados (módulo de SIGEPA): pena convencional y deducción (ver {@link CalculadoraSanciones}).
  * La plataforma solo las reporta; nada se guarda: se calcula en cada consulta con la fecha del servidor. Lee las copias
- * de Intelisis (intelisis_*), las condiciones por contrato (V90), los parámetros y los días inhábiles (V89) y las
- * decisiones de Farmacia sobre cada orden de suministro (V93). Lo usan Proveedores, Pedidos y Seguimiento de sanciones.
+ * de Intelisis (intelisis_*), las condiciones por contrato (V97), los parámetros y los días inhábiles (V96) y las
+ * decisiones de Farmacia sobre cada orden de suministro (V100). Lo usan Proveedores, Pedidos y Seguimiento de sanciones.
  * <p>
  * Flujo de Farmacia (15/12/2026): la sanción corre desde el día siguiente a la fecha límite natural (fecha requerida
  * + 15) y se cobran como máximo los días del contrato (4 si no tiene). El día siguiente es el de decisión: de cada orden

@@ -26,7 +26,7 @@ import static com.example.backend.contratos.service.ServicioPartidasContrato.ent
 import static com.example.backend.contratos.service.ServicioPartidasContrato.fecha;
 
 /**
- * Consumo de contratos (módulo de Contratos de SIGEPA, V90): lo recibido contra los mínimos y máximos de cada bolsa, solo
+ * Consumo de contratos (módulo de Contratos de SIGEPA, V97): lo recibido contra los mínimos y máximos de cada bolsa, solo
  * de medicinas (partida 25301). Dos vistas: por periodo (cada bolsa por separado, sin sumar años) y por contrato (número +
  * proveedor, con todas sus bolsas sumadas, como el Excel de seguimiento). El consumo es solo lo recibido (entradas
  * concluidas); lo en tránsito se muestra aparte y no cuenta.

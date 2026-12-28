@@ -22,10 +22,10 @@ import com.example.backend.rescision.model.SancionContrato;
 import com.example.backend.seguimiento.model.EtapaSancion;
 
 /**
- * Rescisión de contratos (módulo de SIGEPA, V94): las faltas de cada contrato (vista v_falta_orden_suministro), sus
+ * Rescisión de contratos (módulo de SIGEPA, V101): las faltas de cada contrato (vista v_falta_orden_suministro), sus
  * sanciones (sancion_expediente) y el trámite (rescision_contrato, rescision_evento y rescision_falta).
  *
- * El contrato es empresa + proveedor + número (NoContratoInterno), como en contrato_condicion_sancion (V90). Viaja como
+ * El contrato es empresa + proveedor + número (NoContratoInterno), como en contrato_condicion_sancion (V97). Viaja como
  * una sola clave de texto, empresa|proveedor|número ({@link Contrato#clave()}).
  */
 @Repository

@@ -7,7 +7,7 @@ import java.util.List;
 
 /**
  * Gestión (alta, cambio y baja) de contratos, como en SIGEPA (PR #32). origen: 'ERP' = de Intelisis, solo lectura;
- * 'SISTEMA' = capturado en la plataforma (contrato_sistema, V95).
+ * 'SISTEMA' = capturado en la plataforma (contrato_sistema, V102).
  *
  * Diferencia con SIGEPA: el contrato se identifica con clave = empresa|proveedor|número (en Intelisis no hay un id
  * estable) y la medicina con su clave del catálogo. Un contrato propio además tiene id (el de contrato_sistema).

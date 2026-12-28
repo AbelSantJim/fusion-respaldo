@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 import java.util.List;
 
 /**
- * Garantía de cumplimiento del contrato (tabla Contrato de Intelisis, V92). La pena convencional acumulada de todos los
+ * Garantía de cumplimiento del contrato (tabla Contrato de Intelisis, V99). La pena convencional acumulada de todos los
  * pedidos del contrato no debe exceder la garantía (sin IVA). La plataforma no recorta montos: solo muestra si se excede.
  *
  * @param montoContrato     Σ máximo × costo de todas las bolsas del contrato, sin IVA

@@ -39,7 +39,7 @@ public final class CalculadoraSanciones {
      * Una clave de una orden de suministro del pedido. importe = Σ cantidad × costo sin lo cancelado. montoMaximo:
      * máximo × costo del renglón de la bolsa que consume (null si no apunta a una bolsa); solo se muestra.
      * ordenSuministro: '' si los renglones no la tienen capturada. cancelada: Farmacia canceló su orden de suministro
-     * (Seguimiento de sanciones, V93): va al oficio de cancelación, no al de atraso. enOficio: cancelada que ya salió en
+     * (Seguimiento de sanciones, V100): va al oficio de cancelación, no al de atraso. enOficio: cancelada que ya salió en
      * un oficio de cancelación.
      */
     public record Clave(String clave, String descripcion, String ordenSuministro, BigDecimal cantidad, BigDecimal importe,

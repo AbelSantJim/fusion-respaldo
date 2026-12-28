@@ -34,7 +34,7 @@ public class ServicioReporteInventario {
     static final java.time.Duration LIMITE_CONSULTAS = java.time.Duration.ofSeconds(90);
 
     public record Renglon(String estante, String clave, String descripcion, String lote, LocalDate caducidad, int cantidad,
-                          String contadoPor, String fuente, BigDecimal precio, BigDecimal importe) {
+                          String contadoPor, String fuente, BigDecimal precio, BigDecimal importe, Integer piezasPorCaja) {
     }
 
     public record Reporte(String area, LocalDateTime generado, boolean cerrado, List<String> contaron, List<Renglon> renglones,
@@ -96,15 +96,16 @@ public class ServicioReporteInventario {
             contaron.add(quien);
             lista.add(new Renglon(r.getUbicacion(), r.getMedicamento().getClave(), r.getMedicamento().getNombreGenerico(), r.getLote(),
                     r.getCaducidad(), r.getCantidad(), quien, fuentes.get(r.getMedicamento().getClave() + "|" + r.getLote()), precio,
-                    precio == null ? null : precio.multiply(BigDecimal.valueOf(r.getCantidad()))));
+                    precio == null ? null : precio.multiply(BigDecimal.valueOf(r.getCantidad())), r.getMedicamento().getPiezasPorCaja()));
         }
         lista.sort(Comparator.comparing((Renglon x) -> x.estante() == null ? "" : x.estante()).thenComparing(Renglon::clave).thenComparing(Renglon::lote));
         return new Reporte(area, LocalDateTime.now(), conteo.estado(area).cerrado(), new ArrayList<>(contaron), lista, folios.folios(area));
     }
 
     private String consultarYRecordar(String clave, String lote, boolean[] sinIntelisis) {
-        String fuente = fuente(clave, lote, sinIntelisis);
-        if (!sinIntelisis[0]) guardadas.guardar(clave, lote, fuente);
+        String[] cartaCanje = new String[1];
+        String fuente = fuente(clave, lote, sinIntelisis, cartaCanje);
+        if (!sinIntelisis[0]) guardadas.guardar(clave, lote, fuente, cartaCanje[0]);
         return fuente;
     }
 
@@ -134,16 +135,18 @@ public class ServicioReporteInventario {
 
     /** La entrada más reciente del lote en Intelisis, como categoría del resumen. */
     String fuente(String clave, String lote) {
-        return fuente(clave, lote, new boolean[1]);
+        return fuente(clave, lote, new boolean[1], new String[1]);
     }
 
     /** Igual, y marca sinIntelisis[0] si no se pudo conectar a Intelisis (para no intentarlo con los demás lotes). */
-    private String fuente(String clave, String lote, boolean[] sinIntelisis) {
+    /** cartaCanje[0] queda con CCC o SCC de la entrada FONSABI/UNOPS más reciente (HU70), si se sabe. */
+    private String fuente(String clave, String lote, boolean[] sinIntelisis, String[] cartaCanje) {
         try {
             var entradas = financiamiento.entradasDelLote(lote, clave).entradas();
             var ultima = entradas.stream().filter(e -> e.fechaLlegada() != null).max(Comparator.comparing(ServicioFinanciamientoIntelisis.Entrada::fechaLlegada))
                     .or(() -> entradas.stream().findFirst());
             if (ultima.isPresent()) {
+                cartaCanje[0] = ultima.get().cartaCanje();
                 String entrada = ultima.get().entrada() == null ? "" : ultima.get().entrada().toUpperCase();
                 if (entrada.contains("UNOPS")) return "Entrada UNOPS";
                 String subfondo = ultima.get().fuente();

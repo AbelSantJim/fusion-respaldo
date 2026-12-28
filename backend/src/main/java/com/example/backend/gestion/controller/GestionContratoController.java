@@ -23,7 +23,7 @@ import com.example.backend.gestion.model.GestionContrato.Resumen;
 import com.example.backend.gestion.service.GestionContratoService;
 
 /**
- * Gestión de contratos (módulo de SIGEPA, V95), en Supervisión. Lista los de Intelisis (solo lectura) y los propios; el
+ * Gestión de contratos (módulo de SIGEPA, V102), en Supervisión. Lista los de Intelisis (solo lectura) y los propios; el
  * contrato se consulta por clave = empresa|proveedor|número y los propios se cambian por su id.
  */
 @RestController

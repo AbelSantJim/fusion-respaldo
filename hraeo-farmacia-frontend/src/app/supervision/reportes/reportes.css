@@ -107,3 +107,9 @@ tr.semaforo-green > td:first-child { box-shadow: inset 4px 0 0 #2f7a4a; }
 tr.semaforo-purple > td:first-child { box-shadow: inset 4px 0 0 #7b4fa8; }
 tr.semaforo-gray > td { color: var(--color-text-tenue); }
 tr.semaforo-gray > td:first-child { box-shadow: inset 4px 0 0 #b9b5ae; }
+.tabla-reporte td button.link-button { white-space: nowrap; }
+/* Muchas columnas: la tabla se desplaza a lo ancho en lugar de apretarse. */
+.table-wrap { overflow-x: auto; }
+.tabla-reporte th { white-space: nowrap; }
+.tabla-reporte td { min-width: 90px; }
+.tabla-reporte { width: max-content; min-width: 100%; }

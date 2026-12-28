@@ -13,7 +13,7 @@ import org.springframework.stereotype.Repository;
 import com.example.backend.gestion.model.GestionProveedor.DatosProveedor;
 import com.example.backend.gestion.model.GestionProveedor.ProveedorPropio;
 
-/** Proveedores propios (proveedor_sistema, V95). Nunca hay DELETE: la baja es baja_en. */
+/** Proveedores propios (proveedor_sistema, V102). Nunca hay DELETE: la baja es baja_en. */
 @Repository
 public class GestionProveedorRepository {
 

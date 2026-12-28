@@ -32,7 +32,7 @@ import com.example.backend.seguimiento.model.PendienteEtapa;
 import com.example.backend.seguimiento.model.Solicitante;
 
 /**
- * Expedientes de sanción y su línea de tiempo (sancion_expediente, sancion_evento, V93). Viene de SIGEPA: el pedido es el
+ * Expedientes de sanción y su línea de tiempo (sancion_expediente, sancion_evento, V100). Viene de SIGEPA: el pedido es el
  * compra_id de Intelisis (pedido_compra_id, sin llave foránea) y quien registra es un usuario de SICOMED (usuario.id).
  */
 @Repository
