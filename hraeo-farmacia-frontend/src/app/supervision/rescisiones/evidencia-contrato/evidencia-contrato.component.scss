@@ -1,0 +1,22 @@
+.modal-evidencia { max-width: 900px; }
+.sub { font-size: 12px; color: var(--g-secundario); }
+.seccion { display: flex; align-items: center; gap: 8px; margin: 16px 0 6px; font-size: 14px; font-weight: 600; }
+.cuenta { padding: 0 8px; border-radius: 10px; background: var(--g-guinda-suave); color: var(--g-guinda); font-size: 12px; }
+.vacio { margin: 0; font-size: 13px; color: var(--g-secundario); }
+.marca { margin-left: 6px; padding: 0 6px; border-radius: 8px; background: #efe3f3; color: #6a2c7f; font-size: 11px; font-weight: 600; }
+
+.tabla-chica {
+  width: 100%; border-collapse: collapse; font-size: 12px;
+  th { padding: 6px 8px; background: var(--g-pagina); text-align: left; font-weight: 600; white-space: nowrap; }
+  td { padding: 6px 8px; border-top: 1px solid var(--hraeo-border); }
+  .num { text-align: right; white-space: nowrap; }
+  a { white-space: nowrap; }
+  a i { font-size: 10px; }
+  tr.pagada td { background: var(--hraeo-green-bg); color: var(--hraeo-green); }
+  tr.pagada a { color: var(--hraeo-green); text-decoration: line-through; }
+}
+
+.btn-rescindir {
+  display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border: 0; border-radius: 6px;
+  background: var(--hraeo-red); color: #fff; font-weight: 600; font-size: 13px;
+}

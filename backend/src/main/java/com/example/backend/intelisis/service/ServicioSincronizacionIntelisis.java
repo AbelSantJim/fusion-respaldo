@@ -22,10 +22,13 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -143,8 +146,17 @@ public class ServicioSincronizacionIntelisis {
             Collection<Object[]> lotesRecepcion = leerLotesRecepcion(intelisis, desde);
             Collection<Object[]> catalogo = leerCatalogo(intelisis);
             Collection<Object[]> factores = leerFactores(intelisis, catalogo);
-            Collection<Object[]> pedidos = leerPedidos(intelisis, desde);
-            Collection<Object[]> partidasPedido = leerPartidasPedido(intelisis, desde);
+            // Pedidos, contratos y lo recibido: desde el 1 de enero del ejercicio anterior, para que el consumo de los
+            // contratos de ese ejercicio esté completo (Proveedores, de SIGEPA). Almacén sigue viendo solo los pedidos
+            // del periodo de siempre (ver actualizarPedidosHaero).
+            LocalDate desdeContratos = desdeContratos(desde);
+            Collection<Object[]> pedidos = leerPedidos(intelisis, desdeContratos);
+            Collection<Object[]> partidasPedido = leerPartidasPedido(intelisis, desdeContratos);
+            Collection<Object[]> contratos = leerContratos(intelisis, desdeContratos);
+            Collection<Object[]> partidasContrato = leerPartidasContrato(intelisis, desdeContratos);
+            Collection<Object[]> entradasPedido = leerEntradasPedido(intelisis, desdeContratos);
+            Collection<Object[]> lotesEntradaPedido = leerLotesEntradaPedido(intelisis, desdeContratos, entradasPedido);
+            Collection<Object[]> garantias = leerGarantias(intelisis, desdeContratos);
             Collection<Object[]> entradasInv = leerEntradasInv(intelisis, desde);
             Collection<Object[]> lotesEntradaInv = leerLotesEntradasInv(intelisis, desde);
             Collection<Object[]> movimientosFarmacia = leerMovimientosFarmacia(intelisis, LocalDate.now().minusDays(diasMovimientosFarmacia));
@@ -182,12 +194,34 @@ public class ServicioSincronizacionIntelisis {
                         "INSERT INTO intelisis_factor (clave, piezas_por_caja, origen, conversiones) VALUES (?, ?, ?, ?)",
                         factores);
                 reemplazar("intelisis_pedido_partida",
-                        "INSERT INTO intelisis_pedido_partida (compra_id, clave, cucop, cantidad, pendiente, cancelada, orden_suministro) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                        "INSERT INTO intelisis_pedido_partida (compra_id, renglon, clave, cucop, partida, unidad, cantidad, pendiente, "
+                                + "cancelada, costo, orden_suministro, contrato_compra_id, descripcion) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                         partidasPedido);
                 reemplazar("intelisis_pedido",
                         "INSERT INTO intelisis_pedido (compra_id, mov_id, estatus, fecha_emision, fecha_entrega, fecha_cancelacion, proveedor, "
-                                + "contrato_id, contrato, referencia) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                                + "contrato_id, contrato, referencia, empresa, fecha_requerida, fecha_conclusion, no_procedimiento, importe, "
+                                + "proyecto, tipo_licitacion) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                         pedidos);
+                reemplazar("intelisis_contrato_partida",
+                        "INSERT INTO intelisis_contrato_partida (compra_id, renglon, clave, partida, unidad, minimo, maximo, costo, "
+                                + "descripcion, cucop, pedido_no_copiado, recibido_no_copiado) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        partidasContrato);
+                reemplazar("intelisis_contrato",
+                        "INSERT INTO intelisis_contrato (compra_id, empresa, mov, mov_id, proveedor, contrato, contrato_id, no_procedimiento, "
+                                + "ejercicio, estatus, fecha_emision, vigente_a) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        contratos);
+                reemplazar("intelisis_entrada_pedido",
+                        "INSERT INTO intelisis_entrada_pedido (compra_id, renglon_id, empresa, mov, mov_id, fecha_emision, clave, cantidad, "
+                                + "costo, pedido_compra_id, no_factura) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                        entradasPedido);
+                reemplazar("intelisis_entrada_pedido_lote",
+                        "INSERT INTO intelisis_entrada_pedido_lote (compra_id, renglon_id, serie_lote, cantidad, fecha_caducidad, "
+                                + "fecha_elaboracion) VALUES (?, ?, ?, ?, ?, ?)",
+                        lotesEntradaPedido);
+                reemplazar("intelisis_garantia_contrato",
+                        "INSERT INTO intelisis_garantia_contrato (contrato_id, folio, estatus, tipo_garantia, monto_garantia, "
+                                + "monto_contrato) VALUES (?, ?, ?, ?, ?, ?)",
+                        garantias);
                 reemplazar("intelisis_entrada_inv_lote",
                         "INSERT INTO intelisis_entrada_inv_lote (inv_id, articulo, clave_base, serie_lote, cantidad, fecha_caducidad) VALUES (?, ?, ?, ?, ?, ?)",
                         lotesEntradaInv);
@@ -203,7 +237,7 @@ public class ServicioSincronizacionIntelisis {
                         consumoMensual);
                 actualizarCatalogoHaero();
                 actualizarPiezasPorCaja();
-                actualizarPedidosHaero();
+                actualizarPedidosHaero(desde);
                 actualizarAvisosLotes();
             });
 
@@ -509,48 +543,287 @@ public class ServicioSincronizacionIntelisis {
 
     /** Pedidos a proveedor del almacen principal (pendientes, concluidos y cancelados) del periodo. */
     private Collection<Object[]> leerPedidos(JdbcTemplate intelisis, LocalDate desde) {
+        // Empresa, fecha requerida, conclusión y procedimiento: los usa el cálculo de sanciones (SIGEPA, V96).
         String sql = "SELECT c.ID, c.MovID, c.Estatus, c.FechaEmision, c.FechaEntrega, c.FechaCancelacion, c.Proveedor, c.ContratoID, "
-                + "c.NoContratoInterno, c.Referencia "
+                + "c.NoContratoInterno, c.Referencia, LTRIM(RTRIM(c.Empresa)), c.FechaRequerida, c.FechaConclusion, "
+                + "NULLIF(LTRIM(RTRIM(c.NoProcedimiento)), ''), CAST(c.Importe AS DECIMAL(19, 4)), "
+                + "NULLIF(LTRIM(RTRIM(c.Proyecto)), ''), NULLIF(LTRIM(RTRIM(c.TipoLicitacionBinaria)), '') "
                 + "FROM Compra c WITH (NOLOCK) "
-                + "WHERE c.Mov = 'Pedido Proveedor' AND c.Almacen = ? AND c.Estatus IN ('PENDIENTE', 'CONCLUIDO', 'CANCELADO') "
+                + "WHERE c.Mov = 'Pedido Proveedor' AND c.Almacen = ? AND " + PEDIDO_CON_ESTATUS + " "
                 + "AND c.FechaEmision >= ?";
         Map<Integer, Object[]> filas = new LinkedHashMap<>();
         intelisis.query(sql, rs -> {
             int id = rs.getInt(1);
-            String movId = texto(rs, 2, 20);
-            if (movId == null) {
-                return;
-            }
+            // Un pedido SINAFECTAR puede no tener folio todavía (V99: mov_id admite NULL; Almacén no lo copia).
             filas.putIfAbsent(id, new Object[]{
-                    id, movId, texto(rs, 3, 15), fecha(rs, 4), fecha(rs, 5), rs.getTimestamp(6),
-                    texto(rs, 7, 20), entero(texto(rs, 8, 20)), texto(rs, 9, 60), texto(rs, 10, 100)});
+                    id, texto(rs, 2, 20), texto(rs, 3, 15), fecha(rs, 4), fecha(rs, 5), rs.getTimestamp(6),
+                    texto(rs, 7, 20), entero(texto(rs, 8, 20)), texto(rs, 9, 60), texto(rs, 10, 100),
+                    texto(rs, 11, 5), fecha(rs, 12), fecha(rs, 13), texto(rs, 14, 50), rs.getBigDecimal(15),
+                    texto(rs, 16, 50), texto(rs, 17, 50)});
         }, almacenPrincipal, Date.valueOf(desde));
         return filas.values();
     }
 
-    /** Partidas de medicamento de esos pedidos, una por clave (cantidades en cajas). */
+    /**
+     * Pedidos que se copian: de cualquier estatus (PENDIENTE, CONCLUIDO, CANCELADO, SINAFECTAR...), como la pantalla de
+     * Pedidos de SIGEPA (V99). Almacén sigue tomando solo PENDIENTE, CONCLUIDO y CANCELADO (ver actualizarPedidosHaero).
+     */
+    private static final String PEDIDO_CON_ESTATUS = "ISNULL(c.Estatus, '') <> ''";
+
+    /** Estatus de intelisis_pedido que ve Almacén: los de siempre, antes de V99. */
+    public static final String ESTATUS_ALMACEN = "('PENDIENTE', 'CONCLUIDO', 'CANCELADO')";
+
+    /** Movimientos de Compra que son una bolsa de contrato (cada uno es un periodo con mínimos y máximos). */
+    private static final String MOVS_CONTRATO = "('Contrato Abierto', 'Plurianual', 'Ampliacion Contrato', 'Contrato')";
+
+    /**
+     * Renglones de medicamento de esos pedidos, uno por renglón de Intelisis (cantidades en cajas). Medicamento: la
+     * clave 010/040.000.* de siempre o la partida 25301 (Art.ObjetoGasto), que es el criterio de SIGEPA.
+     * contrato_compra_id: la bolsa a la que se aplica; si su folio está repetido en Intelisis, gana la no cancelada.
+     */
     private Collection<Object[]> leerPartidasPedido(JdbcTemplate intelisis, LocalDate desde) {
         String sql = """
-                SELECT d.ID, RTRIM(REPLACE(d.Articulo, CHAR(9), '')) AS clave, MAX(d.CveCucop) AS cucop,
-                       SUM(d.Cantidad) AS cantidad, SUM(ISNULL(d.CantidadPendiente, 0)) AS pendiente,
-                       SUM(ISNULL(d.CantidadCancelada, 0)) AS cancelada,
-                       -- shortcut: si una clave viniera en dos renglones con distinta orden de suministro, se ve solo una.
-                       MAX(NULLIF(LTRIM(RTRIM(d.ImportacionReferencia)), '')) AS orden_suministro
+                SELECT d.ID, d.Renglon, RTRIM(REPLACE(d.Articulo, CHAR(9), '')) AS clave, d.CveCucop,
+                       NULLIF(LTRIM(RTRIM(a.ObjetoGasto)), '') AS partida, NULLIF(LTRIM(RTRIM(d.Unidad)), '') AS unidad,
+                       d.Cantidad, ISNULL(d.CantidadPendiente, 0), ISNULL(d.CantidadCancelada, 0), d.Costo,
+                       NULLIF(LTRIM(RTRIM(d.ImportacionReferencia)), '') AS orden_suministro, b.ID AS contrato_compra_id,
+                       NULLIF(LTRIM(RTRIM(a.Descripcion1)), '') AS descripcion
                 FROM Compra c WITH (NOLOCK)
                 JOIN CompraD d WITH (NOLOCK) ON d.ID = c.ID
-                WHERE c.Mov = 'Pedido Proveedor' AND c.Almacen = ? AND c.Estatus IN ('PENDIENTE', 'CONCLUIDO', 'CANCELADO')
-                  AND c.FechaEmision >= ? AND d.Articulo LIKE '0[14]0.000.%'
-                GROUP BY d.ID, RTRIM(REPLACE(d.Articulo, CHAR(9), ''))
+                LEFT JOIN Art a WITH (NOLOCK) ON a.Articulo = d.Articulo
+                OUTER APPLY (SELECT TOP 1 bx.ID FROM Compra bx WITH (NOLOCK)
+                             WHERE bx.Mov = d.Aplica AND bx.MovID = d.AplicaID AND bx.Empresa = c.Empresa
+                               AND bx.Mov IN %s
+                             ORDER BY CASE WHEN bx.Estatus = 'CANCELADO' THEN 1 ELSE 0 END, bx.ID DESC) b
+                WHERE c.Mov = 'Pedido Proveedor' AND c.Almacen = ? AND %s
+                  AND c.FechaEmision >= ? AND (d.Articulo LIKE '0[14]0.000.%%' OR a.ObjetoGasto = '25301')
+                """.formatted(MOVS_CONTRATO, PEDIDO_CON_ESTATUS);
+        Map<String, Object[]> filas = new LinkedHashMap<>();
+        intelisis.query(sql, rs -> {
+            int id = rs.getInt(1);
+            BigDecimal renglon = rs.getBigDecimal(2);
+            String clave = texto(rs, 3, 30);
+            if (clave == null || renglon == null) {
+                return;
+            }
+            Integer contrato = rs.getObject(12) == null ? null : rs.getInt(12);
+            filas.putIfAbsent(id + "|" + renglon.stripTrailingZeros().toPlainString(), new Object[]{
+                    id, renglon, clave, texto(rs, 4, 20), texto(rs, 5, 20), texto(rs, 6, 50),
+                    cero(rs.getBigDecimal(7)), cero(rs.getBigDecimal(8)), cero(rs.getBigDecimal(9)), rs.getBigDecimal(10),
+                    texto(rs, 11, 50), contrato, texto(rs, 13, 500)});
+        }, almacenPrincipal, Date.valueOf(desde));
+        return filas.values();
+    }
+
+    /**
+     * Bolsas de contrato (SIGEPA, V96): las de los ejercicios del periodo y las que consumen los pedidos leídos, con
+     * cualquier estatus (la consulta decide cuáles cuenta).
+     */
+    private Collection<Object[]> leerContratos(JdbcTemplate intelisis, LocalDate desde) {
+        String sql = """
+                SELECT b.ID, LTRIM(RTRIM(b.Empresa)), b.Mov, LTRIM(RTRIM(b.MovID)), LTRIM(RTRIM(b.Proveedor)),
+                       NULLIF(LTRIM(RTRIM(b.NoContratoInterno)), ''), b.ContratoID,
+                       NULLIF(LTRIM(RTRIM(b.NoProcedimiento)), ''), b.Ejercicio, ISNULL(b.Estatus, ''),
+                       b.FechaEmision, b.VigenteA
+                FROM Compra b WITH (NOLOCK)
+                WHERE b.Mov IN %s AND %s
+                """.formatted(MOVS_CONTRATO, CONTRATO_DEL_PERIODO);
+        Map<Integer, Object[]> filas = new LinkedHashMap<>();
+        intelisis.query(sql, rs -> {
+            int id = rs.getInt(1);
+            filas.putIfAbsent(id, new Object[]{
+                    id, texto(rs, 2, 5), texto(rs, 3, 30), texto(rs, 4, 20), texto(rs, 5, 20), texto(rs, 6, 150),
+                    entero(texto(rs, 7, 20)), texto(rs, 8, 50), entero(texto(rs, 9, 10)), texto(rs, 10, 15),
+                    fecha(rs, 11), fecha(rs, 12)});
+        }, parametrosContratos(desde));
+        return filas.values();
+    }
+
+    /**
+     * Renglones de esas bolsas que son de farmacia o almacén (mismo criterio que la pantalla de Contratos de SIGEPA),
+     * con la descripción y el CUCOP del artículo (V97) y lo pedido y recibido por pedidos que no se copian a
+     * intelisis_pedido_partida (V98, ver leerPedidosNoCopiados).
+     */
+    private Collection<Object[]> leerPartidasContrato(JdbcTemplate intelisis, LocalDate desde) {
+        String sql = """
+                SELECT d.ID, d.Renglon, RTRIM(REPLACE(d.Articulo, CHAR(9), '')), NULLIF(LTRIM(RTRIM(a.ObjetoGasto)), ''),
+                       COALESCE(NULLIF(LTRIM(RTRIM(d.Unidad)), ''), NULLIF(LTRIM(RTRIM(a.Unidad)), '')),
+                       d.CantidadMin2, d.CantidadMax2, d.Costo, NULLIF(LTRIM(RTRIM(a.Descripcion1)), ''), NULLIF(LTRIM(RTRIM(a.CveCucop)), ''),
+                       %s
+                FROM Compra b WITH (NOLOCK)
+                JOIN CompraD d WITH (NOLOCK) ON d.ID = b.ID
+                JOIN Art a WITH (NOLOCK) ON a.Articulo = d.Articulo
+                WHERE b.Mov IN %s AND %s
+                  AND (a.ObjetoGasto = '25301' OR d.Almacen = '25301' OR d.ClavePresupuestal LIKE '%%25301%%'
+                       OR a.Articulo LIKE '010%%' OR a.Articulo LIKE '040%%' OR a.Articulo LIKE '060%%'
+                       OR a.Articulo LIKE 'G-010%%' OR a.Articulo LIKE 'G-040%%' OR a.Articulo LIKE 'G-060%%'
+                       OR a.Articulo LIKE '253%%')
+                """.formatted(LLAVE_BOLSA, MOVS_CONTRATO, CONTRATO_DEL_PERIODO);
+        Map<String, BigDecimal[]> noCopiados = leerPedidosNoCopiados(intelisis, desde);
+        Map<String, Object[]> filas = new LinkedHashMap<>();
+        intelisis.query(sql, rs -> {
+            int id = rs.getInt(1);
+            BigDecimal renglon = rs.getBigDecimal(2);
+            String clave = texto(rs, 3, 30);
+            if (clave == null || renglon == null) {
+                return;
+            }
+            BigDecimal[] otros = noCopiados.getOrDefault(rs.getString(11), new BigDecimal[2]);
+            filas.putIfAbsent(id + "|" + renglon.stripTrailingZeros().toPlainString(), new Object[]{
+                    id, renglon, clave, texto(rs, 4, 20), texto(rs, 5, 50), rs.getBigDecimal(6), rs.getBigDecimal(7),
+                    rs.getBigDecimal(8), texto(rs, 9, 500), texto(rs, 10, 20), otros[0], otros[1]});
+        }, parametrosContratos(desde));
+        return filas.values();
+    }
+
+    /** Bolsa b del periodo: de este ejercicio o del anterior, emitida en el periodo, o consumida por un pedido leído. */
+    private static final String CONTRATO_DEL_PERIODO = """
+            (b.Ejercicio >= ? OR b.FechaEmision >= ?
+             OR EXISTS (SELECT 1 FROM CompraD pd WITH (NOLOCK)
+                        JOIN Compra p WITH (NOLOCK) ON p.ID = pd.ID AND p.Mov = 'Pedido Proveedor' AND p.Almacen = ?
+                                                     AND p.FechaEmision >= ? AND p.Empresa = b.Empresa
+                        WHERE pd.Aplica = b.Mov AND pd.AplicaID = b.MovID))""";
+
+    private Object[] parametrosContratos(LocalDate desde) {
+        return new Object[]{desde.getYear() - 1, Date.valueOf(desde), almacenPrincipal, Date.valueOf(desde)};
+    }
+
+    // Llave bolsa + artículo, igual de los dos lados: SQL Server compara sin mayúsculas ni espacios al final, Java no.
+    private static final String LLAVE_BOLSA = "UPPER(LTRIM(RTRIM(b.Empresa)) + '|' + RTRIM(b.Mov) + '|' + LTRIM(RTRIM(b.MovID)) + '|' "
+            + "+ LTRIM(RTRIM(REPLACE(d.Articulo, CHAR(9), ''))))";
+    private static final String LLAVE_PEDIDO_BOLSA = "UPPER(LTRIM(RTRIM(p.Empresa)) + '|' + RTRIM(pd.Aplica) + '|' + LTRIM(RTRIM(pd.AplicaID)) + '|' "
+            + "+ LTRIM(RTRIM(REPLACE(pd.Articulo, CHAR(9), ''))))";
+
+
+    /**
+     * Lo pedido y recibido por renglones de pedido que leerPartidasPedido NO copia (otros almacenes, artículos que no
+     * son medicina, pedidos anteriores al periodo), por bolsa y artículo: llave empresa|mov|folio|artículo de la bolsa.
+     * Es el complemento de lo que cuenta v_consumo_contrato_partida (pedidos no cancelados ni sin afectar; recibido =
+     * entradas concluidas del pedido y el artículo). Una sola pasada agrupada: correlacionada por renglón de bolsa
+     * tardaba casi un minuto.
+     */
+    private Map<String, BigDecimal[]> leerPedidosNoCopiados(JdbcTemplate intelisis, LocalDate desde) {
+        String sql = """
+                SELECT %s AS llave,
+                       SUM(pd.Cantidad - ISNULL(pd.CantidadCancelada, 0)), SUM(r.recibido)
+                FROM CompraD pd WITH (NOLOCK)
+                JOIN Compra p WITH (NOLOCK) ON p.ID = pd.ID AND p.Mov = 'Pedido Proveedor'
+                                            AND ISNULL(p.Estatus, '') NOT IN ('CANCELADO', 'SINAFECTAR')
+                LEFT JOIN Art pa WITH (NOLOCK) ON pa.Articulo = pd.Articulo
+                LEFT JOIN (SELECT ce.Empresa, e.AplicaID, e.Articulo, SUM(e.Cantidad) AS recibido
+                           FROM CompraD e WITH (NOLOCK)
+                           JOIN Compra ce WITH (NOLOCK) ON ce.ID = e.ID
+                           WHERE e.Aplica = 'Pedido Proveedor' AND ce.Mov <> 'Pedido Proveedor' AND ce.Estatus = 'CONCLUIDO'
+                           GROUP BY ce.Empresa, e.AplicaID, e.Articulo) r
+                       ON r.Empresa = p.Empresa AND r.AplicaID = p.MovID AND r.Articulo = pd.Articulo
+                WHERE pd.Aplica IN %s
+                  AND NOT (ISNULL(p.Almacen, '') = ? AND ISNULL(p.Estatus, '') <> '' AND p.FechaEmision >= ?
+                           AND (pd.Articulo LIKE '0[14]0.000.%%' OR ISNULL(pa.ObjetoGasto, '') = '25301'))
+                GROUP BY %s
+                """.formatted(LLAVE_PEDIDO_BOLSA, MOVS_CONTRATO, LLAVE_PEDIDO_BOLSA);
+        Map<String, BigDecimal[]> totales = new HashMap<>();
+        intelisis.query(sql, rs -> {
+            totales.put(rs.getString(1), new BigDecimal[]{rs.getBigDecimal(2), rs.getBigDecimal(3)});
+        }, almacenPrincipal, Date.valueOf(desde));
+        return totales;
+    }
+
+    /**
+     * Renglones de entradas CONCLUIDAS (de cualquier movimiento) aplicados a los pedidos leídos (SIGEPA, V96): lo
+     * recibido de cada pedido. Si el folio del pedido está repetido en Intelisis, gana el no cancelado. no_factura
+     * (V100): la factura de la entrada, para el oficio de sanción.
+     */
+    private Collection<Object[]> leerEntradasPedido(JdbcTemplate intelisis, LocalDate desde) {
+        String sql = """
+                SELECT e.ID, e.RenglonID, LTRIM(RTRIM(ce.Empresa)), ce.Mov, LTRIM(RTRIM(ce.MovID)), ce.FechaEmision,
+                       RTRIM(REPLACE(e.Articulo, CHAR(9), '')), e.Cantidad, e.Costo, px.ID,
+                       LTRIM(RTRIM(ce.NoFactura))
+                FROM Compra ce WITH (NOLOCK)
+                JOIN CompraD e WITH (NOLOCK) ON e.ID = ce.ID AND e.Aplica = 'Pedido Proveedor'
+                CROSS APPLY (SELECT TOP 1 p.ID, p.Almacen, p.FechaEmision FROM Compra p WITH (NOLOCK)
+                             WHERE p.Mov = e.Aplica AND p.MovID = e.AplicaID AND p.Empresa = ce.Empresa
+                             ORDER BY CASE WHEN p.Estatus = 'CANCELADO' THEN 1 ELSE 0 END, p.ID DESC) px
+                WHERE ce.Mov <> 'Pedido Proveedor' AND ce.Estatus = 'CONCLUIDO' AND ce.FechaEmision >= ?
+                  AND px.Almacen = ? AND px.FechaEmision >= ?
                 """;
         Map<String, Object[]> filas = new LinkedHashMap<>();
         intelisis.query(sql, rs -> {
             int id = rs.getInt(1);
-            String clave = texto(rs, 2, 30);
-            if (clave == null) {
+            int renglon = rs.getInt(2);
+            String mov = texto(rs, 4, 30);
+            String clave = texto(rs, 7, 30);
+            if (mov == null || clave == null) {
                 return;
             }
-            filas.putIfAbsent(id + "|" + clave, new Object[]{
-                    id, clave, texto(rs, 3, 20), cero(rs.getBigDecimal(4)), cero(rs.getBigDecimal(5)), cero(rs.getBigDecimal(6)), texto(rs, 7, 50)});
+            filas.putIfAbsent(id + "|" + renglon, new Object[]{
+                    id, renglon, texto(rs, 3, 5), mov, texto(rs, 5, 20), fecha(rs, 6), clave,
+                    cero(rs.getBigDecimal(8)), rs.getBigDecimal(9), rs.getInt(10), texto(rs, 11, 50)});
+        }, Date.valueOf(desde), almacenPrincipal, Date.valueOf(desde));
+        return filas.values();
+    }
+
+    /**
+     * Lotes de los renglones de entrada leídos (V99): SerieLoteMov del módulo COMS, de cualquier movimiento de entrada.
+     * Se leen los de las entradas concluidas del periodo y se quedan solo los de renglones aplicados a pedidos copiados.
+     * Un mismo lote puede venir en varias filas del renglón: se suman.
+     */
+    private Collection<Object[]> leerLotesEntradaPedido(JdbcTemplate intelisis, LocalDate desde,
+                                                        Collection<Object[]> entradas) {
+        Set<String> renglones = new HashSet<>();
+        for (Object[] e : entradas) {
+            renglones.add(e[0] + "|" + e[1]);
+        }
+        String sql = """
+                SELECT s.ID, s.RenglonID, LTRIM(RTRIM(s.SerieLote)), SUM(s.Cantidad), MIN(s.FechaCaducidad),
+                       MIN(s.FechaElaboracion)
+                FROM Compra ce WITH (NOLOCK)
+                JOIN SerieLoteMov s WITH (NOLOCK) ON s.Modulo = 'COMS' AND s.Empresa = ce.Empresa AND s.ID = ce.ID
+                WHERE ce.Mov <> 'Pedido Proveedor' AND ce.Estatus = 'CONCLUIDO' AND ce.FechaEmision >= ?
+                  AND NULLIF(LTRIM(RTRIM(s.SerieLote)), '') IS NOT NULL
+                GROUP BY s.ID, s.RenglonID, LTRIM(RTRIM(s.SerieLote))
+                """;
+        Map<String, Object[]> filas = new LinkedHashMap<>();
+        intelisis.query(sql, rs -> {
+            int id = rs.getInt(1);
+            int renglon = rs.getInt(2);
+            String lote = texto(rs, 3, 50);
+            if (lote == null || !renglones.contains(id + "|" + renglon)) {
+                return;
+            }
+            // La llave de la tabla no distingue mayúsculas: dos capturas del mismo lote se suman.
+            String llave = id + "|" + renglon + "|" + lote.toUpperCase(Locale.ROOT);
+            BigDecimal cantidad = rs.getBigDecimal(4) == null ? BigDecimal.ZERO : rs.getBigDecimal(4);
+            Object[] previa = filas.get(llave);
+            if (previa != null) {
+                previa[3] = ((BigDecimal) previa[3]).add(cantidad);
+                return;
+            }
+            filas.put(llave, new Object[]{id, renglon, lote, cantidad, fecha(rs, 5), fecha(rs, 6)});
+        }, Date.valueOf(desde));
+        return filas.values();
+    }
+
+    /**
+     * Garantías de cumplimiento (tabla Contrato de Intelisis) de los contratos de los pedidos del periodo (V99), con el
+     * monto del contrato: Σ máximo × costo de sus bolsas vigentes o concluidas. Mismo criterio que SIGEPA.
+     */
+    private Collection<Object[]> leerGarantias(JdbcTemplate intelisis, LocalDate desde) {
+        String sql = """
+                SELECT k.ID, NULLIF(LTRIM(RTRIM(k.MovID)), ''), NULLIF(LTRIM(RTRIM(k.Estatus)), ''),
+                       NULLIF(LTRIM(RTRIM(k.TipoGarantia)), ''), CAST(k.MontoGarantia AS DECIMAL(19, 4)), m.monto
+                FROM Contrato k WITH (NOLOCK)
+                OUTER APPLY (SELECT CAST(SUM(d.CantidadMax2 * d.Costo) AS DECIMAL(19, 4)) AS monto
+                             FROM Compra b WITH (NOLOCK) JOIN CompraD d WITH (NOLOCK) ON d.ID = b.ID
+                             WHERE b.ContratoID = k.ID AND b.Mov IN %s AND b.Estatus IN ('PENDIENTE', 'CONCLUIDO')) m
+                WHERE EXISTS (SELECT 1 FROM Compra p WITH (NOLOCK)
+                              WHERE p.ContratoID = k.ID AND p.Mov = 'Pedido Proveedor' AND p.Almacen = ?
+                                AND p.FechaEmision >= ?)
+                """.formatted(MOVS_CONTRATO);
+        Map<Integer, Object[]> filas = new LinkedHashMap<>();
+        intelisis.query(sql, rs -> {
+            int id = rs.getInt(1);
+            filas.putIfAbsent(id, new Object[]{id, texto(rs, 2, 20), texto(rs, 3, 15), texto(rs, 4, 50),
+                    rs.getBigDecimal(5), rs.getBigDecimal(6)});
         }, almacenPrincipal, Date.valueOf(desde));
         return filas.values();
     }
@@ -779,10 +1052,21 @@ public class ServicioSincronizacionIntelisis {
      * aqui nunca se toca. Avisos: pedido nuevo (informativo) y pedido o partida
      * cancelados en Intelisis (por revisar: "no recibir").
      */
-    private void actualizarPedidosHaero() {
-        haero.execute("""
+    /** El 1 de enero del ejercicio anterior al de 'desde' (siempre antes de 'desde'). */
+    static LocalDate desdeContratos(LocalDate desde) {
+        return LocalDate.of(desde.getYear() - 1, 1, 1);
+    }
+
+    /**
+     * Copia a pedido/pedido_detalle los pedidos de Intelisis emitidos desde 'desde'. intelisis_pedido trae más historia
+     * (desde el ejercicio anterior, para Proveedores); aquí se toma solo el periodo de siempre.
+     */
+    private void actualizarPedidosHaero(LocalDate desde) {
+        // La fecha la calcula el sistema (no viene del usuario): va como literal ISO.
+        haero.execute("DECLARE @desde DATE = '" + desde + "';" + """
                 IF OBJECT_ID('tempdb..#ped') IS NOT NULL DROP TABLE #ped;
                 IF OBJECT_ID('tempdb..#par') IS NOT NULL DROP TABLE #par;
+                IF OBJECT_ID('tempdb..#par_clave') IS NOT NULL DROP TABLE #par_clave;
                 IF OBJECT_ID('tempdb..#nuevos') IS NOT NULL DROP TABLE #nuevos;
 
                 SELECT p.compra_id,
@@ -799,8 +1083,19 @@ public class ServicioSincronizacionIntelisis {
                 INTO #ped
                 FROM intelisis_pedido p
                 LEFT JOIN intelisis_proveedor pr ON pr.proveedor = p.proveedor
-                WHERE EXISTS (SELECT 1 FROM intelisis_pedido_partida pp JOIN medicamento m ON m.clave = pp.clave
+                WHERE p.fecha_emision >= @desde AND p.estatus IN """ + ESTATUS_ALMACEN + """
+                  AND EXISTS (SELECT 1 FROM intelisis_pedido_partida pp JOIN medicamento m ON m.clave = pp.clave
                               WHERE pp.compra_id = p.compra_id);
+
+                -- intelisis_pedido_partida trae un renglón por fila (V96); aquí se suman por clave, como antes.
+                SELECT pp.compra_id, pp.clave, MAX(pp.cucop) AS cucop, SUM(pp.cantidad) AS cantidad,
+                       SUM(pp.pendiente) AS pendiente, SUM(pp.cancelada) AS cancelada,
+                       MAX(pp.orden_suministro) AS orden_suministro
+                INTO #par_clave
+                FROM intelisis_pedido_partida pp
+                JOIN intelisis_pedido ip ON ip.compra_id = pp.compra_id AND ip.fecha_emision >= @desde
+                                         AND ip.estatus IN """ + ESTATUS_ALMACEN + """
+                GROUP BY pp.compra_id, pp.clave;
 
                 SELECT pp.compra_id, pp.clave, pp.cucop,
                        CAST(ROUND(CASE WHEN pp.cantidad - pp.cancelada < 0 THEN 0 ELSE pp.cantidad - pp.cancelada END, 0) AS INT) AS esperada,
@@ -808,7 +1103,7 @@ public class ServicioSincronizacionIntelisis {
                                        ELSE pp.cantidad - pp.pendiente - pp.cancelada END, 0) AS INT) AS recibida,
                        CAST(ROUND(pp.cancelada, 0) AS INT) AS cancelada, pp.orden_suministro
                 INTO #par
-                FROM intelisis_pedido_partida pp
+                FROM #par_clave pp
                 JOIN medicamento m ON m.clave = pp.clave;
 
                 DECLARE @primera BIT = CASE WHEN EXISTS (SELECT 1 FROM pedido WHERE compra_id_intelisis IS NOT NULL) THEN 0 ELSE 1 END;
@@ -897,6 +1192,7 @@ public class ServicioSincronizacionIntelisis {
 
                 DROP TABLE #ped;
                 DROP TABLE #par;
+                DROP TABLE #par_clave;
                 DROP TABLE #nuevos;
                 """);
     }

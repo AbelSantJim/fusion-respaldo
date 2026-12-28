@@ -1,0 +1,128 @@
+<form class="avance" (ngSubmit)="guardar()" *ngIf="opciones.length; else sinOpciones">
+  <div class="campos">
+    <label class="ancho">¿Qué pasó?
+      <select class="campo" name="etapa" [(ngModel)]="form.etapa" (ngModelChange)="cambiarEtapa()">
+        <option *ngFor="let o of opciones" [ngValue]="o.codigo">{{ o.texto }}</option>
+      </select>
+    </label>
+
+    <!-- Paso 3: lo que RM confirma que recibió -->
+    <div class="ancho resumen-paso" *ngIf="form.etapa === 'RECIBIDO_RM'">
+      Recursos Materiales recibió el oficio <strong>{{ expediente.oficioFarmacia }}</strong> de Farmacia
+      ({{ fechaTexto(expediente.fechaOficioFarmacia) }}), para sancionar al proveedor <strong>{{ expediente.proveedor || 'sin nombre' }}</strong>,
+      contrato <strong>{{ expediente.contrato || '—' }}</strong>, pedido <strong>{{ expediente.pedidoFolio }}</strong>,
+      con un cálculo de <strong>{{ dinero(expediente.penaCalculada) }}</strong> (desglose por clave arriba).
+    </div>
+
+    <label>{{ form.etapa === 'RECIBIDO_RM' ? 'Fecha en que se recibió' : form.etapa === 'PAGADA' ? 'Fecha del pago (depósito o descuento)' : 'Fecha en que ocurrió' }}
+      <app-campo-fecha clase="campo" name="fecha" [(ngModel)]="form.fecha" [max]="hoy" required />
+    </label>
+
+    <!-- Paso 1 (corrección) -->
+    <label *ngIf="form.etapa === 'OFICIO_EMITIDO'">Número de oficio de Farmacia
+      <input class="campo" name="oficio" [(ngModel)]="form.oficio" maxlength="60" required /></label>
+
+    <!-- Paso 2 -->
+    <ng-container *ngIf="form.etapa === 'ENVIADO_RM'">
+      <label>Enviado a (persona o área de Recursos Materiales)
+        <input class="campo" name="reportadoA" [(ngModel)]="form.reportadoA" maxlength="150" required /></label>
+      <div class="ancho medio">
+        <span>¿Cómo se envió?</span>
+        <label><input type="radio" name="medio" value="CORREO" [(ngModel)]="form.medio" /> Por correo</label>
+        <label><input type="radio" name="medio" value="FISICO" [(ngModel)]="form.medio" /> En físico</label>
+      </div>
+      <label class="ancho" *ngIf="form.medio === 'CORREO'">Correo al que se envió
+        <input class="campo" type="email" name="correo" [(ngModel)]="form.correo" maxlength="254" required /></label>
+    </ng-container>
+
+    <!-- Paso 4 -->
+    <ng-container *ngIf="form.etapa === 'OFICIO_RM'">
+      <label>Número del oficio de Recursos Materiales
+        <input class="campo" name="oficio" [(ngModel)]="form.oficio" maxlength="60" required /></label>
+      <label>Monto final de la sanción
+        <input class="campo" type="number" name="monto" min="0" step="0.01" [(ngModel)]="form.montoFinal"
+               (ngModelChange)="montoCambiado()" required /></label>
+      <div class="ancho nota">
+        <button type="button" class="btn-toolbar btn-chico" (click)="form.montoFinal = expediente.penaCalculada; montoCambiado()">Usar el cálculo de Farmacia ({{ dinero(expediente.penaCalculada) }})</button>
+        <span>Captura el monto que dice el oficio de Recursos Materiales.</span>
+      </div>
+    </ng-container>
+
+    <!-- Paso 5 -->
+    <ng-container *ngIf="form.etapa === 'NOTIFICADA'">
+      <div class="ancho aviso-seg aviso-alerta">
+                <span>Recuerda enviarle al proveedor los datos para el depósito de la sanción.</span>
+      </div>
+      <label class="ancho casilla"><input type="checkbox" name="datosDeposito" [(ngModel)]="form.datosDeposito" />
+        Se le enviaron al proveedor los datos para el depósito.</label>
+    </ng-container>
+
+    <!-- Paso 6: pagó -->
+    <ng-container *ngIf="form.etapa === 'PAGADA'">
+      <div class="ancho medio">
+        <span>¿Cómo pagó?</span>
+        <label><input type="radio" name="formaPago" value="DEPOSITO" [(ngModel)]="form.formaPago" /> Depósito</label>
+        <label><input type="radio" name="formaPago" value="DESCUENTO_FACTURA" [(ngModel)]="form.formaPago" /> Descontado de factura</label>
+      </div>
+      <label>Monto pagado
+        <input class="campo" type="number" name="montoPagado" min="0" step="0.01" [(ngModel)]="form.montoPagado" required /></label>
+      <label>Referencia del pago
+        <input class="campo" name="referencia" [(ngModel)]="form.referencia" maxlength="100" required /></label>
+      <ng-container *ngIf="form.formaPago === 'DEPOSITO'">
+        <label>Cuenta de depósito
+          <input class="campo" name="cuenta" [(ngModel)]="form.cuenta" maxlength="50" required /></label>
+        <label>Banco receptor
+          <input class="campo" name="banco" [(ngModel)]="form.banco" maxlength="100" required /></label>
+      </ng-container>
+      <label *ngIf="form.formaPago === 'DESCUENTO_FACTURA'">Número de factura
+        <input class="campo" name="factura" [(ngModel)]="form.factura" maxlength="50" required /></label>
+    </ng-container>
+
+    <!-- Paso 6: no pagó -->
+    <label class="ancho" *ngIf="form.etapa === 'NO_PAGADA'">¿Por qué no pagó?
+      <textarea class="campo" name="motivo" rows="2" [(ngModel)]="form.motivo" maxlength="500" required></textarea></label>
+
+    <label class="ancho">Observaciones (opcional)
+      <textarea class="campo" name="comentario" rows="2" [(ngModel)]="form.comentario" maxlength="1000"></textarea></label>
+
+    <label class="ancho casilla confirmar" *ngIf="pideConfirmacion">
+      <input type="checkbox" name="confirmado" [(ngModel)]="form.confirmado" required /> {{ textoConfirmacion }}
+    </label>
+
+    <label>Tu nombre
+      <input class="campo" name="nombre" [(ngModel)]="form.nombre" maxlength="150" required /></label>
+    <label>Oficina o departamento
+      <input class="campo" name="oficina" [(ngModel)]="form.oficina" maxlength="150" [required]="esRm" /></label>
+  </div>
+
+  <div *ngIf="!esRm && pideConfirmacion" class="aviso-seg">
+        <span>Este paso le toca a Recursos Materiales: si lo registras aquí, quedará anotado que lo registró Farmacia.</span>
+  </div>
+  <div *ngIf="error" class="aviso-seg aviso-error">{{ error }}</div>
+
+  <!-- Paso 4: el monto final es menor que lo que calculó Farmacia -->
+  <div *ngIf="confirmandoMonto" class="confirmar-monto" role="alertdialog" aria-labelledby="monto-menor-titulo">
+    <div id="monto-menor-titulo" class="confirmar-titulo">El monto final es menor que el cálculo de Farmacia</div>
+    <div class="cifras">
+      <span>Cálculo de Farmacia</span><strong>{{ dinero(expediente.penaCalculada) }}</strong>
+      <span>Monto final que capturaste</span><strong>{{ dinero(form.montoFinal) }}</strong>
+      <span>Diferencia</span><strong>{{ dinero(diferencia.pesos) }} ({{ diferencia.porcentaje }}% menos)</strong>
+    </div>
+    <div>¿Deseas continuar y guardar este monto?</div>
+    <div class="acciones">
+      <button type="button" class="btn-toolbar" (click)="confirmandoMonto = false">Revisar el monto</button>
+      <button type="button" class="btn-primary-wine" (click)="aceptarMontoMenor()">Sí, guardar con este monto</button>
+    </div>
+  </div>
+
+  <div class="acciones" *ngIf="!confirmandoMonto">
+    <button *ngIf="cancelable" type="button" class="btn-toolbar" (click)="cancelar.emit()">Cancelar</button>
+    <button type="submit" class="btn-primary-wine" [disabled]="guardando || (pideConfirmacion && !form.confirmado)">
+      <span>{{ esCorreccion ? 'Guardar corrección' : 'Confirmar y guardar' }}</span>
+    </button>
+  </div>
+</form>
+
+<ng-template #sinOpciones>
+  <div class="aviso-seg">No hay pasos por registrar en este expediente.</div>
+</ng-template>

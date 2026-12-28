@@ -1,0 +1,85 @@
+<div class="page-container page-animated">
+  <header class="module-header">
+    <div class="header-left">
+      <span class="badge-tag">Abasto · Proveedores</span>
+      <h1 class="page-title">{{ editor ? (editor.id === null ? 'Nuevo proveedor' : 'Editar proveedor') : 'Proveedores propios' }}</h1>
+      <p class="page-subtitle" *ngIf="!editor">
+        Proveedores que aún no están en el ERP. Su clave (SIS-00001) es la que se elige al capturar un
+        <a routerLink="/supervision/contratos/gestion">contrato propio</a>. Los del ERP se consultan en
+        <a routerLink="/supervision/proveedores">Proveedores</a>.
+      </p>
+    </div>
+    <div class="header-right" *ngIf="!editor">
+      <button type="button" class="btn-primary-wine" (click)="nuevo()">Nuevo proveedor</button>
+      <span class="counter-pill"><span>{{ proveedores.length | number }} proveedores</span></span>
+    </div>
+  </header>
+
+  <div *ngIf="aviso" class="aviso-operacion" role="status">
+    {{ aviso }} <button type="button" class="btn-clear-search" (click)="aviso = null" aria-label="Cerrar aviso"></button>
+  </div>
+  <p *ngIf="error" class="error-formulario" role="alert">{{ error }}</p>
+
+  <form *ngIf="editor as e" (ngSubmit)="guardar()" autocomplete="off">
+    <section class="content-card">
+      <h3 class="card-main-title">Datos del proveedor</h3>
+      <p class="card-description">Solo el nombre es obligatorio. No se permiten dos proveedores vigentes con el mismo RFC.</p>
+      <div class="cap-grid">
+        <label class="cap cap-proveedor capture-field">Nombre o razón social *
+          <input class="capture-input" name="nombre" maxlength="150" [(ngModel)]="e.nombre"></label>
+        <label class="cap capture-field">RFC
+          <input class="capture-input" name="rfc" maxlength="13" [(ngModel)]="e.rfc"></label>
+        <label class="cap capture-field">Contacto
+          <input class="capture-input" name="contacto" maxlength="150" [(ngModel)]="e.contacto"></label>
+        <label class="cap capture-field">Correo
+          <input class="capture-input" name="correo" type="email" maxlength="100" [(ngModel)]="e.correo"></label>
+        <label class="cap capture-field">Teléfono
+          <input class="capture-input" name="telefono" maxlength="30" [(ngModel)]="e.telefono"></label>
+        <label class="cap cap-ancho capture-field">Domicilio
+          <input class="capture-input" name="domicilio" maxlength="300" [(ngModel)]="e.domicilio"></label>
+        <label class="cap cap-ancho capture-field">Notas
+          <textarea class="capture-input" name="notas" rows="2" maxlength="500" [(ngModel)]="e.notas"></textarea></label>
+      </div>
+      <div class="acciones-filtro">
+        <button type="submit" class="btn-primary-wine" [disabled]="guardando">
+          {{ guardando ? 'Guardando…' : (e.id === null ? 'Crear proveedor' : 'Guardar cambios') }}</button>
+        <button type="button" class="btn-toolbar" (click)="cancelar()"><span>Cancelar</span></button>
+      </div>
+    </section>
+  </form>
+
+  <ng-container *ngIf="!editor">
+    <section class="content-card">
+      <form class="acciones-filtro" (ngSubmit)="consultar()">
+        <input class="search-input" name="busqueda" placeholder="Clave, nombre o RFC" [(ngModel)]="busqueda">
+        <button type="submit" class="btn-primary-wine btn-consultar">Consultar</button>
+      </form>
+    </section>
+
+    <section class="content-card">
+      <p *ngIf="cargando">Cargando…</p>
+      <p *ngIf="!cargando && !proveedores.length" class="card-description">No hay proveedores propios.</p>
+      <table class="data-table" *ngIf="!cargando && proveedores.length">
+        <thead>
+          <tr><th>Clave</th><th>Nombre</th><th>RFC</th><th>Contacto</th><th class="num">Contratos</th><th>Última modificación</th><th></th></tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let p of proveedores">
+            <td class="mono">{{ p.clave }}</td>
+            <td>{{ p.nombre }}</td>
+            <td class="mono">{{ p.rfc || '—' }}</td>
+            <td>{{ p.contacto || '—' }}<span *ngIf="p.correo"><br><small>{{ p.correo }}</small></span>
+              <span *ngIf="p.telefono"><br><small>{{ p.telefono }}</small></span></td>
+            <td class="num">{{ p.contratos }}</td>
+            <td><small>{{ (p.modificadoEn || p.creadoEn) | date:'dd/MM/yyyy HH:mm' }} · {{ p.modificadoPor || p.creadoPor }}</small></td>
+            <td>
+              <button type="button" class="btn-toolbar" (click)="editar(p)"><span>Editar</span></button>
+              <button type="button" class="btn-toolbar" [disabled]="p.contratos > 0" (click)="baja(p)"
+                      [title]="p.contratos > 0 ? 'Tiene contratos: no se puede dar de baja' : ''"><span>Dar de baja</span></button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+  </ng-container>
+</div>

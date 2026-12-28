@@ -1,0 +1,170 @@
+<div class="modal-overlay" (click)="cerrar.emit()">
+  <div class="modal-dialog modal-rescision" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <div>
+        <h4>Rescisión {{ rescision?.resumen?.folio }}</h4>
+        <div class="sub" *ngIf="rescision?.resumen as r">
+          Contrato {{ r.contrato || 'sin número' }} · {{ r.proveedor }} ·
+          {{ r.formalizado ? 'Contrato formalizado (con Jurídico)' : 'Contrato no formalizado (con Contraloría)' }}
+        </div>
+      </div>
+      <button type="button" class="close-btn" (click)="cerrar.emit()">&times;</button>
+    </div>
+
+    <div class="modal-body">
+      <div *ngIf="cargando" class="text-muted"><span class="spinner-border spinner-border-sm me-2"></span> Cargando…</div>
+      <div *ngIf="aviso" class="aviso-seg aviso-ok" role="status">{{ aviso }}</div>
+
+      <ng-container *ngIf="!cargando && rescision as res">
+        <ng-container *ngIf="res.resumen as r">
+          <!-- Dónde va el trámite -->
+          <div class="estado">
+            <span class="status-badge" [ngClass]="estatus[r.estatus].badge">{{ estatus[r.estatus].etiqueta }}</span>
+            <span *ngIf="r.estatus === 'EN_PROCESO'">
+              Paso {{ r.pasoActual }} de {{ r.totalPasos }} hecho. Sigue: <strong>{{ r.siguienteEtiqueta }}</strong>
+              ({{ areas[r.siguienteArea!] }}).
+            </span>
+            <span *ngIf="r.estatus === 'RESCINDIDO'">El trámite concluyó el {{ fechaTexto(res.fechaConclusion) }}.</span>
+            <span *ngIf="r.estatus === 'CANCELADA'">
+              Se canceló el {{ registroTexto(res.canceladaEn) }} en el paso «{{ r.etapaEtiqueta }}»: {{ res.motivoCancelacion }}
+            </span>
+          </div>
+
+          <ol class="pasos">
+            <li *ngFor="let p of res.pasos" [ngClass]="'paso-' + p.estado.toLowerCase()">
+              <span aria-hidden="true">{{ icono(p) }}</span>
+              <div class="paso-texto">
+                <strong>{{ p.numero }}. {{ p.etiqueta }}</strong>
+                <span class="paso-area">{{ p.areaEtiqueta }}</span>
+                <span class="paso-fecha" *ngIf="p.fecha">{{ fechaTexto(p.fecha) }}</span>
+              </div>
+              <button *ngIf="p.estado === 'ACTUAL' && meToca && capturando !== p.etapa" type="button"
+                      class="btn-primary-wine btn-chico" (click)="abrirCaptura(p.etapa)">
+                <span>Registrar</span>
+              </button>
+              <span *ngIf="p.estado === 'ACTUAL' && !meToca" class="espera">Le toca a {{ p.areaEtiqueta }}</span>
+            </li>
+          </ol>
+
+          <!-- Formulario del paso -->
+          <form *ngIf="pasoCapturado as p" class="captura" (ngSubmit)="registrar()">
+            <h5>{{ corrigiendo ? 'Corregir' : 'Registrar' }}: {{ p.etiqueta }}</h5>
+            <p class="sub">{{ p.descripcion }}.</p>
+            <div class="campos">
+              <label>Fecha
+                <app-campo-fecha clase="campo" name="fecha" [(ngModel)]="form.fecha" [max]="hoy" required />
+              </label>
+              <label *ngIf="p.pideDocumento">Número del documento
+                <input class="campo" name="documento" [(ngModel)]="form.documento" maxlength="100" required />
+              </label>
+              <label *ngIf="p.pideDestinatario">¿A quién se le hizo llegar?
+                <input class="campo" name="destinatario" [(ngModel)]="form.destinatario" maxlength="150" required />
+              </label>
+              <label>Tu nombre
+                <input class="campo" name="nombre" [(ngModel)]="form.nombre" maxlength="150" required />
+              </label>
+              <label>Oficina o departamento
+                <input class="campo" name="oficina" [(ngModel)]="form.oficina" maxlength="150" [required]="!esFarmacia" />
+              </label>
+              <label class="ancho">Observaciones (opcional)
+                <textarea class="campo" name="comentario" rows="2" [(ngModel)]="form.comentario" maxlength="1000"></textarea>
+              </label>
+              <label *ngIf="!esFarmacia" class="ancho confirmar">
+                <input type="checkbox" name="confirmado" [(ngModel)]="form.confirmado" />
+                Confirmo que la información es correcta
+              </label>
+            </div>
+            <div *ngIf="error" class="aviso-seg aviso-error">{{ error }}</div>
+            <div class="acciones">
+              <button type="button" class="btn-toolbar" (click)="capturando = null">Cancelar</button>
+              <button type="submit" class="btn-primary-wine" [disabled]="guardando || (!esFarmacia && !form.confirmado)">
+                
+                <span>{{ corrigiendo ? 'Guardar corrección' : 'Registrar paso' }}</span>
+              </button>
+            </div>
+          </form>
+
+          <!-- Cancelar la rescisión (Farmacia) -->
+          <form *ngIf="cancelando" class="captura cancelar" (ngSubmit)="cancelarRescision()">
+            <h5>Cancelar la rescisión</h5>
+            <p class="sub">El trámite se detiene y se conserva su historial. El contrato podrá iniciar otra rescisión.</p>
+            <div class="campos">
+              <label class="ancho">Motivo
+                <textarea class="campo" name="motivo" rows="2" [(ngModel)]="formCancelar.motivo" maxlength="1000" required></textarea>
+              </label>
+              <label>Tu nombre
+                <input class="campo" name="nombreCancelar" [(ngModel)]="formCancelar.nombre" maxlength="150" required />
+              </label>
+              <label>Oficina o departamento
+                <input class="campo" name="oficinaCancelar" [(ngModel)]="formCancelar.oficina" maxlength="150" />
+              </label>
+            </div>
+            <div *ngIf="error" class="aviso-seg aviso-error">{{ error }}</div>
+            <div class="acciones">
+              <button type="button" class="btn-toolbar" (click)="cancelando = false">Volver</button>
+              <button type="submit" class="btn-rojo" [disabled]="guardando">
+                <span>Cancelar la rescisión</span>
+              </button>
+            </div>
+          </form>
+
+          <div *ngIf="error && !capturando && !cancelando" class="aviso-seg aviso-error">{{ error }}</div>
+
+          <!-- Faltas con que se inició (congeladas) -->
+          <h5 class="seccion">
+            <button type="button" class="plegar" (click)="verFaltas = !verFaltas" [attr.aria-expanded]="verFaltas">
+              <span aria-hidden="true">{{ verFaltas ? '▾' : '▸' }}</span>
+              Faltas al iniciar: {{ res.ordenesTardeAlIniciar + res.ordenesSinRecepcionAlIniciar }}
+              ({{ res.ordenesTardeAlIniciar }} tarde, {{ res.ordenesSinRecepcionAlIniciar }} sin recepción;
+              {{ res.sancionesAlIniciar }} {{ res.sancionesAlIniciar === 1 ? 'sanción' : 'sanciones' }})
+            </button>
+          </h5>
+          <p *ngIf="verFaltas && res.motivo" class="sub">Motivo al iniciar: {{ res.motivo }}</p>
+          <table *ngIf="verFaltas && res.ordenes.length" class="tabla-chica">
+            <thead><tr><th>Pedido</th><th>Orden de suministro</th><th>Falta</th><th>Fecha límite</th><th class="num">Días de atraso</th></tr></thead>
+            <tbody>
+              <tr *ngFor="let o of res.ordenes">
+                <td>
+                  <a *ngIf="esFarmacia; else soloFolio" [routerLink]="['/supervision/pedidos']" [queryParams]="{ busqueda: o.pedidoFolio }"
+                     target="_blank" rel="noopener" title="Abrir el pedido en otra pestaña">{{ o.pedidoFolio }} </a>
+                  <ng-template #soloFolio>{{ o.pedidoFolio }}</ng-template>
+                </td>
+                <td>{{ o.ordenSuministro || 'Sin orden' }}</td>
+                <td>{{ o.tipo === 'TARDE' ? 'Llegó tarde' : 'Sin recepción' }}</td>
+                <td>{{ fechaTexto(o.limiteNatural) }}</td>
+                <td class="num">{{ o.diasAtraso }}</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <h5 class="seccion">Historial</h5>
+          <ul class="historial">
+            <li *ngFor="let e of res.eventos">
+              <span class="h-fecha">{{ fechaTexto(e.fecha) }}</span>
+              <div>
+                <strong>{{ e.etapaEtiqueta }}{{ e.correccion ? ' (corrección)' : '' }}</strong> · {{ e.detalle }}
+                <div class="sub">
+                  {{ e.nombre }}{{ e.oficina ? ' (' + e.oficina + ')' : '' }} · {{ areas[e.area] }} ·
+                  registrado el {{ registroTexto(e.registradoEn) }}{{ e.confirmado && e.area !== 'FARMACIA' ? ' · confirmó' : '' }}
+                </div>
+                <div *ngIf="e.comentario" class="comentario">{{ e.comentario }}</div>
+              </div>
+            </li>
+          </ul>
+        </ng-container>
+      </ng-container>
+    </div>
+
+    <div class="modal-footer">
+      <button *ngIf="esFarmacia && rescision?.resumen?.estatus === 'EN_PROCESO' && !cancelando" type="button"
+              class="btn-toolbar texto-rojo" (click)="cancelando = true; capturando = null">
+        <span>Cancelar rescisión</span>
+      </button>
+      <button *ngIf="puedeCorregir && !capturando" type="button" class="btn-toolbar"
+              (click)="abrirCaptura(rescision!.resumen.etapa)">
+        <span>Corregir «{{ rescision!.resumen.etapaEtiqueta }}»</span>
+      </button>
+      <button type="button" class="btn-toolbar ms-auto" (click)="cerrar.emit()">Cerrar</button>
+    </div>
+  </div>
+</div>

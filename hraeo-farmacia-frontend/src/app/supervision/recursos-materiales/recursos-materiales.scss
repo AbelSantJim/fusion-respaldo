@@ -1,0 +1,103 @@
+// Pantallas de Recursos Materiales (sin menú lateral): bandeja y expediente.
+.intro { margin: 0 0 14px; color: var(--g-secundario); font-size: 14px; max-width: 820px; }
+.sub { font-size: 12px; color: var(--g-secundario); }
+
+.pestanas { display: flex; gap: 6px; margin-bottom: 12px; border-bottom: 1px solid var(--g-normal); }
+.pestana {
+  padding: 8px 14px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  font-weight: 600;
+  color: var(--g-secundario);
+
+  &.activa { border-bottom-color: var(--g-guinda-medio); color: var(--g-guinda); }
+}
+
+.busqueda { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.busqueda .search-box-wrapper { flex: 1 1 320px; max-width: 480px; }
+
+a.btn-primary-wine { text-decoration: none; }
+
+.volver { display: inline-flex; align-items: center; gap: 4px; margin-bottom: 10px; font-size: 13px; }
+
+.toca {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--g-guinda-medio);
+  border-radius: 10px;
+  background: var(--g-guinda-suave);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--g-guinda);
+}
+
+.datos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+
+  div { display: flex; flex-direction: column; padding: 8px 12px; border: 1px solid var(--hraeo-border); border-radius: 8px; font-size: 12px; color: var(--g-secundario); }
+  strong { font-size: 14px; color: var(--g-principal); }
+}
+
+.seccion-titulo { margin: 18px 0 8px; font-size: 15px; font-weight: 600; }
+
+// Bandeja: grupos por lo que le toca a RM y filas de una línea que se despliegan
+.grupo-rm { margin-bottom: 10px; border: 1px solid var(--hraeo-border); border-radius: 10px; overflow: hidden; }
+.grupo-rm.vacio { opacity: 0.6; }
+.grupo-encabezado {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 14px;
+  border: 0;
+  background: var(--g-guinda-suave);
+  text-align: left;
+  color: var(--g-guinda);
+  &:disabled { cursor: default; background: #f6f6f6; color: var(--g-secundario); }
+}
+.grupo-paso { font-size: 12px; font-weight: 600; white-space: nowrap; }
+.grupo-titulo { font-size: 15px; font-weight: 700; }
+.grupo-cuenta { margin-left: auto; padding: 1px 10px; border-radius: 10px; background: #fff; font-size: 13px; font-weight: 700; }
+
+.filas-rm { margin: 0; padding: 0; list-style: none; }
+.filas-rm > li + li { border-top: 1px solid var(--hraeo-border); }
+.fila-rm {
+  display: grid;
+  grid-template-columns: 32px 110px minmax(160px, 1fr) auto auto 110px auto;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px;
+  font-size: 14px;
+  &.abierta { background: #fafafa; }
+  @media (max-width: 760px) { grid-template-columns: 32px 1fr auto; .fila-proveedor, .fila-fecha, .tipo-oficio, .status-badge { display: none; } }
+}
+.fila-flecha { width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--g-guinda-medio); &:hover { background: var(--g-guinda-suave); } }
+.fila-pedido { font-weight: 700; white-space: nowrap; }
+.fila-proveedor { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.fila-fecha { font-size: 12px; color: var(--g-secundario); text-align: right; white-space: nowrap; }
+
+.fila-detalle {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 6px 18px;
+  margin: 0;
+  padding: 4px 14px 12px 58px;
+  background: #fafafa;
+  dt { font-size: 11px; font-weight: 600; color: var(--g-secundario); }
+  dd { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
+}
+
+// Navegación entre las bandejas de RM (sanciones / rescisiones)
+.module-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.portal-nav {
+  display: flex; gap: 4px; padding: 4px; border: 1px solid var(--g-normal); border-radius: 8px; background: #fff;
+  a { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 6px; font-size: 13px; font-weight: 600; text-decoration: none; color: var(--g-secundario); }
+  a.activa { background: var(--g-guinda-suave); color: var(--g-guinda); }
+}

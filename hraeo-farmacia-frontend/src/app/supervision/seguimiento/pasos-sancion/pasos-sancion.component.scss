@@ -1,0 +1,93 @@
+/* Barra de pasos: cinco botones en fila, unidos por una flecha */
+.pasos {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 12px;
+
+  @media (max-width: 1100px) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  @media (max-width: 700px) { grid-template-columns: 1fr; }
+}
+
+.paso {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--g-normal);
+  border-radius: 10px;
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover { border-color: var(--g-guinda-medio); }
+
+  /* Flecha hacia el siguiente paso */
+  &:not(:last-child)::after {
+    content: '\203A';
+    position: absolute;
+    top: 50%;
+    right: -12px;
+    transform: translateY(-50%);
+    font-size: 20px;
+    line-height: 1;
+    color: var(--g-secundario);
+  }
+
+  &.antes { background: #faf8f4; }
+  &.antes .numero { background: #e9e4dc; color: var(--g-secundario); }
+
+  &.activo {
+    border: 2px solid var(--g-guinda-medio);
+    padding: 9px 11px;
+    background: #fbf3f5;
+    .numero { background: var(--g-guinda-medio); color: #fff; }
+    .titulo { color: var(--g-principal); }
+  }
+}
+
+.numero {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #f2ece0;
+  color: var(--g-principal);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.texto { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.titulo { font-size: 13px; font-weight: 700; color: var(--g-secundario); }
+.cuando { font-size: 11px; color: var(--hraeo-text-muted); }
+.conteo {
+  align-self: flex-start;
+  margin-top: 4px;
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: var(--hraeo-gold-subtle);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--hraeo-text-dark);
+
+  &.vacio { background: #f1f1f1; color: var(--hraeo-text-muted); }
+}
+
+/* Guía del paso: qué hay, qué haces y a dónde pasa después */
+.guia {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  border-left: 3px solid var(--g-guinda-medio);
+  border-radius: 6px;
+  background: #faf8f4;
+  font-size: 13px;
+  color: var(--hraeo-text-dark);
+
+  > div { display: grid; grid-template-columns: 130px 1fr; gap: 8px; }
+  .etiqueta { font-weight: 700; color: var(--g-principal); white-space: nowrap; }
+}

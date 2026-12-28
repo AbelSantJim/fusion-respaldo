@@ -1,0 +1,94 @@
+<div *ngIf="error" class="aviso-seg aviso-error">{{ error }}</div>
+<div class="text-muted py-4" *ngIf="cargando"><span class="spinner-border spinner-border-sm me-2"></span> Cargando…</div>
+
+<div *ngIf="!cargando && !error && antiguas.total" class="aviso-seg aviso-antiguas">
+    <span><strong>{{ antiguas.total }} {{ antiguas.total === 1 ? 'orden lleva' : 'órdenes llevan' }} más de {{ diasAviso }} días</strong>
+  después de su fecha límite sin llegar completa (marcadas abajo).
+  <ng-container *ngIf="antiguas.cancelables">Revisa si conviene cancelar {{ antiguas.cancelables === 1 ? 'la que no ha recibido' : 'las ' + antiguas.cancelables + ' que no han recibido' }} nada con «Cancelar».</ng-container>
+  <ng-container *ngIf="!antiguas.cancelables">Ya llegó una parte de ellas, así que no se cancelan: conviene preguntar al proveedor.</ng-container></span>
+</div>
+
+<div class="barra-exportacion" *ngIf="!cargando && !error">
+  <span class="text-muted">{{ filtradas.length }} {{ filtradas.length === 1 ? 'orden coincidente' : 'órdenes coincidentes' }}</span>
+  <div class="acciones-exportacion">
+    <button type="button" class="btn-toolbar" (click)="exportarExcel()" [disabled]="!filtradas.length">
+      <span>Exportar a Excel</span>
+    </button>
+    <button type="button" class="btn-toolbar" (click)="exportarPdf()" [disabled]="!filtradas.length">
+      <span>Exportar a PDF</span>
+    </button>
+  </div>
+</div>
+
+<div class="table-responsive" *ngIf="!cargando && !error">
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Pedido</th>
+        <th>Orden de suministro</th>
+        <th>Proveedor</th>
+        <!-- Ordenables: clic para ordenar, otro clic invierte -->
+        <th class="sortable" (click)="ordenar('limiteNatural')" [attr.aria-sort]="aria('limiteNatural')"
+            title="Fecha requerida + 15 días naturales: desde aquí cuenta la sanción. Clic para ordenar">
+          Límite (15 días naturales)         </th>
+        <th class="sortable" (click)="ordenar('limiteErp')" [attr.aria-sort]="aria('limiteErp')"
+            title="Fecha límite capturada en el ERP (a veces recorrida al lunes). Clic para ordenar">
+          Límite ERP         </th>
+        <th>Situación</th>
+        <th *ngIf="modo === 'SIN_AVANCES'">Decisión</th>
+        <th class="sortable text-end" (click)="ordenar('dias')" [attr.aria-sort]="aria('dias')"
+            title="Ordenar por días que se cobran (y, a igualdad, por días desde el límite)">
+          Días         </th>
+        <th class="sortable text-end" (click)="ordenar('pena')" [attr.aria-sort]="aria('pena')" title="Ordenar por pena calculada">
+          Pena calculada         </th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr *ngIf="filtradas.length === 0">
+        <td colspan="10" class="text-center text-muted py-4">No hay órdenes {{ modo === 'SIN_AVANCES' ? 'esperando entrega' : 'por decidir' }}{{ busqueda || desde || hasta || pedidos.length ? ' con esta consulta' : '' }}.</td>
+      </tr>
+      <tr *ngFor="let o of pagina_" [class.fila-antigua]="antigua(o)">
+        <td class="fw-semibold">
+          <button type="button" class="link-pedido" (click)="verPedido.emit(o.pedidoId)" title="Ver el detalle del pedido">{{ o.folio }}</button>
+        </td>
+        <td class="orden">{{ o.ordenSuministro || 'Sin orden' }}</td>
+        <td>{{ o.proveedor }}</td>
+        <td class="text-nowrap">
+          {{ fechaTexto(o.limiteNatural) }}
+          <div *ngIf="plazo(o.limiteNatural, o.diasMaximos) as pz" class="mt-1"><span class="plazo-sancion" [ngClass]="pz.clase">{{ pz.texto }}</span></div>
+        </td>
+        <td class="text-nowrap">
+          {{ fechaTexto(o.limiteErp) }}
+          <div *ngIf="diferencia(o.limiteNatural, o.limiteErp) as dif" class="difiere"
+               [title]="'El ERP da ' + (dif > 0 ? dif + ' días más' : (-dif) + ' días menos') + ' que la fecha requerida + 15'">
+            {{ dif > 0 ? '+' : '' }}{{ dif }} días
+          </div>
+        </td>
+        <td>
+          {{ situacion(o) }}
+          <div *ngIf="antigua(o)" class="mt-1"><span class="badge-antigua" [title]="'Más de ' + diasAviso + ' días después de la fecha límite'">
+            {{ o.dia }} días sin llegar</span></div>
+        </td>
+        <td *ngIf="modo === 'SIN_AVANCES'">{{ cancelableDespues(o) ? 'No cancelar (esperar)' : 'Llegó una parte del pedido; su oficio de pena ya se emitió' }}</td>
+        <td class="text-end">{{ o.diasSancion }}</td>
+        <td class="text-end text-nowrap">{{ dinero(o.pena) }}</td>
+        <td class="acciones">
+          <button *ngIf="modo === 'POR_DECIDIR'" type="button" class="btn-toolbar btn-chico" (click)="abrir(o)" title="Decidir si esta orden se cancela o se sigue esperando">
+            <span>Decidir</span>
+          </button>
+          <button *ngIf="modo === 'SIN_AVANCES' && cancelableDespues(o)" type="button" class="btn-toolbar btn-chico"
+                  (click)="cancelarDespues(o)" title="Se decidió esperarla y no ha llegado nada: cancelarla ahora (la decisión anterior queda en el historial)">
+            <span>Cancelar</span>
+          </button>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+  <app-paginacion *ngIf="filtradas.length > 0" [total]="filtradas.length" [pagina]="pagina" [porPagina]="porPagina"
+                  (paginaChange)="pagina = $event" (porPaginaChange)="cambiarPorPagina($event)" />
+</div>
+
+<!-- Decisión de una orden: cancelar o no cancelar -->
+<app-decidir-ordenes *ngIf="decidiendo" [ordenes]="decidiendo" [despues]="cancelandoDespues"
+                     (decidido)="ordenGuardada($event)" (cerrar)="decidiendo = null" />

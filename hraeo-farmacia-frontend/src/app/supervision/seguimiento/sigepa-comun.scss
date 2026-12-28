@@ -1,0 +1,867 @@
+// Estilos del módulo de SIGEPA (Seguimiento de sanciones y pantallas de Recursos Materiales) dentro de SICOMED.
+// Copia de HRAEO/frontend/src/styles.scss: variables y clases globales de SIGEPA, anidadas bajo .mod-sigepa para que
+// no cambien nada fuera del módulo. Las carga ModuloSigepa (sin encapsulación), el contenedor de esas rutas.
+// Los colores son los mismos de SICOMED (ambos siguen la guía Figma «DISEÑO»).
+
+.mod-sigepa {
+  /* Colores de la guía */
+  --g-guinda: #611232;
+  --g-guinda-medio: #9f2241;
+  --g-guinda-suave: #f6e9ed;
+  /* Menú lateral del frontend de Farmacia («Propuesta C»). Pendiente agregarlo a la guía del Figma. */
+  --g-guinda-oscuro: #4a0d26;
+  --g-dorado: #a57f2c;
+  --g-dorado-claro: #e6d194;
+  --g-dorado-suave: #f4ebd5;
+  --g-verde: #1e5b4f;
+  --g-pagina: #f6f3ee;
+  --g-normal: #e4ddd3;
+  --g-principal: #2b2b2b;
+  --g-secundario: #6f7271;
+  --g-error: #b3261e;
+  --g-aviso: #8a5a00;
+  --g-exito: #1c7c3c;
+
+  /* Nombres que ya usan las pantallas, apuntando a los colores de la guía */
+  --hraeo-wine-deep: var(--g-guinda);
+  --hraeo-wine: var(--g-guinda);
+  --hraeo-wine-light: var(--g-guinda-medio);
+  --hraeo-wine-accent: var(--g-guinda-medio);
+  --hraeo-primary: var(--g-guinda-medio);
+  --hraeo-primary-hover: var(--g-guinda);
+
+  --hraeo-gold: var(--g-dorado);
+  --hraeo-gold-light: var(--g-dorado-claro);
+  --hraeo-gold-subtle: var(--g-dorado-suave);
+  --hraeo-gold-border: var(--g-dorado-claro);
+
+  --hraeo-bg-main: var(--g-pagina);
+  --hraeo-bg-card: #ffffff;
+  --hraeo-bg-subtle: var(--g-pagina);
+  --hraeo-border: var(--g-normal);
+  --hraeo-border-light: var(--g-normal);
+  --hraeo-border-focus: var(--g-guinda-suave);
+
+  --hraeo-text-dark: var(--g-principal);
+  --hraeo-text-medium: var(--g-principal);
+  --hraeo-text-muted: var(--g-secundario);
+  --hraeo-text-light: var(--g-secundario);
+
+  /* Estados: fondo y borde son tintes del color de la guía */
+  --hraeo-green: var(--g-exito);
+  --hraeo-green-bg: color-mix(in srgb, var(--g-exito) 10%, white);
+  --hraeo-green-border: color-mix(in srgb, var(--g-exito) 35%, white);
+
+  --hraeo-amber: var(--g-aviso);
+  --hraeo-amber-bg: color-mix(in srgb, var(--g-aviso) 10%, white);
+  --hraeo-amber-border: color-mix(in srgb, var(--g-aviso) 35%, white);
+
+  --hraeo-red: var(--g-error);
+  --hraeo-red-bg: color-mix(in srgb, var(--g-error) 10%, white);
+  --hraeo-red-border: color-mix(in srgb, var(--g-error) 35%, white);
+
+  /* Información = guinda (mensaje informativo de la guía) */
+  --hraeo-info: var(--g-guinda);
+  --hraeo-info-bg: var(--g-guinda-suave);
+
+  /* Semáforos de pedidos «En tiempo» y «Entregado con retraso»: la guía aún no los define.
+     Se conservan para no confundir estados; pendiente agregarlos a la guía. */
+  --hraeo-blue: #0b63b8;
+  --hraeo-blue-bg: #e8f3fc;
+  --hraeo-blue-border: #bde0fe;
+  --hraeo-purple: #6b3fa0;
+  --hraeo-purple-bg: #f2ecfa;
+  --hraeo-purple-border: #d6c6ee;
+
+  /* Sombras: la guía usa bordes, no sombras; solo el modal conserva una */
+  --hraeo-shadow-sm: none;
+  --hraeo-shadow-md: none;
+  --hraeo-shadow-lg: none;
+  --hraeo-shadow-modal: 0 16px 48px rgba(43, 43, 43, 0.2);
+
+  /* Transiciones */
+  --transition-fast: 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-smooth: 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--g-principal);
+
+  // Reset de SIGEPA (margin y padding en 0), sin peso, y sin tocar el detalle de pedido de SICOMED que se abre encima.
+  :where(*:not(.modal-pedido, .modal-pedido *)) { margin: 0; padding: 0; }
+  button, input, select, textarea { font-family: inherit; }
+
+  /* Utilidades que usan las plantillas (Bootstrap no está cargado en el proyecto) */
+  .text-center { text-align: center; }
+  .text-nowrap { white-space: nowrap; }
+  .text-muted { color: var(--g-secundario); }
+  .fw-semibold, .fw-bold { font-weight: 600; }
+  .text-end, .text-right { text-align: right; }
+  .text-danger { color: var(--g-error); }
+  .text-dark { color: var(--g-principal); }
+  .text-primary { color: var(--g-guinda); }
+  .small { font-size: 12px; }
+  .fs-2 { font-size: 24px; }
+  .fs-3 { font-size: 18px; }
+  .d-block { display: block; }
+  /* Claves y cifras: misma letra Noto Sans, con números de ancho fijo para que se alineen */
+  .font-monospace { font-variant-numeric: tabular-nums; }
+  .me-1 { margin-right: 4px; }
+  .me-2 { margin-right: 8px; }
+  .ms-1 { margin-left: 4px; }
+  .ms-2 { margin-left: 8px; }
+  .mt-1 { margin-top: 4px; }
+  .mt-2 { margin-top: 8px; }
+  .mt-3 { margin-top: 16px; }
+  .mb-2 { margin-bottom: 8px; }
+  .mb-3 { margin-bottom: 16px; }
+  .py-4 { padding-top: 24px; padding-bottom: 24px; }
+
+  /* Indicador de carga (las plantillas usan el nombre de Bootstrap) */
+  .spinner-border {
+    display: inline-block;
+    width: 32px;
+    height: 32px;
+    vertical-align: middle;
+    border: 3px solid var(--g-guinda-suave);
+    border-top-color: var(--g-guinda-medio);
+    border-radius: 50%;
+    animation: girar 0.8s linear infinite;
+  }
+
+  .spinner-border-sm { width: 14px; height: 14px; border-width: 2px; }
+  .btn-primary-wine .spinner-border { border-color: rgba(255, 255, 255, 0.4); border-top-color: #ffffff; }
+
+  /* ==========================================================================
+     ANIMACIONES
+     ========================================================================== */
+
+  @keyframes pageFadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    // none (no translateY(0)): un transform que se queda aplicado atrapa a los position: fixed de la página
+    // (p. ej. el cajón de novedades) debajo del menú lateral.
+    to { opacity: 1; transform: none; }
+  }
+
+  @keyframes modalScaleIn {
+    from { opacity: 0; transform: scale(0.97); }
+    to { opacity: 1; transform: scale(1); }
+  }
+
+  @keyframes pulseGlow {
+    0% { box-shadow: 0 0 0 0 rgba(28, 124, 60, 0.4); }
+    70% { box-shadow: 0 0 0 8px rgba(28, 124, 60, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(28, 124, 60, 0); }
+  }
+
+  @keyframes shimmer {
+    0% { background-position: -200% 0; }
+    100% { background-position: 200% 0; }
+  }
+
+  @keyframes girar { to { transform: rotate(360deg); } }
+
+  .page-animated { animation: pageFadeIn 0.32s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+
+  /* Indicador de carga */
+  .cargando {
+    display: inline-block;
+    width: 32px;
+    height: 32px;
+    border: 3px solid var(--g-guinda-suave);
+    border-top-color: var(--g-guinda-medio);
+    border-radius: 50%;
+    animation: girar 0.8s linear infinite;
+  }
+
+  /* ==========================================================================
+     ENCABEZADO DE PANTALLA
+     ========================================================================== */
+
+  .page-container {
+    display: flex;
+    flex-direction: column;
+    animation: pageFadeIn 0.3s ease-out;
+  }
+
+  .module-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-bottom: 24px;
+
+    .header-left {
+      .badge-tag {
+        display: inline-block;
+        margin-bottom: 4px;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--g-secundario);
+      }
+
+      /* Título de página: 24 px negrita guinda */
+      .page-title {
+        margin-bottom: 4px;
+        font-size: 24px;
+        font-weight: 700;
+        line-height: 1.25;
+        color: var(--g-guinda);
+      }
+
+      .page-subtitle { margin: 0; font-size: 14px; color: var(--g-secundario); }
+    }
+
+    .header-right { display: flex; align-items: center; gap: 16px; }
+  }
+
+  .counter-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 16px;
+    background: #ffffff;
+    border: 1px solid var(--g-normal);
+    border-radius: 4px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--g-principal);
+  }
+
+  /* ==========================================================================
+     TARJETAS
+     ========================================================================== */
+
+  .content-card {
+    background: #ffffff;
+    border: 1px solid var(--g-normal);
+    border-radius: 10px;
+    padding: 24px 32px;
+    margin-bottom: 24px;
+  }
+
+  /* Subtítulo: 18 px seminegrita guinda */
+  .card-main-title { font-size: 18px; font-weight: 600; color: var(--g-guinda); }
+  .card-description { margin-top: 4px; font-size: 12px; color: var(--g-secundario); }
+  .card-title-group { margin-bottom: 16px; }
+
+  /* ==========================================================================
+     CAMPOS
+     ========================================================================== */
+
+  .search-box-wrapper {
+    position: relative;
+    width: 100%;
+
+    i.search-icon {
+      position: absolute;
+      left: 16px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--g-secundario);
+      pointer-events: none;
+    }
+
+    input.search-input {
+      width: 100%;
+      height: 40px;
+      padding: 0 40px;
+      background: #ffffff;
+      border: 1px solid var(--g-normal);
+      border-radius: 4px;
+      font-size: 14px;
+      color: var(--g-principal);
+      outline: none;
+
+      &::placeholder { color: var(--g-secundario); }
+      &:focus { border-color: var(--g-guinda-medio); box-shadow: 0 0 0 3px var(--g-guinda-suave); }
+    }
+
+    .btn-clear-search {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      display: flex;
+      align-items: center;
+      padding: 4px;
+      background: none;
+      border: none;
+      border-radius: 4px;
+      color: var(--g-secundario);
+      cursor: pointer;
+
+      &:hover { color: var(--g-principal); background: var(--g-pagina); }
+    }
+  }
+
+  /* ==========================================================================
+     BOTONES
+     Principal guinda (uno por pantalla), secundario blanco con borde guinda,
+     rojo solo para eliminar o dar de baja, deshabilitado en gris.
+     ========================================================================== */
+
+  .btn-primary-wine,
+  .btn-toolbar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 16px;
+    border-radius: 4px;
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+
+    &:disabled {
+      background: var(--g-normal);
+      border-color: var(--g-normal);
+      color: var(--g-secundario);
+      cursor: not-allowed;
+    }
+  }
+
+  .btn-primary-wine {
+    background: var(--g-guinda-medio);
+    border: 1px solid var(--g-guinda-medio);
+    color: #ffffff;
+
+    &:not(:disabled):hover { background: var(--g-guinda); border-color: var(--g-guinda); }
+  }
+
+  .btn-toolbar {
+    background: #ffffff;
+    border: 1px solid var(--g-guinda-medio);
+    color: var(--g-guinda-medio);
+
+    &:not(:disabled):hover { background: var(--g-guinda-suave); color: var(--g-guinda); }
+
+    &.active { background: var(--g-guinda-suave); color: var(--g-guinda); }
+
+    .filter-indicator-badge {
+      padding: 0 8px;
+      border-radius: 10px;
+      background: var(--g-guinda-medio);
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 600;
+    }
+  }
+
+  .btn-peligro {
+    background: var(--g-error);
+    border-color: var(--g-error);
+    color: #ffffff;
+  }
+
+  .enlace {
+    padding: 0;
+    border: none;
+    background: none;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--g-guinda-medio);
+    text-decoration: underline;
+    cursor: pointer;
+
+    &:disabled { color: var(--g-secundario); text-decoration: none; cursor: default; }
+  }
+
+  /* ==========================================================================
+     MENSAJES (franja de color a la izquierda)
+     ========================================================================== */
+
+  .mensaje {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 12px 16px;
+    border-left: 4px solid;
+    border-radius: 4px;
+    font-size: 14px;
+
+    &.mensaje-error { background: var(--hraeo-red-bg); border-color: var(--g-error); color: var(--g-error); }
+    &.mensaje-aviso { background: var(--hraeo-amber-bg); border-color: var(--g-aviso); color: var(--g-aviso); }
+    &.mensaje-exito { background: var(--hraeo-green-bg); border-color: var(--g-exito); color: var(--g-exito); }
+    &.mensaje-info { background: var(--g-guinda-suave); border-color: var(--g-guinda); color: var(--g-guinda); }
+  }
+
+  /* ==========================================================================
+     TABLAS: encabezado dorado suave, 13 px seminegrita
+     ========================================================================== */
+
+  .table-responsive {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--g-normal);
+    border-radius: 10px;
+  }
+
+  .data-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    text-align: left;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+
+    thead tr { background: var(--g-dorado-suave); }
+
+    th {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--g-normal);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--g-principal);
+      white-space: nowrap;
+      user-select: none;
+
+      &.sortable {
+        cursor: pointer;
+        &:hover { background: var(--g-dorado-claro); }
+      }
+
+      i.sort-arrow { margin-left: 4px; font-size: 12px; color: var(--g-secundario); vertical-align: middle; }
+    }
+
+    td {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--g-normal);
+      color: var(--g-principal);
+      vertical-align: middle;
+    }
+
+    tbody tr {
+      background: #ffffff;
+      &:hover { background: var(--g-pagina) !important; }
+      &:last-child td { border-bottom: none; }
+    }
+  }
+
+  /* ==========================================================================
+     INSIGNIAS Y SEMÁFOROS
+     ========================================================================== */
+
+  .status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+
+    &.badge-green { background: var(--hraeo-green-bg); color: var(--hraeo-green); border-color: var(--hraeo-green-border); }
+    &.badge-yellow { background: var(--hraeo-amber-bg); color: var(--hraeo-amber); border-color: var(--hraeo-amber-border); }
+    &.badge-red { background: var(--hraeo-red-bg); color: var(--hraeo-red); border-color: var(--hraeo-red-border); }
+    &.badge-blue { background: var(--hraeo-blue-bg); color: var(--hraeo-blue); border-color: var(--hraeo-blue-border); }
+    &.badge-purple { background: var(--hraeo-purple-bg); color: var(--hraeo-purple); border-color: var(--hraeo-purple-border); }
+    &.badge-gray { background: var(--g-pagina); color: var(--g-secundario); border-color: var(--g-normal); }
+  }
+
+  .status-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+
+    &.dot-green { background: var(--hraeo-green); }
+    &.dot-yellow { background: var(--hraeo-amber); }
+    &.dot-red { background: var(--hraeo-red); }
+    &.dot-blue { background: var(--hraeo-blue); }
+    &.dot-purple { background: var(--hraeo-purple); }
+    &.dot-gray { background: var(--g-secundario); }
+  }
+
+  /* ==========================================================================
+     MODALES: ventana al centro; Cancelar a la izquierda y la acción a la derecha
+     ========================================================================== */
+
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1050;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: rgba(43, 43, 43, 0.45);
+  }
+
+  .modal-dialog {
+    width: 100%;
+    max-width: 540px;
+    overflow: hidden;
+    background: #ffffff;
+    border-radius: 10px;
+    box-shadow: var(--hraeo-shadow-modal);
+    animation: modalScaleIn 0.2s ease-out forwards;
+  }
+
+  .modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 24px;
+    border-bottom: 1px solid var(--g-normal);
+
+    h4 { font-size: 18px; font-weight: 600; color: var(--g-guinda); }
+
+    button.close-btn {
+      padding: 0 8px;
+      background: none;
+      border: none;
+      border-radius: 4px;
+      font-size: 20px;
+      color: var(--g-secundario);
+      cursor: pointer;
+
+      &:hover { color: var(--g-principal); background: var(--g-pagina); }
+    }
+  }
+
+  .modal-body { padding: 24px; max-height: 72vh; overflow-y: auto; }
+
+  .modal-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 16px;
+    padding: 16px 24px;
+    border-top: 1px solid var(--g-normal);
+  }
+
+  /* ==========================================================================
+     PAGINACIÓN (app-paginacion y app-fonsabi-paginacion)
+     ========================================================================== */
+
+  .paginacion {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-top: 16px;
+    font-size: 13px;
+    color: var(--g-secundario);
+  }
+
+  .paginacion-resumen,
+  .paginacion-resumen label { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+
+  .paginacion select {
+    height: 32px;
+    padding: 0 8px;
+    border: 1px solid var(--g-normal);
+    border-radius: 4px;
+    background: #ffffff;
+    color: var(--g-principal);
+    font-size: 13px;
+  }
+
+  .paginacion-controles { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .paginacion-salto { padding: 0 4px; }
+
+  .paginacion-boton {
+    min-width: 32px;
+    height: 32px;
+    padding: 0 12px;
+    border: 1px solid var(--g-normal);
+    border-radius: 4px;
+    background: #ffffff;
+    color: var(--g-principal);
+    font-size: 13px;
+    cursor: pointer;
+
+    &:not(:disabled):hover { border-color: var(--g-guinda-medio); color: var(--g-guinda-medio); }
+    &:disabled { background: var(--g-normal); color: var(--g-secundario); cursor: not-allowed; }
+    &.activa, &.activa:hover { background: var(--g-guinda-medio); border-color: var(--g-guinda-medio); color: #ffffff; }
+  }
+
+  /* ==========================================================================
+     CAJA DE FILTROS (Contratos, Contratos de farmacia, Pedidos, FONSABI, Requisiciones)
+     Etiqueta arriba del campo, 13 px seminegrita.
+     ========================================================================== */
+
+  .grupo-titulo {
+    display: block;
+    margin-bottom: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--g-principal);
+  }
+
+  .filter-field {
+    min-width: 0;
+
+    label { display: block; margin-bottom: 8px; font-size: 13px; font-weight: 600; color: var(--g-principal); }
+  }
+
+  .filter-select {
+    width: 100%;
+    height: 40px;
+    padding: 0 12px;
+    border: 1px solid var(--g-normal);
+    border-radius: 4px;
+    background: #ffffff;
+    color: var(--g-principal);
+    font-size: 14px;
+    outline: none;
+
+    &::placeholder { color: var(--g-secundario); }
+    &:focus { border-color: var(--g-guinda-medio); box-shadow: 0 0 0 3px var(--g-guinda-suave); }
+    &:disabled { background: var(--g-pagina); color: var(--g-secundario); cursor: not-allowed; }
+  }
+
+  /* «Hay cambios sin consultar»: mensaje de aviso */
+  .pendiente {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 16px;
+    border-left: 4px solid var(--g-aviso);
+    border-radius: 4px;
+    background: var(--hraeo-amber-bg);
+    color: var(--g-aviso);
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  /* «Consulta aplicada» y sus chips */
+  .aplicados {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 16px;
+    font-size: 13px;
+  }
+
+  .aplicados-etiqueta { color: var(--g-secundario); }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 4px 4px 8px;
+    border: 1px solid var(--g-dorado-claro);
+    border-radius: 4px;
+    background: var(--g-dorado-suave);
+    color: var(--g-principal);
+    font-size: 13px;
+
+    button {
+      padding: 0 4px;
+      border: none;
+      background: none;
+      line-height: 1;
+      color: var(--g-secundario);
+      cursor: pointer;
+
+      &:hover { color: var(--g-principal); }
+    }
+  }
+
+  /* ==========================================================================
+     ENCABEZADO DE LISTADO, ESTADOS Y SELECTOR DE COLUMNAS
+     ========================================================================== */
+
+  .list-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-bottom: 16px;
+
+    .list-header-info { display: flex; align-items: baseline; flex-wrap: wrap; gap: 16px; }
+    .result-count { font-size: 13px; color: var(--g-secundario); }
+    .list-header-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  }
+
+  /* «No hay registros para mostrar.» dentro de la tabla */
+  .empty-state { padding: 48px 16px !important; text-align: center; color: var(--g-secundario); }
+
+  .state-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    padding: 48px 16px;
+    text-align: center;
+
+    .state-title { font-size: 14px; color: var(--g-secundario); }
+    .state-subtitle { font-size: 12px; color: var(--g-secundario); }
+  }
+
+  .column-checkboxes-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+
+    .col-check-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px;
+      border-radius: 4px;
+      font-size: 14px;
+      cursor: pointer;
+      user-select: none;
+
+      &:hover { background: var(--g-guinda-suave); }
+      input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--g-guinda-medio); }
+    }
+  }
+
+  /* Números de contrato: en una sola línea, en guinda */
+  .contract-code { white-space: nowrap; color: var(--g-guinda); font-weight: 600; }
+
+  /* Caja de «no se pudo consultar» dentro de una tarjeta (Pedidos, Contratos de farmacia, Requisiciones…) */
+  .state-container.error-state {
+    border: 1px solid var(--hraeo-red-border);
+    border-radius: 10px;
+    background: var(--hraeo-red-bg);
+  }
+
+  /* ==========================================================================
+     TABLAS CON EL TAMAÑO ANTERIOR A LA GUÍA (decisión del 01/12/2026)
+     Pedidos y Contratos de farmacia conservan el tamaño de letra de antes en sus tablas,
+     para que las celdas recortadas muestren el mismo texto que antes. Colores: los de la guía.
+     ========================================================================== */
+
+  :is(app-pedidos, app-sanciones-detalle, app-contratos-farmacia, app-contrato-datos, app-contrato-pedidos) .data-table {
+    font-size: 12.5px;
+
+    th { font-size: 11.5px; }
+    .status-badge { font-size: 11px; }
+  }
+
+  /* ==========================================================================
+     TABLAS DE FONSABI: como estaban antes de la guía de diseño
+     ========================================================================== */
+
+  :is(app-fonsabi-historial, app-fonsabi-informes, app-fonsabi-resumen, app-fonsabi-receta-detalle,
+      app-fonsabi-resumen-consumo, app-fonsabi-tabla-consumo, app-fonsabi-exportar) {
+    .table-responsive {
+      border: 1px solid var(--hraeo-border-light);
+      border-radius: 12px;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.01);
+    }
+
+    .data-table {
+      font-size: 12.5px;
+      font-variant-numeric: normal;
+
+      thead tr { background: linear-gradient(180deg, #fefefe 0%, #f9f7f2 100%); }
+
+      th {
+        padding: 12px 14px;
+        color: #554f48;
+        font-weight: 700;
+        font-size: 11.5px;
+        letter-spacing: 0.2px;
+
+        &.sortable:hover { color: var(--hraeo-primary); background-color: #f2ece0; }
+        i.sort-arrow { margin-left: 5px; font-size: 11px; color: #9e978d; }
+      }
+
+      td {
+        padding: 12px 14px;
+        border-bottom: 1px solid var(--hraeo-border-light);
+        color: #26221f;
+      }
+
+      tbody tr:hover { background-color: #faf7f0 !important; }
+
+      .status-badge {
+        padding: 3px 10px;
+        border-radius: 20px;
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+      }
+    }
+  }
+
+  /* ==========================================================================
+     FORMULARIOS EN MODALES (Seguimiento de sanciones)
+     ========================================================================== */
+
+  .campos {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px 16px;
+
+    label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--g-secundario); }
+    .ancho { grid-column: 1 / -1; }
+    .medio { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; font-size: 13px; }
+    .medio label { flex-direction: row; align-items: center; gap: 6px; font-weight: 400; color: var(--g-principal); }
+  }
+
+  .campo {
+    width: 100%;
+    padding: 7px 10px;
+    border: 1px solid var(--g-normal);
+    border-radius: 6px;
+    background: #ffffff;
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--g-principal);
+
+    &:focus { outline: none; border-color: var(--g-guinda-medio); box-shadow: 0 0 0 3px var(--g-guinda-suave); }
+  }
+
+  .aviso-seg {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 12px 0;
+    padding: 10px 14px;
+    border: 1px solid var(--g-normal);
+    border-radius: 8px;
+    font-size: 13px;
+
+    &.aviso-error { border-color: var(--hraeo-red-border); background: var(--hraeo-red-bg); color: var(--hraeo-red); }
+    &.aviso-ok { border-color: var(--hraeo-green-border); background: var(--hraeo-green-bg); color: var(--hraeo-green); }
+    &.aviso-alerta { border-color: var(--hraeo-gold-border); background: var(--hraeo-gold-subtle); color: var(--hraeo-text-dark); }
+  }
+
+  /* Tipo de oficio de sanción: atraso (cuando llega el pedido) o cancelación (órdenes canceladas) */
+  .tipo-oficio {
+    display: inline-block;
+    padding: 1px 8px;
+    border-radius: 10px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+    background: #e7eef7;
+    color: #1f4e79;
+    &.cancelacion { background: #efe3f3; color: #6a2c7f; }
+  }
+
+  /* Plazo de la sanción (días naturales desde la fecha límite): corriendo hasta el tope, día de decisión, luego vencido */
+  .plazo-sancion {
+    display: inline-block;
+    padding: 1px 8px;
+    border-radius: 10px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+    &.plazo-margen { background: #fff4d6; color: #7a5a00; }
+    &.plazo-ultimo { background: #fde2e2; color: #a01818; }
+    &.plazo-vencido { background: #e9e4dc; color: #5c534a; }
+  }
+
+
+  // Detalle de pedido de SICOMED (PedidoDetalle) dentro de un modal de SIGEPA.
+  .modal-pedido { width: min(1200px, 96vw); max-height: 92vh; overflow-y: auto; border-radius: 14px; }
+}

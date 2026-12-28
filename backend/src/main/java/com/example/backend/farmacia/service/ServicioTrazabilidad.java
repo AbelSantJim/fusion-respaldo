@@ -439,7 +439,7 @@ public class ServicioTrazabilidad {
                 SELECT b.clave, COALESCE(im.nombre_generico, m.nombre_generico), rl.serie_lote, MIN(rl.fecha_caducidad)
                 FROM intelisis_recepcion_lote rl
                 JOIN intelisis_recepcion r ON r.compra_id = rl.compra_id AND r.origen LIKE 'Pedido%'
-                JOIN intelisis_pedido ip ON ip.mov_id = r.origen_id
+                JOIN intelisis_pedido ip ON ip.mov_id = r.origen_id AND ip.estatus IN ('PENDIENTE', 'CONCLUIDO', 'CANCELADO')
                 CROSS APPLY (SELECT CASE WHEN rl.articulo LIKE '%-1' THEN LEFT(rl.articulo, LEN(rl.articulo) - 2) ELSE rl.articulo END AS clave) b
                 JOIN intelisis_pedido_partida pp ON pp.compra_id = ip.compra_id AND pp.clave = b.clave
                 LEFT JOIN intelisis_medicamento im ON im.clave = b.clave

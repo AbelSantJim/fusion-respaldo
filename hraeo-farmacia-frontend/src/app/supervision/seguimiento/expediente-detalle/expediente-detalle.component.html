@@ -1,0 +1,60 @@
+<div class="modal-overlay" (click)="cerrar.emit()">
+  <div class="modal-dialog modal-expediente" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <div>
+        <h4>
+          Expediente {{ expediente?.folio }}
+          <span *ngIf="expediente" class="status-badge ms-2" [ngClass]="etapaInfo(expediente.etapa).badge">
+            Paso {{ etapaInfo(expediente.etapa).paso }} de 6 · {{ etapaInfo(expediente.etapa).etiqueta }}
+          </span>
+        </h4>
+        <div class="sub" *ngIf="expediente as e">
+          <span class="tipo-oficio me-1" [class.cancelacion]="e.tipo === 'CANCELACION'">Oficio de {{ tiposOficio[e.tipo].toLowerCase() }}</span>
+          <ng-container *ngIf="e.tipo === 'ATRASO' && e.ordenSuministro">Orden {{ e.ordenSuministro }} · </ng-container>
+          Pedido <a [routerLink]="['/supervision/pedidos']" [queryParams]="{ busqueda: e.pedidoFolio }">{{ e.pedidoFolio }}</a>
+          · {{ e.proveedor || 'Proveedor sin nombre' }}{{ e.contrato ? ' · Contrato ' + e.contrato : '' }}
+        </div>
+      </div>
+      <button type="button" class="close-btn" (click)="cerrar.emit()">&times;</button>
+    </div>
+
+    <div class="modal-body">
+      <div *ngIf="cargando" class="text-muted"><span class="spinner-border spinner-border-sm me-2"></span> Cargando…</div>
+      <div *ngIf="error" class="aviso-seg aviso-error">{{ error }}</div>
+
+      <ng-container *ngIf="!cargando && expediente as e">
+        <div class="montos">
+          <div><span>Cálculo de Farmacia (sugerencia)</span><strong>{{ dinero(e.penaCalculada) }}</strong>
+            <small>{{ e.diasAtraso }} días de sanción al {{ fechaTexto(e.fechaCorte) }}</small></div>
+          <div><span>Deducción calculada</span><strong>{{ dinero(e.deduccionCalculada) }}</strong></div>
+          <div class="final"><span>Monto final (RM)</span><strong>{{ dinero(e.montoFinal) }}</strong></div>
+          <div *ngIf="e.etapa === 'PAGADA'" class="pagado"><span>Pagado</span><strong>{{ dinero(e.montoPagado) }}</strong></div>
+        </div>
+
+        <button type="button" class="btn-toolbar btn-chico mb-2" (click)="desgloseAbierto = !desgloseAbierto">
+          <span aria-hidden="true">{{ desgloseAbierto ? '▴' : '▾' }}</span>
+          <span>{{ desgloseAbierto ? 'Ocultar' : 'Ver' }} cálculo por clave ({{ e.claves.length }})</span>
+        </button>
+        <app-desglose-claves *ngIf="desgloseAbierto" [expediente]="e" />
+
+        <div class="acciones" *ngIf="!avanzando">
+          <button type="button" class="btn-toolbar" (click)="oficioAbierto = true" title="Oficio para Recursos Materiales en Word">
+            <span>Oficio en Word</span>
+          </button>
+          <button type="button" class="btn-primary-wine" (click)="avanzando = true">
+            <span>Registrar avance</span>
+          </button>
+        </div>
+
+        <app-formulario-paso *ngIf="avanzando" [expediente]="e" area="FARMACIA" [enviar]="enviar"
+                             (guardado)="guardado($event)" (cancelar)="avanzando = false" />
+
+        <app-linea-pasos [expediente]="e" [historial]="true" />
+      </ng-container>
+    </div>
+  </div>
+</div>
+
+<app-oficio-word *ngIf="oficioAbierto && expediente" [pedidoId]="expediente.pedidoId" [folio]="expediente.pedidoFolio" [tipo]="expediente.tipo"
+                 [expedienteId]="expediente.id"
+                 (cerrar)="oficioAbierto = false" />

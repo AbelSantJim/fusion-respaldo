@@ -1,0 +1,85 @@
+.filtro-activo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  color: var(--hraeo-red);
+
+  .btn-link { border: none; background: none; padding: 0; color: var(--g-guinda-medio); text-decoration: underline; cursor: pointer; }
+}
+
+.barra-paso {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+
+  .exportar { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+}
+
+/* Paso ⑤: en curso / estancados / concluidas / todos */
+.sub-vistas { display: inline-flex; border: 1px solid var(--g-normal); border-radius: 8px; overflow: hidden; }
+.sub-vista {
+  padding: 6px 14px;
+  border: none;
+  background: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--g-secundario);
+  cursor: pointer;
+
+  & + & { border-left: 1px solid var(--g-normal); }
+  &.activa { background: var(--g-guinda-medio); color: #fff; }
+  .cuenta { margin-left: 6px; padding: 0 6px; border-radius: 8px; background: var(--hraeo-red-bg); color: var(--hraeo-red); }
+}
+
+/* Botón del aviso: lleva al paso a donde se fue el pedido */
+.aviso-ir { border: none; background: none; padding: 0; font-weight: 600; color: inherit; text-decoration: underline; cursor: pointer; }
+
+/* Oficio de pena (atraso) u oficio de cancelación: mismo color que su etiqueta */
+.btn-oficio { border-color: #b9cde3; background: #e7eef7; color: #1f4e79; }
+.btn-oficio.cancelacion { border-color: #d6bfe0; background: #efe3f3; color: #6a2c7f; }
+
+.filtro-etapa { color: var(--g-secundario); }
+
+.fila-clic { cursor: pointer; }
+.estancado td { background: var(--hraeo-red-bg); }
+.hace { font-size: 11px; color: var(--hraeo-text-muted); }
+
+.aviso-cerrar {
+  margin-left: auto;
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+// Ojo de la fila: abre el detalle del pedido (solo el ícono, cuadrado)
+.btn-ojo { width: 40px; padding: 0; }
+
+/* Número de pedido: abre el estado de la sanción por etapas */
+.link-pedido {
+  border: none; background: none; padding: 0; font: inherit; font-weight: 600;
+  color: var(--g-guinda-medio); text-decoration: none; cursor: pointer;
+  &:hover { color: var(--g-guinda); }
+}
+
+/* Límite del ERP distinto de la fecha requerida + 15 */
+.difiere { margin-top: 2px; font-size: 0.75rem; font-weight: 600; color: var(--g-aviso); white-space: nowrap; }
+
+/* Acciones de «Por reportar» en columna: el ojo arriba, Oficio y Reportar debajo (la tabla cabe sin desplazarse) */
+.acciones-pendiente {
+  white-space: nowrap;
+  .btn-toolbar { display: flex; width: 100%; justify-content: center; }
+  .btn-toolbar + .btn-toolbar { margin-top: 4px; }
+}
+
+.contrato { min-width: 120px; overflow-wrap: anywhere; }
+.tabla-compacta .data-table :is(th, td) { padding-left: 10px; padding-right: 10px; }
+
+/* Orden que llegó incompleta: amerita su oficio de pena por lo que falta */
+.marca-incompleta { color: #9a3412; font-weight: 600; }
+/* La orden de suministro es larga: se parte en sus guiones para que la tabla no se salga de la tarjeta */
+.celda-orden { max-width: 130px; font-size: 12px; overflow-wrap: anywhere; }

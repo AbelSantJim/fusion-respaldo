@@ -1,0 +1,24 @@
+.explica { margin: 0 0 12px; color: var(--g-secundario); font-size: 0.9rem; }
+
+.barra-exportacion {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 0;
+}
+.acciones-exportacion { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.link-pedido {
+  border: none; background: none; padding: 0; font: inherit; font-weight: 600;
+  color: var(--g-guinda-medio); cursor: pointer;
+  &:hover { color: var(--g-guinda); }
+}
+
+.difiere { margin-top: 2px; font-size: 0.75rem; font-weight: 600; color: var(--g-aviso); white-space: nowrap; }
+
+.orden { min-width: 150px; overflow-wrap: anywhere; font-size: 0.85rem; }
+.acciones { white-space: nowrap; }
+
+.aviso-antiguas { background: #fff4e0; border-color: #f0c987; color: #6b4a00; margin-bottom: 10px; }
+.fila-antigua td:first-child { box-shadow: inset 3px 0 0 #d99a1e; }
+.badge-antigua {
+  display: inline-block; padding: 1px 7px; border-radius: 8px; background: #fff0d4; color: #8a5a00;
+  font-size: 11px; font-weight: 600; white-space: nowrap;
+}

@@ -1,0 +1,43 @@
+/* Pantallas de Contratos (módulo de SIGEPA): pestañas por ejercicio, notas y la caja de condiciones de sanción. */
+:host { display: block; }
+
+h3 { margin: 22px 0 8px; font-size: 15px; }
+.hint { margin: 0 0 10px; color: var(--color-text-tenue); font-size: 12px; }
+
+.pestanas { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 6px; }
+.pestanas button {
+  padding: 7px 16px;
+  border: 1px solid var(--color-border-campo);
+  border-radius: 999px;
+  background: var(--color-card);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pestanas button.activa { border-color: var(--color-guinda-medio); background: var(--color-guinda-suave); color: var(--color-guinda-medio); }
+
+.condiciones { margin-top: 18px; padding: 16px; border: 1px solid var(--color-border); border-radius: 12px; }
+.condiciones h3 { margin-top: 0; }
+.condicion { padding: 10px 0; border-top: 1px solid var(--color-border); }
+.condicion:first-of-type { border-top: 0; }
+.valores { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; }
+.valor { display: flex; gap: 8px; align-items: baseline; font-size: 13px; }
+.insignia { padding: 2px 8px; border-radius: 999px; background: #efeeec; color: #6f6c68; font-size: 11px; font-weight: 700; }
+.insignia.propia { background: var(--color-guinda-suave); color: var(--color-guinda-medio); }
+.historial { margin: 8px 0 0; padding-left: 18px; font-size: 12px; }
+
+.cambio { display: grid; gap: 10px; margin-top: 10px; padding: 12px; border-radius: 10px; background: #faf8f7; }
+.cambio label { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; }
+.cambio input[type='number'] { width: 90px; }
+.cambio input[type='text'], .cambio input[type='number'] {
+  padding: 7px 10px;
+  border: 1px solid var(--color-border-campo);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 13px;
+}
+.cambio input[type='text'] { flex: 1 1 320px; }
+.cambio .acciones { display: flex; gap: 10px; justify-content: flex-end; }
+
+.vistas { display: flex; gap: 6px; }

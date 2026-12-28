@@ -1,0 +1,142 @@
+<div class="page-container page-animated">
+  <header class="module-header">
+    <div class="header-left">
+      <span class="badge-tag">Contratos · Sanciones</span>
+      <h1 class="page-title">Rescisión de contratos</h1>
+    </div>
+    <button type="button" class="btn-rescindir" (click)="abrirIniciar(null)">
+      <span>Rescindir contrato</span>
+    </button>
+  </header>
+
+  <div class="aviso-seg aviso-ok" *ngIf="aviso" role="status">
+    {{ aviso }}
+    <button type="button" class="aviso-cerrar" (click)="aviso = null" title="Cerrar"></button>
+  </div>
+
+  <section class="content-card">
+    <div class="pestanas" role="group" aria-label="Lista">
+      <button type="button" class="pestana" [class.activa]="pestana === 'CONTRATOS'" [attr.aria-pressed]="pestana === 'CONTRATOS'"
+              (click)="elegir('CONTRATOS')">Contratos y faltas</button>
+      <button type="button" class="pestana" [class.activa]="pestana === 'RESCISIONES'" [attr.aria-pressed]="pestana === 'RESCISIONES'"
+              (click)="elegir('RESCISIONES')">Rescisiones activas</button>
+    </div>
+
+    <p class="intro" *ngIf="pestana === 'CONTRATOS'">
+      Una falta es una orden de suministro que pasó su fecha límite (requerida + 15 días) y llegó tarde o sin ninguna entrada
+      confirmada. Con <strong>3 faltas</strong> el contrato amerita rescisión. Las sanciones cuelgan de esas mismas órdenes:
+      son evidencia y no suman faltas. Haz clic en un contrato para ver su evidencia.
+    </p>
+    <p class="intro" *ngIf="pestana === 'RESCISIONES'">
+      Los trámites de rescisión iniciados. Haz clic en una fila para ver en qué paso va y registrar los pasos de Farmacia.
+    </p>
+
+    <form class="filtros" (ngSubmit)="buscar()">
+      <div class="search-box-wrapper">
+                <input class="search-input" name="contrato" [(ngModel)]="contrato" placeholder="Número de contrato" aria-label="Número de contrato" />
+      </div>
+      <div class="search-box-wrapper">
+                <input class="search-input" name="proveedor" [(ngModel)]="proveedor" placeholder="Nombre del proveedor" aria-label="Proveedor" />
+      </div>
+      <button type="submit" class="btn-primary-wine" [disabled]="cargando">Buscar</button>
+      <button *ngIf="hayFiltro || contrato || proveedor" type="button" class="btn-toolbar" (click)="limpiar()">Limpiar</button>
+      <label *ngIf="pestana === 'RESCISIONES'" class="incluir">
+        <input type="checkbox" name="incluirConcluidas" [(ngModel)]="incluirConcluidas" (change)="cambiarConcluidas()" />
+        Incluir rescindidos y cancelados
+      </label>
+    </form>
+
+    <div *ngIf="error" class="aviso-seg aviso-error">{{ error }}</div>
+    <div *ngIf="cargando" class="text-muted py-4"><span class="spinner-border spinner-border-sm me-2"></span> Cargando…</div>
+
+    <!-- Contratos y faltas -->
+    <ng-container *ngIf="!cargando && pestana === 'CONTRATOS'">
+      <p *ngIf="!contratos.length" class="text-muted py-3">
+        {{ hayFiltro ? 'Ningún contrato coincide con la búsqueda.' : 'Ningún contrato tiene faltas ni sanciones.' }}
+      </p>
+      <div class="table-responsive" *ngIf="contratos.length">
+        <table class="data-table tabla-rescision">
+          <thead>
+            <tr>
+              <th>Contrato</th>
+              <th>Proveedor</th>
+              <th class="num" title="Órdenes de suministro que llegaron después de su fecha límite">Entregados tarde</th>
+              <th class="num" title="Órdenes de suministro que pasaron su fecha límite sin ninguna entrada confirmada">Sin recepción confirmada</th>
+              <th class="num">Faltas</th>
+              <th class="num" title="Sanciones con expediente, en cualquier etapa">Sanciones en tránsito</th>
+              <th>Rescisión</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let c of contratos" class="clic" [class.amerita]="c.amerita && c.estado === 'SIN_RESCISION'"
+                (click)="evidenciaDe = c.contratoClave" tabindex="0" (keydown.enter)="evidenciaDe = c.contratoClave">
+              <td class="fuerte">{{ c.contrato || 'Sin número' }}</td>
+              <td>{{ c.proveedor }}</td>
+              <td class="num">{{ c.ordenesTarde }}</td>
+              <td class="num">{{ c.ordenesSinRecepcion }}</td>
+              <td class="num"><span class="faltas" [class.alerta]="c.amerita">{{ c.faltas }}</span></td>
+              <td class="num">{{ c.sanciones }}<span *ngIf="c.sancionesPagadas" class="pagadas">
+                ({{ c.sancionesPagadas }} {{ c.sancionesPagadas === 1 ? 'pagada' : 'pagadas' }})</span></td>
+              <td>
+                <span class="status-badge" [ngClass]="estadoBadge(c.estado)">{{ estadoTexto(c.estado) }}</span>
+                <span *ngIf="c.rescisionFolio" class="folio">{{ c.rescisionFolio }}</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </ng-container>
+
+    <!-- Rescisiones -->
+    <ng-container *ngIf="!cargando && pestana === 'RESCISIONES'">
+      <p *ngIf="!rescisiones.length" class="text-muted py-3">
+        {{ hayFiltro ? 'Ninguna rescisión coincide con la búsqueda.' : incluirConcluidas ? 'No hay rescisiones.' : 'No hay rescisiones en proceso.' }}
+      </p>
+      <div class="table-responsive" *ngIf="rescisiones.length">
+        <table class="data-table tabla-rescision">
+          <thead>
+            <tr>
+              <th>Rescisión</th>
+              <th>Contrato</th>
+              <th>Proveedor</th>
+              <th class="num">Entregados tarde</th>
+              <th class="num">Sin recepción confirmada</th>
+              <th class="num">Faltas</th>
+              <th class="num">Sanciones en tránsito</th>
+              <th>Contrato</th>
+              <th>En qué va</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let r of rescisiones" class="clic" (click)="detalleDe = r.id" tabindex="0" (keydown.enter)="detalleDe = r.id">
+              <td class="fuerte">{{ r.folio }}<div class="sub">{{ fechaTexto(r.fechaInicio) }}</div></td>
+              <td>{{ r.contrato || 'Sin número' }}</td>
+              <td>{{ r.proveedor }}</td>
+              <td class="num">{{ r.ordenesTarde }}</td>
+              <td class="num">{{ r.ordenesSinRecepcion }}</td>
+              <td class="num"><span class="faltas" [class.alerta]="r.faltas >= 3">{{ r.faltas }}</span></td>
+              <td class="num">{{ r.sanciones }}<span *ngIf="r.sancionesPagadas" class="pagadas">
+                ({{ r.sancionesPagadas }} {{ r.sancionesPagadas === 1 ? 'pagada' : 'pagadas' }})</span></td>
+              <td>{{ r.formalizado ? 'Formalizado' : 'No formalizado' }}</td>
+              <td>
+                <span class="status-badge" [ngClass]="estatus[r.estatus].badge">{{ estatus[r.estatus].etiqueta }}</span>
+                <div class="sub" *ngIf="r.estatus === 'EN_PROCESO'">
+                  Paso {{ r.pasoActual }}/{{ r.totalPasos }} · sigue {{ r.siguienteEtiqueta }}
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </ng-container>
+
+    <app-paginacion *ngIf="!cargando && total > 0" [total]="total" [pagina]="pagina" [porPagina]="porPagina"
+                    (paginaChange)="cambiarPagina($event)" (porPaginaChange)="cambiarPorPagina($event)" />
+  </section>
+</div>
+
+<app-evidencia-contrato *ngIf="evidenciaDe" [contratoClave]="evidenciaDe" (cerrar)="evidenciaDe = null"
+                        (rescindir)="abrirIniciar($event)" (verRescision)="verRescision($event)" />
+<app-iniciar-rescision *ngIf="iniciando" [contrato]="iniciarCon" (cerrar)="iniciando = false" (iniciada)="iniciada($event)" />
+<app-detalle-rescision *ngIf="detalleDe" [rescisionId]="detalleDe" area="FARMACIA" (cerrar)="detalleDe = null"
+                       (cambio)="recargar()" />

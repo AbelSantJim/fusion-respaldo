@@ -1,0 +1,36 @@
+.module-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.intro { margin: 0 0 12px; color: var(--g-secundario); font-size: 13px; max-width: 900px; }
+.sub { font-size: 11px; color: var(--g-secundario); }
+
+.btn-rescindir {
+  display: inline-flex; align-items: center; gap: 8px; padding: 9px 18px; border: 0; border-radius: 8px;
+  background: var(--hraeo-red); color: #fff; font-weight: 700; font-size: 14px;
+  &:hover { filter: brightness(0.92); }
+}
+
+.pestanas { display: flex; gap: 6px; margin-bottom: 12px; border-bottom: 1px solid var(--g-normal); }
+.pestana {
+  padding: 8px 14px; border: 0; border-bottom: 3px solid transparent; background: none; font-weight: 600;
+  color: var(--g-secundario);
+  &.activa { border-bottom-color: var(--g-guinda-medio); color: var(--g-guinda); }
+}
+
+.filtros {
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px;
+  .search-box-wrapper { flex: 1 1 240px; max-width: 360px; }
+}
+.incluir { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font-size: 13px; }
+
+.tabla-rescision {
+  .num { text-align: right; }
+  .fuerte { font-weight: 700; white-space: nowrap; }
+  td { padding: 9px 12px; font-size: 13px; }
+  th { font-size: 12px; }
+  tr.clic { cursor: pointer; }
+  tr.amerita td:first-child { box-shadow: inset 4px 0 0 var(--hraeo-red); }
+}
+.faltas { display: inline-block; min-width: 26px; padding: 1px 8px; border-radius: 10px; background: var(--g-pagina); font-weight: 700; text-align: center;
+  &.alerta { background: var(--hraeo-red-bg); color: var(--hraeo-red); } }
+.pagadas { margin-left: 4px; font-size: 11px; color: var(--hraeo-green); }
+.folio { margin-left: 6px; font-size: 11px; color: var(--g-secundario); }
+.aviso-cerrar { margin-left: auto; border: 0; background: none; color: inherit; }

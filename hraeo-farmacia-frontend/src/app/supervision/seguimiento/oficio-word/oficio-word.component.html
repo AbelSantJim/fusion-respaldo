@@ -1,0 +1,180 @@
+<div class="modal-overlay" (click)="cerrar.emit()">
+  <div class="modal-dialog modal-oficio" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <div>
+        <h4>Oficio de {{ tiposOficio[tipo].toLowerCase() }} · Pedido {{ folio || datos?.pedido }}<ng-container
+            *ngIf="tipo === 'ATRASO' && ordenDelOficio"> · Orden {{ ordenDelOficio }}</ng-container></h4>
+        <div class="sub">Oficio en Word para Recursos Materiales, con el formato de Farmacia.</div>
+      </div>
+      <button type="button" class="close-btn" (click)="cerrar.emit()">&times;</button>
+    </div>
+
+    <form *ngIf="form && datos; else sinDatos" (ngSubmit)="descargar()">
+      <div class="modal-body">
+        <div class="aviso-seg">
+                    El oficio se llena automáticamente con los datos de la plataforma y puede contener errores: revísalo en Word.
+        </div>
+        <div class="aviso-seg aviso-alerta" *ngFor="let a of datos.avisos">{{ a }}</div>
+
+        <div class="campos">
+          <label>Número de oficio
+            <input class="campo" name="numero" [(ngModel)]="form.numero" maxlength="80" required />
+            <span class="falta" *ngIf="faltaConsecutivo">Escribe el consecutivo en lugar de ___</span>
+          </label>
+          <label>Fecha del oficio
+            <app-campo-fecha clase="campo" name="fecha" [(ngModel)]="form.fecha" required />
+          </label>
+          <label>Lugar
+            <input class="campo" name="lugar" [(ngModel)]="form.lugar" maxlength="120" required />
+          </label>
+          <label>Asunto
+            <input class="campo" name="asunto" [(ngModel)]="form.asunto" maxlength="300" required />
+          </label>
+          <label>Dirigido a
+            <input class="campo" name="destinatarioNombre" [(ngModel)]="form.destinatarioNombre" maxlength="150" required />
+          </label>
+          <label>Cargo (un renglón por línea)
+            <textarea class="campo" name="destinatarioCargo" rows="2" [(ngModel)]="form.destinatarioCargo" maxlength="300"></textarea>
+          </label>
+          <label>Firma
+            <input class="campo" name="firmanteNombre" [(ngModel)]="form.firmanteNombre" maxlength="150" required />
+          </label>
+          <label>Cargo de quien firma (un renglón por línea)
+            <textarea class="campo" name="firmanteCargo" rows="2" [(ngModel)]="form.firmanteCargo" maxlength="150"></textarea>
+          </label>
+          <label>C.c.p. (un renglón por línea)
+            <textarea class="campo" name="ccp" rows="2" [(ngModel)]="form.ccp" maxlength="600"></textarea>
+          </label>
+          <label>Elaboró
+            <input class="campo" name="elaboro" [(ngModel)]="form.elaboro" maxlength="150" />
+          </label>
+          <label>Se solicita la
+            <input class="campo" name="solicitud" [(ngModel)]="form.solicitud" maxlength="200"
+                   placeholder="pena convencional" />
+          </label>
+          <label>Párrafo después de la tabla (opcional)
+            <textarea class="campo" name="parrafo" rows="3" [(ngModel)]="form.parrafo" maxlength="600"></textarea>
+          </label>
+        </div>
+
+        <div class="tabla-titulo">
+          Información del oficio · contrato {{ datos.contrato || 'S/N' }} · {{ datos.proveedor }}
+        </div>
+        <div class="table-responsive">
+          <table *ngIf="tipo === 'CANCELACION'" class="data-table tabla-oficio">
+            <thead>
+              <tr>
+                <th>Clave</th>
+                <th>Descripción</th>
+                <th class="text-end">Solicitada</th>
+                <th>Fecha límite</th>
+                <th class="text-end">Importe</th>
+                <th>Orden de suministro</th>
+                <th class="text-end">Recibida</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let r of datos.renglones">
+                <td class="text-nowrap">{{ r.clave }}</td>
+                <td class="desc" [title]="r.descripcion">{{ r.descripcion }}</td>
+                <td class="text-end">{{ r.cantidadSolicitada | number }}</td>
+                <td class="text-nowrap">{{ fechaTexto(r.fechaLimite) }}</td>
+                <td class="text-end text-nowrap">{{ dinero(r.importe) }}</td>
+                <td class="text-nowrap">{{ r.ordenSuministro || '—' }}</td>
+                <td class="text-end">{{ r.cantidadRecibida | number }}</td>
+              </tr>
+            </tbody>
+            <tfoot>
+              <tr>
+                <td colspan="4" class="text-end">Total</td>
+                <td class="text-end text-nowrap">{{ dinero(datos.totalImporte) }}</td>
+                <td colspan="2"></td>
+              </tr>
+            </tfoot>
+          </table>
+          <table *ngIf="tipo !== 'CANCELACION'" class="data-table tabla-oficio">
+            <thead>
+              <tr>
+                <th>Clave</th>
+                <th>Descripción</th>
+                <th title="Fecha de entrega que capturó Farmacia (por omisión, la del ERP). Al cambiarla se vuelven a contar los días">Entrega</th>
+                <th class="text-end">Solicitada</th>
+                <th class="text-end">Recibida</th>
+                <th>Factura</th>
+                <th class="text-end" title="Días reales de atraso desde la fecha límite (se reportan; se cobran como máximo los del contrato)">Días de atraso</th>
+                <th class="text-end">Importe</th>
+                <th>Movimiento</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let r of datos.renglones; let i = index">
+                <td class="text-nowrap">{{ r.clave }}</td>
+                <td class="desc" [title]="r.descripcion">{{ r.descripcion }}</td>
+                <td class="text-nowrap celda-fecha">
+                  <ng-container *ngIf="r.movimiento; else sinEntrega">
+                    <app-campo-fecha clase="campo campo-fecha-renglon" [compacto]="true" [limpiable]="false"
+                                     [name]="'entrega' + i" [(ngModel)]="fechas[i]" [min]="r.fechaLimite"
+                                     [etiquetaAria]="'Fecha de entrega de ' + r.clave" />
+                    <button *ngIf="cambiada(i)" type="button" class="btn-link restaurar" (click)="restaurarFecha(i)"
+                            [title]="'Volver a la del ERP: ' + fechaTexto(r.fechaEntrega)">ERP</button>
+                  </ng-container>
+                  <ng-template #sinEntrega>SIN ENTREGA</ng-template>
+                </td>
+                <td class="text-end">{{ r.cantidadSolicitada | number }}</td>
+                <td class="text-end">{{ r.cantidadRecibida | number }}</td>
+                <td class="text-nowrap">{{ r.factura || '—' }}</td>
+                <td class="text-end" [class.fw-semibold]="cambiada(i)">{{ dias(i) ?? '—' }}</td>
+                <td class="text-end text-nowrap">{{ dinero(r.importe) }}</td>
+                <td class="text-nowrap">{{ r.movimiento || '—' }}</td>
+              </tr>
+            </tbody>
+            <tfoot>
+              <tr>
+                <td colspan="7" class="text-end">Total</td>
+                <td class="text-end text-nowrap">{{ dinero(datos.totalImporte) }}</td>
+                <td></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+        <div class="nota" *ngIf="tipo === 'CANCELACION'">Solo van las órdenes de suministro canceladas el día de decisión. El importe es el de lo solicitado; el oficio no lleva el cálculo de la sanción.</div>
+        <div class="nota" *ngIf="tipo !== 'CANCELACION'">Fecha límite de entrega: {{ fechaTexto(datos.renglones[0]?.fechaLimite) }}. Solo van las entradas de esta orden que llegaron tarde y lo que quedó sin entregar. Los días son los reales de
+          atraso (se cobran como máximo los del contrato, pero eso no va en el oficio). Puedes corregir la fecha de entrega
+          con la que capturó Farmacia.</div>
+
+        <div *ngIf="error" class="aviso-seg aviso-error">{{ error }}</div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn-toolbar me-auto" (click)="cerrar.emit()">Cerrar</button>
+        <button type="submit" class="btn-primary-wine" [disabled]="descargando">
+          <span>Descargar oficio (Word)</span>
+        </button>
+      </div>
+    </form>
+
+    <ng-template #sinDatos>
+      <div class="modal-body">
+        <div *ngIf="cargando" class="text-muted"><span class="spinner-border spinner-border-sm me-2"></span> Preparando el oficio…</div>
+        <div *ngIf="error" class="aviso-seg aviso-error">{{ error }}</div>
+      </div>
+    </ng-template>
+  </div>
+</div>
+
+<!-- Alerta de revisión: va encima del oficio y solo se cierra con "Entendido" -->
+<div class="modal-overlay overlay-alerta" *ngIf="descargado">
+  <div class="modal-dialog modal-revisar" role="alertdialog" aria-modal="true"
+       aria-labelledby="revisar-titulo" aria-describedby="revisar-texto">
+    <div class="modal-body revisar">
+            <h4 id="revisar-titulo">Revisa el oficio antes de firmarlo</h4>
+      <p id="revisar-texto">
+        Se descargó <strong>«{{ descargado }}»</strong>. Se llenó con autocompletado a partir de los datos de la
+        plataforma y puede equivocarse: revisa sus contenidos en Word antes de firmarlo.
+      </p>
+    </div>
+    <div class="modal-footer">
+      <button type="button" id="oficio-revisar-ok" class="btn-primary-wine ms-auto" (click)="descargado = null">Entendido</button>
+    </div>
+  </div>
+</div>

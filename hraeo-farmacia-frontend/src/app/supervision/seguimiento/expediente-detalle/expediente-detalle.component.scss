@@ -1,0 +1,25 @@
+.modal-expediente { max-width: 900px; }
+.sub { margin-top: 2px; font-size: 12px; color: var(--g-secundario); }
+
+.montos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+
+  div {
+    display: flex;
+    flex-direction: column;
+    padding: 10px 12px;
+    border: 1px solid var(--hraeo-border);
+    border-radius: 8px;
+    background: var(--hraeo-bg-subtle);
+    font-size: 12px;
+    color: var(--hraeo-text-muted);
+  }
+  strong { font-size: 16px; color: var(--hraeo-text-dark); font-variant-numeric: tabular-nums; }
+  .final { border-color: var(--g-guinda-medio); background: var(--g-guinda-suave); }
+  .pagado { border-color: var(--hraeo-green-border); background: var(--hraeo-green-bg); }
+}
+
+.acciones { display: flex; justify-content: flex-end; gap: 10px; margin: 8px 0 16px; }

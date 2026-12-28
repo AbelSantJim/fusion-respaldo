@@ -1,0 +1,55 @@
+<div class="page-container page-animated">
+  <a class="volver" [routerLink]="['/supervision/recursos-materiales']">Volver a las sanciones</a>
+
+  <header class="module-header">
+    <div class="header-left">
+      <span class="badge-tag">Recursos Materiales · Sanción {{ expediente?.folio }}</span>
+      <h1 class="page-title">{{ expediente?.proveedor || 'Sanción a proveedor' }}</h1>
+    </div>
+  </header>
+
+  <div *ngIf="cargando" class="text-muted"><span class="spinner-border spinner-border-sm me-2"></span> Cargando…</div>
+  <div *ngIf="error" class="aviso-seg aviso-error">{{ error }}</div>
+
+  <ng-container *ngIf="!cargando && expediente as e">
+    <!-- Lo que se acaba de registrar: fecha y hora del servidor, quién y qué -->
+    <div *ngIf="registrado as r" class="aviso-seg aviso-ok" role="status">
+            <span>
+        Con fecha {{ r.registradoEn | date: 'dd/MM/yyyy' }}, a las {{ r.registradoEn | date: 'HH:mm' }},
+        {{ r.nombre }}{{ r.oficina ? ' (' + r.oficina + ')' : '' }} registró: {{ r.detalle }}.
+      </span>
+    </div>
+
+    <section class="content-card">
+      <div class="toca" *ngIf="!concluido">
+                <span>Paso {{ etapaInfo(e.etapa).paso + 1 }} de 6: {{ toca[e.etapa] }}</span>
+      </div>
+      <div class="toca" *ngIf="concluido">
+        <span>Sanción concluida: {{ etapaInfo(e.etapa).etiqueta }}</span>
+      </div>
+
+      <div class="datos">
+        <div><span>Proveedor</span><strong>{{ e.proveedor || '—' }}</strong></div>
+        <div><span>Contrato</span><strong>{{ e.contrato || '—' }}</strong></div>
+        <div><span>Pedido</span><strong>{{ e.pedidoFolio }}</strong></div>
+        <div><span>Oficio</span><strong>{{ tiposOficio[e.tipo] }}</strong></div>
+        <div *ngIf="e.tipo === 'ATRASO' && e.ordenSuministro"><span>Orden de suministro</span><strong>{{ e.ordenSuministro }}</strong></div>
+        <div><span>Oficio de Farmacia</span><strong>{{ e.oficioFarmacia }}</strong><span>{{ fechaTexto(e.fechaOficioFarmacia) }}</span></div>
+        <div><span>Cálculo de Farmacia</span><strong>{{ dinero(e.penaCalculada) }}</strong><span>{{ e.diasAtraso }} días de sanción</span></div>
+        <div *ngIf="e.montoFinal != null"><span>Monto final (RM)</span><strong>{{ dinero(e.montoFinal) }}</strong></div>
+      </div>
+
+      <app-desglose-claves [expediente]="e" />
+
+      <h2 class="seccion-titulo" *ngIf="!concluido">Confirmar el paso</h2>
+      <app-formulario-paso *ngIf="!concluido || corrigiendo" [expediente]="e" area="RECURSOS_MATERIALES" [enviar]="enviar"
+                           [cancelable]="corrigiendo" (guardado)="guardado($event)" (cancelar)="corrigiendo = false" />
+      <button *ngIf="concluido && !corrigiendo" type="button" class="btn-toolbar" (click)="corrigiendo = true">
+        <span>Corregir el resultado</span>
+      </button>
+
+      <h2 class="seccion-titulo">Seguimiento</h2>
+      <app-linea-pasos [expediente]="e" [historial]="true" />
+    </section>
+  </ng-container>
+</div>

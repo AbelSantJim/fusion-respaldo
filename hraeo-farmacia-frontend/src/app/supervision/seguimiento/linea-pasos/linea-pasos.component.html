@@ -1,0 +1,37 @@
+<ol class="linea">
+  <li *ngFor="let p of pasos" [class.hecho]="p.hecho" [class.actual]="p.actual"
+      [class.tono-ok]="p.tono === 'ok'" [class.tono-mal]="p.tono === 'mal'">
+    <span class="punto">{{ p.hecho ? (p.tono === 'mal' ? '✕' : '✓') : '' }}</span>
+    <div class="paso">
+      <div class="paso-titulo">{{ p.numero }}. {{ p.titulo }}<span class="paso-fecha" *ngIf="p.hecho && p.fecha">{{ fechaTexto(p.fecha) }}</span></div>
+      <div class="paso-linea" *ngFor="let l of p.lineas">{{ l }}</div>
+      <div class="paso-quien" *ngIf="p.registro as r">
+        <span class="area" [class.area-rm]="r.area === 'RECURSOS_MATERIALES'">{{ areas[r.area] }}</span>
+        {{ r.nombre || r.registradoPor }}{{ r.oficina ? ' · ' + r.oficina : '' }}
+        · registrado el {{ r.registradoEn | date: 'dd/MM/yyyy' }} a las {{ r.registradoEn | date: 'HH:mm' }}
+        <span *ngIf="r.confirmado" class="confirmo">Confirmó</span>
+      </div>
+      <div class="paso-linea pendiente" *ngIf="!p.hecho">Pendiente</div>
+    </div>
+  </li>
+</ol>
+
+<ng-container *ngIf="historial">
+  <h5 class="titulo-historial">Historial</h5>
+  <ul class="historial">
+    <li *ngFor="let ev of eventos">
+      <div class="h-cabeza">
+        <span class="status-badge" [ngClass]="etapaInfo(ev.etapa).badge">{{ etapaInfo(ev.etapa).etiqueta }}</span>
+        <span class="status-badge badge-gray" *ngIf="ev.correccion">Corrección</span>
+        <span class="area" [class.area-rm]="ev.area === 'RECURSOS_MATERIALES'">{{ areas[ev.area] }}</span>
+        <span class="h-fecha">Ocurrió el {{ fechaTexto(ev.fecha) }}</span>
+      </div>
+      <div>{{ ev.detalle }}</div>
+      <div class="h-comentario" *ngIf="ev.comentario">Observaciones: “{{ ev.comentario }}”</div>
+      <div class="h-registro">
+        Registrado por {{ ev.nombre || ev.registradoPor }}{{ ev.oficina ? ' (' + ev.oficina + ')' : '' }}
+        el {{ ev.registradoEn | date: 'dd/MM/yyyy' }} a las {{ ev.registradoEn | date: 'HH:mm' }}{{ ev.confirmado ? ' · confirmó que la información es correcta' : '' }}
+      </div>
+    </li>
+  </ul>
+</ng-container>

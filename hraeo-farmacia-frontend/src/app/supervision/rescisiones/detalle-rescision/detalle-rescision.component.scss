@@ -1,0 +1,50 @@
+.modal-rescision { max-width: 760px; }
+.sub { font-size: 12px; color: var(--g-secundario); }
+.estado { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; font-size: 13px; }
+
+.pasos { margin: 0 0 14px; padding: 0; list-style: none; border: 1px solid var(--hraeo-border); border-radius: 10px; }
+.pasos li {
+  display: flex; align-items: center; gap: 10px; padding: 8px 12px; font-size: 13px;
+  & + li { border-top: 1px solid var(--hraeo-border); }
+  > i { font-size: 16px; }
+}
+.paso-hecho > i { color: var(--hraeo-green); }
+.paso-actual { background: var(--g-guinda-suave); > i { color: var(--g-guinda-medio); } }
+.paso-pendiente { color: var(--g-secundario); > i { color: var(--g-normal); } }
+.paso-texto { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; flex: 1; }
+.paso-area, .paso-fecha { font-size: 12px; color: var(--g-secundario); }
+.espera { font-size: 12px; font-weight: 600; color: var(--g-guinda); }
+.btn-chico { padding: 4px 10px; font-size: 12px; }
+
+.captura {
+  margin: 0 0 14px; padding: 14px; border: 1px solid var(--g-guinda-medio); border-radius: 10px;
+  h5 { margin: 0 0 2px; font-size: 15px; color: var(--g-guinda); }
+  .sub { margin: 0 0 10px; }
+  &.cancelar { border-color: var(--hraeo-red-border); h5 { color: var(--hraeo-red); } }
+}
+.confirmar { flex-direction: row !important; align-items: center; gap: 8px !important; font-size: 13px !important; color: var(--g-principal) !important; }
+.acciones { display: flex; justify-content: flex-end; gap: 10px; margin-top: 12px; }
+
+.btn-rojo {
+  display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border: 0; border-radius: 6px;
+  background: var(--hraeo-red); color: #fff; font-weight: 600; font-size: 13px;
+  &:disabled { opacity: 0.6; }
+}
+.texto-rojo { color: var(--hraeo-red); }
+
+.seccion { margin: 16px 0 6px; font-size: 14px; font-weight: 600; }
+.plegar { padding: 0; border: 0; background: none; font-weight: 600; color: var(--g-principal); text-align: left; }
+
+.tabla-chica {
+  width: 100%; border-collapse: collapse; font-size: 12px;
+  th { padding: 6px 8px; background: var(--g-pagina); text-align: left; font-weight: 600; }
+  td { padding: 6px 8px; border-top: 1px solid var(--hraeo-border); }
+  .num { text-align: right; }
+}
+
+.historial {
+  margin: 0; padding: 0; list-style: none; font-size: 13px;
+  li { display: flex; gap: 12px; padding: 8px 0; & + li { border-top: 1px dashed var(--hraeo-border); } }
+  .h-fecha { min-width: 80px; font-size: 12px; color: var(--g-secundario); }
+  .comentario { margin-top: 2px; font-style: italic; color: var(--g-secundario); }
+}

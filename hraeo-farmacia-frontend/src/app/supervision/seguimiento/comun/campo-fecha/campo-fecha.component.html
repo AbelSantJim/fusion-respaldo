@@ -1,0 +1,50 @@
+<div class="fecha" [class.abierto]="abierto">
+  <input #entrada type="text" [id]="idEntrada || null" [ngClass]="clase" class="entrada-fecha" [class.compacto]="compacto"
+         [class.fuera-rango]="fueraDeRango" [value]="texto" [disabled]="deshabilitado" [placeholder]="placeholder"
+         [attr.maxlength]="esMes ? 20 : 10" [attr.inputmode]="esMes ? null : 'numeric'" autocomplete="off"
+         [attr.aria-label]="etiquetaAria" [attr.title]="avisoRango" [attr.aria-invalid]="fueraDeRango || null"
+         (input)="escribir($event)" (blur)="alSalir()" (keydown)="teclear($event)" />
+  <button type="button" class="boton-calendario" [disabled]="deshabilitado" (click)="alternar()" tabindex="-1"
+          [attr.aria-expanded]="abierto" aria-label="Abrir calendario" title="Elegir en el calendario">
+      </button>
+</div>
+
+<div #calendario class="calendario" *ngIf="abierto" role="dialog" [attr.aria-label]="esMes ? 'Elegir mes' : 'Elegir fecha'"
+     [style.top.px]="posicion.top" [style.bottom.px]="posicion.bottom" [style.left.px]="posicion.left"
+     (focusout)="focoFuera($event)">
+  <div class="cal-encabezado">
+    <button type="button" class="cal-flecha" (click)="mover(-1)" [attr.aria-label]="esMes ? 'Año anterior' : 'Mes anterior'"
+            [title]="esMes ? 'Año anterior' : 'Mes anterior'">
+          </button>
+    <select *ngIf="!esMes" class="cal-select" (change)="elegirMes($event)" aria-label="Mes">
+      <option *ngFor="let m of meses; let i = index" [value]="i" [selected]="i === mes">{{ m }}</option>
+    </select>
+    <select class="cal-select cal-anio" (change)="elegirAnio($event)" aria-label="Año">
+      <option *ngFor="let a of anios" [value]="a" [selected]="a === anio">{{ a }}</option>
+    </select>
+    <button type="button" class="cal-flecha" (click)="mover(1)" [attr.aria-label]="esMes ? 'Año siguiente' : 'Mes siguiente'"
+            [title]="esMes ? 'Año siguiente' : 'Mes siguiente'">
+          </button>
+  </div>
+
+  <table class="cal-tabla" [class.de-meses]="esMes" role="grid" (keydown)="teclaCalendario($event)">
+    <thead *ngIf="!esMes">
+      <tr><th *ngFor="let d of diasSemana" scope="col" [attr.abbr]="d.largo">{{ d.corto }}</th></tr>
+    </thead>
+    <tbody>
+      <tr *ngFor="let fila of filas; trackBy: porIndice">
+        <td *ngFor="let c of fila; trackBy: porIndice">
+          <button type="button" class="cal-celda" [attr.data-valor]="c.valor" [tabIndex]="c.valor === enfocado ? 0 : -1"
+                  [class.otro-mes]="!c.delMes" [class.actual]="c.actual" [class.elegido]="c.elegido"
+                  [disabled]="c.bloqueado" [attr.aria-label]="c.etiqueta" [attr.aria-pressed]="c.elegido"
+                  (click)="elegir(c)">{{ c.texto }}</button>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="cal-pie">
+    <button *ngIf="limpiable" type="button" class="cal-enlace" (click)="borrar()">Borrar</button>
+    <button type="button" class="cal-enlace" (click)="elegirActual()">{{ esMes ? 'Este mes' : 'Hoy' }}</button>
+  </div>
+</div>

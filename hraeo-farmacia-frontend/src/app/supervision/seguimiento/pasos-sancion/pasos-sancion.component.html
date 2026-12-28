@@ -1,0 +1,20 @@
+<!-- Los pasos en el orden del proceso: clic para ver los que están en ese paso -->
+<nav class="pasos" aria-label="Pasos de la sanción">
+  <button *ngFor="let p of pasos; let i = index" type="button" class="paso"
+          [class.activo]="p.clave === activo" [class.antes]="antes(i)" [attr.aria-current]="p.clave === activo ? 'step' : null"
+          (click)="elegir.emit(p.clave)">
+    <span class="numero">{{ i + 1 }}</span>
+    <span class="texto">
+      <span class="titulo">{{ p.titulo }}</span>
+      <span class="cuando">{{ p.cuando }}</span>
+      <span class="conteo" *ngIf="conteo(p) as c" [class.vacio]="conteos[p.clave] === 0">{{ c }}</span>
+    </span>
+  </button>
+</nav>
+
+<!-- Guía del paso elegido -->
+<div class="guia" role="note">
+  <div><span class="etiqueta">Qué hay aquí</span> {{ guia.queHay }}</div>
+  <div><span class="etiqueta">Qué haces</span> {{ guia.queHaces }}</div>
+  <div><span class="etiqueta">Después</span> {{ guia.despues }}</div>
+</div>
