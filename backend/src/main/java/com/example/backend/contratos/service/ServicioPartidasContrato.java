@@ -15,8 +15,8 @@ import java.util.List;
 
 /**
  * Partidas de contrato y Contratos (módulo de Contratos de SIGEPA, V90). Solo lee las copias de Intelisis: una bolsa es
- * una fila de intelisis_contrato (Contrato Abierto, Plurianual, Ampliacion Contrato o Contrato) y sus renglones están en
- * intelisis_contrato_partida. El consumo sale de la vista v_consumo_contrato_partida: pedido = renglones de pedidos no
+ * una fila de v_contrato (Contrato Abierto, Plurianual, Ampliacion Contrato o Contrato) y sus renglones están en
+ * v_contrato_partida. El consumo sale de la vista v_consumo_contrato_partida: pedido = renglones de pedidos no
  * cancelados ni sin afectar que apuntan a la bolsa; recibido = solo entradas concluidas (recepción confirmada).
  */
 @Service
@@ -84,9 +84,9 @@ public class ServicioPartidasContrato {
                                 ELSE 0.0 END AS porcentaje_consumido,
                            ROW_NUMBER() OVER (PARTITION BY b.contrato, b.ejercicio, cp.clave
                                               ORDER BY b.fecha_emision DESC, b.compra_id DESC, cp.renglon) AS fila
-                    FROM intelisis_contrato b
-                    JOIN intelisis_contrato_partida cp ON cp.compra_id = b.compra_id
-                    LEFT JOIN intelisis_proveedor pv ON pv.proveedor = b.proveedor
+                    FROM v_contrato b
+                    JOIN v_contrato_partida cp ON cp.compra_id = b.compra_id
+                    LEFT JOIN v_proveedor pv ON pv.proveedor = b.proveedor
                     LEFT JOIN v_consumo_contrato_partida v ON v.compra_id = cp.compra_id AND v.renglon = cp.renglon
                     WHERE %s AND b.contrato IS NOT NULL%s
                 )
@@ -112,8 +112,8 @@ public class ServicioPartidasContrato {
                 SELECT b.compra_id, b.mov, b.mov_id, b.ejercicio, b.no_procedimiento, b.estatus, b.fecha_emision,
                        b.vigente_a, b.proveedor, pv.nombre, b.empresa, t.medicinas, t.importe_minimo, t.importe_maximo,
                        t.importe_pedido, t.importe_recibido, t.importe_pedido_otros, t.importe_recibido_otros
-                FROM intelisis_contrato b
-                LEFT JOIN intelisis_proveedor pv ON pv.proveedor = b.proveedor
+                FROM v_contrato b
+                LEFT JOIN v_proveedor pv ON pv.proveedor = b.proveedor
                 OUTER APPLY (
                     SELECT COUNT(DISTINCT cp.clave) AS medicinas,
                            ISNULL(SUM(cp.minimo * cp.costo), 0) AS importe_minimo,
@@ -122,7 +122,7 @@ public class ServicioPartidasContrato {
                            ISNULL(SUM((v.recibido + ISNULL(cp.recibido_no_copiado, 0)) * cp.costo), 0) AS importe_recibido,
                            ISNULL(SUM(cp.pedido_no_copiado * cp.costo), 0) AS importe_pedido_otros,
                            ISNULL(SUM(cp.recibido_no_copiado * cp.costo), 0) AS importe_recibido_otros
-                    FROM intelisis_contrato_partida cp
+                    FROM v_contrato_partida cp
                     JOIN v_consumo_contrato_partida v ON v.compra_id = cp.compra_id AND v.renglon = cp.renglon
                     WHERE cp.compra_id = b.compra_id
                 ) t
@@ -152,11 +152,11 @@ public class ServicioPartidasContrato {
                        p.fecha_conclusion, p.no_procedimiento, pp.clave, cp.descripcion, pp.orden_suministro,
                        b.mov + ' ' + ISNULL(b.mov_id, '') AS bolsa, pp.cantidad - ISNULL(pp.cancelada, 0) AS cantidad,
                        v.recibido, v.ultima_recepcion, pp.costo
-                FROM intelisis_contrato b
-                JOIN intelisis_pedido_partida pp ON pp.contrato_compra_id = b.compra_id
-                JOIN intelisis_pedido p ON p.compra_id = pp.compra_id
+                FROM v_contrato b
+                JOIN v_pedido_partida pp ON pp.contrato_compra_id = b.compra_id
+                JOIN v_pedido p ON p.compra_id = pp.compra_id
                 JOIN v_pedido_partida_recibido v ON v.compra_id = pp.compra_id AND v.renglon = pp.renglon
-                OUTER APPLY (SELECT TOP 1 x.descripcion FROM intelisis_contrato_partida x
+                OUTER APPLY (SELECT TOP 1 x.descripcion FROM v_contrato_partida x
                              WHERE x.compra_id = b.compra_id AND x.clave = pp.clave) cp
                 WHERE %s AND b.contrato = ?%s
                 ORDER BY p.fecha_emision DESC, p.compra_id DESC, pp.renglon""".formatted(BOLSA_VALIDA, filtro),

@@ -1,0 +1,52 @@
+<div class="modal-overlay" (click)="cerrar.emit()">
+  <div class="modal-dialog modal-estado" (click)="$event.stopPropagation()" role="dialog" aria-labelledby="estado-titulo">
+    <div class="modal-header">
+      <div>
+        <h4 id="estado-titulo">Estado de la sanción · Pedido {{ folioPedido }}</h4>
+        <div class="sub">
+          {{ proveedor || 'Proveedor sin nombre' }}{{ contrato ? ' · Contrato ' + contrato : '' }}
+          <ng-container *ngIf="expediente?.tipo ?? pendiente?.tipo as t"> · Oficio de {{ tiposOficio[t].toLowerCase() }}</ng-container>
+          <ng-container *ngIf="(expediente?.tipo ?? pendiente?.tipo) === 'ATRASO' && (expediente?.ordenSuministro ?? pendiente?.ordenSuministro) as o"> · Orden {{ o }}</ng-container>
+          <ng-container *ngIf="expediente"> · Expediente {{ expediente.folio }}</ng-container>
+        </div>
+      </div>
+      <button type="button" class="close-btn" (click)="cerrar.emit()" aria-label="Cerrar">&times;</button>
+    </div>
+
+    <div class="modal-body">
+      <div *ngIf="cargando" class="text-muted"><span class="spinner-border spinner-border-sm me-2"></span> Cargando…</div>
+      <div *ngIf="error" class="aviso-seg aviso-error">{{ error }}</div>
+
+      <ng-container *ngIf="!cargando && !error && etapas.length">
+        <p class="resumen-etapa">
+          <ng-container *ngIf="!resuelta">Va en el <strong>paso {{ numeroActual }} de {{ etapas.length }}</strong>.</ng-container>
+          <ng-container *ngIf="resuelta">Sanción <strong>concluida</strong>.</ng-container>
+        </p>
+
+        <ol class="linea-tiempo">
+          <li *ngFor="let et of etapas; let i = index" [ngClass]="'paso-' + et.estado"
+              [class.tono-ok]="et.tono === 'ok'" [class.tono-mal]="et.tono === 'mal'"
+              [attr.aria-current]="et.estado === 'actual' ? 'step' : null">
+            <span class="numero">{{ i + 1 }}</span>
+            <div class="contenido">
+              <div class="cabeza">
+                <span class="titulo">{{ et.titulo }}</span>
+                <span *ngIf="et.estado === 'hecha' && et.fecha" class="fecha">{{ fechaTexto(et.fecha) }}</span>
+                <span *ngIf="et.estado === 'actual'" class="actual">Paso actual</span>
+              </div>
+              <div class="detalle" *ngFor="let l of et.lineas">{{ l }}</div>
+            </div>
+          </li>
+        </ol>
+      </ng-container>
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" class="btn-toolbar" (click)="cerrar.emit()">Cerrar</button>
+      <button *ngIf="expediente" type="button" class="btn-primary-wine" (click)="abrirExpediente.emit(expediente.id)">Abrir expediente</button>
+      <button *ngIf="pendiente && !expedienteId" type="button" class="btn-primary-wine" [disabled]="!pendiente.listo"
+              [title]="pendiente.listo ? 'Emitir el oficio (paso 1)' : 'Todavía no se puede emitir: hay órdenes por decidir o falta que llegue el pedido'"
+              (click)="reportar.emit(pendiente)">Emitir oficio</button>
+    </div>
+  </div>
+</div>

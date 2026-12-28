@@ -1,0 +1,62 @@
+<div class="modal-overlay" (click)="cerrar.emit()">
+  <div class="modal-dialog modal-ancho" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <div>
+        <h4>Emitir oficio de {{ tiposOficio[tipo].toLowerCase() }} · Pedido {{ folio || sancion?.folio }}<ng-container
+            *ngIf="tipo === 'ATRASO' && orden"> · Orden {{ orden }}</ng-container></h4>
+        <div class="sub">Paso 1 de 6: Farmacia emite el oficio. Después se registra su envío a Recursos Materiales.
+          {{ tipo === 'CANCELACION' ? 'Incluye solo las órdenes de suministro que se cancelaron, con el número de pedido.'
+             : 'Un oficio por orden de suministro: incluye solo las claves de esta orden.' }}</div>
+      </div>
+      <button type="button" class="close-btn" (click)="cerrar.emit()">&times;</button>
+    </div>
+
+    <form (ngSubmit)="guardar()">
+      <div class="modal-body">
+        <div *ngIf="cargando" class="text-muted"><span class="spinner-border spinner-border-sm me-2"></span> Calculando sanción…</div>
+
+        <div *ngIf="sancion && !sancion.aplica" class="aviso-seg aviso-error">{{ sancion.motivo }}</div>
+
+        <div *ngIf="sancion?.aplica" class="sugerencia">
+          <div class="sugerencia-titulo">Cálculo de la plataforma (sugerencia; el monto final lo decide Recursos Materiales)</div>
+          <div class="cifras">
+            <div><span>Días que se cobran</span><strong>{{ sancion!.diasAtraso }}</strong></div>
+            <div><span>Pena convencional ({{ sancion!.diasAtraso }} días)</span><strong>{{ dinero(sancion!.totalPena) }}</strong></div>
+            <div><span>Deducción</span><strong>{{ dinero(sancion!.totalDeduccion) }}</strong></div>
+          </div>
+          <div class="nota">
+            Calculado al {{ fechaTexto(sancion!.fechaCorte) }}{{ sancion!.enCurso ? ' (la entrega sigue incompleta)' : '' }}.
+            Se guarda tal como está hoy, con el desglose por clave que verá Recursos Materiales.
+          </div>
+        </div>
+
+        <div class="campos">
+          <label>Número de oficio de Farmacia
+            <input class="campo" name="oficio" [(ngModel)]="form.oficio" maxlength="60" required placeholder="p. ej. FAR/123/2026" />
+          </label>
+          <label>Fecha del oficio
+            <app-campo-fecha clase="campo" name="fecha" [(ngModel)]="form.fecha" [max]="hoy" required />
+          </label>
+          <label>Tu nombre
+            <input class="campo" name="nombre" [(ngModel)]="form.nombre" maxlength="150" required />
+          </label>
+          <label>Oficina o departamento
+            <input class="campo" name="oficina" [(ngModel)]="form.oficina" maxlength="150" />
+          </label>
+          <label class="ancho">Observaciones (opcional)
+            <textarea class="campo" name="comentario" rows="2" [(ngModel)]="form.comentario" maxlength="1000"></textarea>
+          </label>
+        </div>
+
+        <div *ngIf="error" class="aviso-seg aviso-error">{{ error }}</div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn-toolbar me-auto" (click)="cerrar.emit()">Cancelar</button>
+        <button type="submit" class="btn-primary-wine" [disabled]="guardando || !sancion?.aplica">
+          <span>Emitir oficio</span>
+        </button>
+      </div>
+    </form>
+  </div>
+</div>

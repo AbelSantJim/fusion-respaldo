@@ -1,5 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { fechaCorta } from '../reportes/reporte';
 import { Columna, Fila, TablaReporte } from '../reportes/tabla-reporte';
 import {
@@ -307,6 +308,13 @@ export class ConsumoContratos {
   readonly esArticulo = (f: Fila): boolean => f['articulo'] === this.articulo();
 
   constructor() {
+    // Liga del correo semanal: ?vista=contrato&ejercicio=2026&consumoHasta=40
+    const q = inject(ActivatedRoute).snapshot.queryParamMap;
+    if (q.get('vista')?.toUpperCase() === 'CONTRATO') this.vista.set('CONTRATO');
+    this.ejercicio = q.get('ejercicio') ?? '';
+    const desde = Number(q.get('consumoDesde')), hasta = Number(q.get('consumoHasta'));
+    if (q.has('consumoDesde') && Number.isFinite(desde)) this.consumoDesde = desde;
+    if (q.has('consumoHasta') && Number.isFinite(hasta)) this.consumoHasta = hasta;
     this.api.get<number[]>('consumo/ejercicios').subscribe({ next: (e) => this.ejercicios.set(e) });
     this.api.get<ProveedorOpcion[]>('consumo/proveedores').subscribe({ next: (p) => this.proveedores.set(p) });
     this.consultar();

@@ -1,0 +1,42 @@
+.avance {
+  margin-bottom: 16px;
+  padding: 14px;
+  border: 1px solid var(--g-normal);
+  border-radius: 10px;
+  background: var(--g-pagina);
+}
+
+.resumen-paso {
+  padding: 10px 12px;
+  border-left: 3px solid var(--g-guinda-medio);
+  border-radius: 6px;
+  background: #ffffff;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--g-principal);
+}
+
+.nota { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: var(--g-secundario); }
+
+/* Las casillas van en renglón, no en columna como los demás campos */
+.campos label.casilla { flex-direction: row; align-items: flex-start; gap: 8px; font-size: 13px; font-weight: 400; color: var(--g-principal); }
+.campos label.casilla input { margin-top: 3px; }
+.campos label.confirmar { padding: 10px 12px; border: 1px solid var(--g-guinda-medio); border-radius: 8px; background: var(--g-guinda-suave); font-weight: 600; }
+
+.acciones { display: flex; justify-content: flex-end; gap: 10px; margin-top: 12px; }
+
+/* Confirmación de un monto final menor que el cálculo de Farmacia */
+.confirmar-monto {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--hraeo-gold-border);
+  border-radius: 8px;
+  background: var(--hraeo-gold-subtle);
+  font-size: 13px;
+  color: var(--g-principal);
+
+  .confirmar-titulo { margin-bottom: 8px; font-weight: 600; }
+  .cifras { display: grid; grid-template-columns: max-content max-content; gap: 2px 16px; margin-bottom: 8px; }
+  .cifras span { color: var(--g-secundario); }
+  .cifras strong { text-align: right; font-variant-numeric: tabular-nums; }
+}

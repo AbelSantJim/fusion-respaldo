@@ -1,0 +1,260 @@
+<div class="page-container page-animated">
+  <header class="module-header">
+    <div class="header-left">
+      <span class="badge-tag">Abasto · Contratos</span>
+      <h1 class="page-title">{{ editor ? (editor.id === null ? 'Nuevo contrato' : 'Editar contrato') : 'Gestión de contratos' }}</h1>
+      <p class="page-subtitle" *ngIf="!editor">
+        Contratos del ERP (<span class="badge-origen">ERP</span> solo lectura) y contratos propios
+        (<span class="badge-origen origen-propio">Propio</span> los que capturas aquí).
+      </p>
+      <p class="page-subtitle" *ngIf="editor">
+        Captura el contrato completo: datos generales, cada ejercicio con sus fechas y las medicinas. Si es plurianual,
+        agrega el ejercicio siguiente aquí mismo.
+      </p>
+    </div>
+    <div class="header-right" *ngIf="!editor">
+      <button type="button" class="btn-primary-wine" (click)="nuevoContrato()">Nuevo contrato</button>
+      <span class="counter-pill">
+                <span>{{ contratos.length | number }} contratos · {{ propios | number }} propios</span>
+      </span>
+    </div>
+  </header>
+
+  <div *ngIf="aviso" class="aviso-operacion" role="status">
+    {{ aviso }} <button type="button" class="btn-clear-search" (click)="aviso = null" aria-label="Cerrar aviso"></button>
+  </div>
+
+  <!-- ====================== Editor: alta y cambio completos ====================== -->
+  <form *ngIf="editor as e" (ngSubmit)="guardar()" autocomplete="off">
+    <section class="content-card">
+      <h3 class="card-main-title">Datos del contrato</h3>
+      <p class="card-description">Número y proveedor. No se permiten contratos con un número que ya exista (del ERP o propio).</p>
+      <div class="cap-grid">
+        <label class="cap capture-field">Número de contrato *
+          <input class="capture-input" name="numero" maxlength="150" [(ngModel)]="e.numero"></label>
+        <div class="cap cap-proveedor capture-field">Proveedor *
+          <input class="capture-input" name="proveedor" placeholder="Escribe para buscar…" [(ngModel)]="e.proveedorTexto" (input)="buscarProveedor()">
+          <div class="opciones" *ngIf="proveedorOpciones.length">
+            <button type="button" *ngFor="let o of proveedorOpciones" (click)="elegirProveedor(o)">
+              {{ o.nombre || o.clave }}
+              <span class="badge-origen" [class.origen-propio]="o.origen === 'SISTEMA'">{{ o.origen === 'SISTEMA' ? 'Propio' : 'ERP' }}</span>
+            </button>
+          </div>
+          <small *ngIf="e.proveedorClave" class="ok">Proveedor elegido</small>
+        </div>
+        <label class="cap cap-ancho capture-field">Observaciones
+          <textarea class="capture-input" name="obs" rows="2" maxlength="500" [(ngModel)]="e.observaciones"></textarea></label>
+      </div>
+    </section>
+
+    <section class="content-card periodo-card" *ngFor="let p of e.periodos; let i = index">
+      <div class="encabezado">
+        <div>
+          <h3 class="card-main-title">Ejercicio {{ p.ejercicio || '—' }}
+            <span class="badge-origen origen-propio" *ngIf="p.tipo === 'PLURIANUAL'">Plurianual</span></h3>
+          <p class="card-description">Importe máximo del ejercicio: {{ importeMaximo(p) | currency:'MXN':'symbol-narrow':'1.2-2' }}</p>
+        </div>
+        <button type="button" class="btn-toolbar" *ngIf="e.periodos.length > 1" (click)="quitarPeriodo(i)">
+          <span>Quitar ejercicio</span>
+        </button>
+      </div>
+
+      <div class="cap-grid cap-periodo">
+        <label class="cap capture-field">Tipo *
+          <select class="filter-select" name="tipo{{i}}" [(ngModel)]="p.tipo"><option *ngFor="let t of tipos" [value]="t">{{ t }}</option></select></label>
+        <label class="cap capture-field">Ejercicio (año) *
+          <input class="capture-input" type="number" name="ejercicio{{i}}" min="2000" max="2100" [(ngModel)]="p.ejercicio"
+                 (ngModelChange)="actualizarFechasEjercicio(p)"></label>
+        <label class="cap capture-field">Estatus *
+          <select class="filter-select" name="estatus{{i}}" [(ngModel)]="p.estatus"><option *ngFor="let s of estatus" [value]="s">{{ s }}</option></select></label>
+        <label class="cap capture-field">No. de procedimiento
+          <input class="capture-input" name="proc{{i}}" maxlength="50" [(ngModel)]="p.noProcedimiento"></label>
+        <label class="cap capture-field">Fecha de emisión
+          <app-campo-fecha clase="capture-input" name="emision{{i}}" [(ngModel)]="p.fechaEmision" />
+        </label>
+        <label class="cap capture-field">Vigente a
+          <app-campo-fecha clase="capture-input" name="vigente{{i}}" [(ngModel)]="p.vigenteA" />
+        </label>
+      </div>
+      <p class="card-description periodo-ayuda">Las fechas se proponen del 1 de enero al 31 de diciembre del ejercicio; puedes modificarlas manualmente.</p>
+
+      <div class="table-responsive partidas-envoltura">
+        <table class="data-table partidas">
+          <thead>
+            <tr><th>Medicina (clave o descripción)</th><th>Unidad</th><th class="text-end">Mínimo</th><th class="text-end">Máximo</th>
+              <th class="text-end">Costo sin IVA</th><th class="text-end">Importe máx.</th><th></th></tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let pa of p.partidas; let j = index">
+              <td class="cap-medicina">
+                <input class="capture-input" name="med{{i}}_{{j}}" placeholder="Escribe para buscar…" [(ngModel)]="pa.texto" (input)="buscarMedicina(pa)">
+                <div class="opciones" *ngIf="pa.opciones.length">
+                  <button type="button" *ngFor="let m of pa.opciones" (click)="elegirMedicina(pa, m)">{{ m.clave }} · {{ m.descripcion }}</button>
+                </div>
+              </td>
+              <td><input class="capture-input" name="uni{{i}}_{{j}}" maxlength="50" [(ngModel)]="pa.unidad"></td>
+              <td><input class="capture-input num" type="number" min="0" name="min{{i}}_{{j}}" [(ngModel)]="pa.minimo"></td>
+              <td><input class="capture-input num" type="number" min="0" name="max{{i}}_{{j}}" [(ngModel)]="pa.maximo"></td>
+              <td><input class="capture-input num" type="number" min="0" step="0.000001" name="costo{{i}}_{{j}}" [(ngModel)]="pa.costo"></td>
+              <td class="text-end">{{ (pa.maximo ?? 0) * (pa.costo ?? 0) | currency:'MXN':'symbol-narrow':'1.2-2' }}</td>
+              <td><button type="button" class="btn-icon" (click)="quitarPartida(p, j)" title="Quitar medicina"></button></td>
+            </tr>
+            <tr *ngIf="p.partidas.length === 0"><td colspan="7" class="empty-state">Sin medicinas en este ejercicio.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <button type="button" class="btn-toolbar" (click)="agregarPartida(p)"><span>Agregar medicina</span></button>
+    </section>
+
+    <section class="content-card">
+      <div class="plurianual">
+        <div>
+          <h3 class="card-main-title">¿Contrato plurianual?</h3>
+          <p class="card-description">Un plurianual tiene como máximo dos ejercicios. Agrega el segundo ahora o después, editando el contrato; el primero pasa a tipo PLURIANUAL.</p>
+        </div>
+        <div class="cap-botones">
+          <button type="button" class="btn-toolbar" (click)="agregarEjercicioSiguiente(true)" [disabled]="e.periodos.length >= 2"><span>Agregar ejercicio siguiente (copiar medicinas)</span></button>
+          <button type="button" class="btn-toolbar" (click)="agregarEjercicioSiguiente(false)" [disabled]="e.periodos.length >= 2"><span>Agregar ejercicio siguiente (vacío)</span></button>
+        </div>
+      </div>
+      <p class="card-description">Solo los ejercicios PENDIENTE o CONCLUIDO, con al menos una medicina, aparecen en Partidas de contrato, Contratos y Consumo; un BORRADOR o CANCELADO no.</p>
+    </section>
+
+    <p *ngIf="errorEditor" class="error-formulario" role="alert">{{ errorEditor }}</p>
+    <footer class="barra-guardar">
+      <button type="button" class="btn-toolbar" (click)="cancelarEditor()" [disabled]="guardando"><span>Cancelar</span></button>
+      <span class="spacer"></span>
+      <span class="total">Importe máximo total: <strong>{{ importeTotal | currency:'MXN':'symbol-narrow':'1.2-2' }}</strong></span>
+      <button type="submit" class="btn-primary-wine" [disabled]="guardando">
+        {{ guardando ? 'Guardando…' : (e.id === null ? 'Crear contrato' : 'Guardar cambios') }}
+      </button>
+    </footer>
+  </form>
+
+  <!-- ====================== Lista ====================== -->
+  <ng-container *ngIf="!editor">
+    <section class="content-card caja-filtros">
+      <form (ngSubmit)="consultar()" autocomplete="off">
+        <div class="encabezado">
+          <div>
+            <h3 class="card-main-title">Filtros de búsqueda</h3>
+            <p class="card-description">Arma la consulta y pulsa <strong>Consultar</strong>.</p>
+          </div>
+          <button type="button" class="btn-toolbar" (click)="restablecer()"><span>Restablecer vista</span></button>
+        </div>
+        <div class="search-box-wrapper">
+                    <input class="search-input" type="search" name="busqueda" placeholder="Número de contrato, proveedor…" [(ngModel)]="busqueda">
+        </div>
+        <div class="grupo">
+          <div class="filter-grid">
+            <div class="filter-field">
+              <label for="gestion-origen">Origen del registro</label>
+              <select id="gestion-origen" class="filter-select" name="origen" [(ngModel)]="origen">
+                <option value="">ERP y propios</option>
+                <option value="ERP">Solo ERP (Intelisis)</option>
+                <option value="SISTEMA">Solo propios</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="acciones-filtro">
+          <span class="spacer"></span>
+          <button type="submit" class="btn-primary-wine btn-consultar" [disabled]="cargando">Consultar</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="content-card">
+      <div *ngIf="cargando" class="state-container"><div class="spinner-border text-danger" role="status"></div></div>
+      <div *ngIf="error && !cargando" class="state-container error-state"><p class="state-title text-danger">{{ error }}</p></div>
+
+      <div *ngIf="!cargando && !error" class="table-responsive">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Origen</th><th>Contrato</th><th>Proveedor</th><th>Ejercicios</th>
+              <th class="text-end">Periodos</th><th class="text-end">Medicinas</th><th class="text-end">Importe máximo</th>
+              <th class="text-center">Detalle</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let c of contratos">
+              <td><span class="badge-origen" [class.origen-propio]="esPropio(c.origen)">{{ esPropio(c.origen) ? 'Propio' : 'ERP' }}</span></td>
+              <td class="font-monospace fw-bold">{{ c.numero || 'Sin número' }}</td>
+              <td>{{ c.proveedor || c.proveedorClave }}</td>
+              <td>{{ c.ejercicioMin ?? '—' }}<span *ngIf="c.ejercicioMax && c.ejercicioMax !== c.ejercicioMin"> – {{ c.ejercicioMax }}</span></td>
+              <td class="text-end">{{ c.periodos | number }}</td>
+              <td class="text-end">{{ c.medicinas | number }}</td>
+              <td class="text-end">{{ c.importeMaximo | currency:'MXN':'symbol-narrow':'1.2-2' }}</td>
+              <td class="text-center"><button type="button" class="btn-icon" (click)="ver(c)" title="Ver contrato"></button></td>
+            </tr>
+            <tr *ngIf="contratos.length === 0"><td colspan="8" class="empty-state">No hay contratos con esos filtros.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </ng-container>
+
+  <!-- ====================== Detalle (solo lectura) ====================== -->
+  <div *ngIf="detalle" class="modal-overlay" (click)="cerrarDetalle()">
+    <section class="modal-dialog detalle-dialog" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <header class="modal-header">
+        <div>
+          <span class="badge-origen" [class.origen-propio]="esPropio(detalle.contrato.origen)">
+            {{ esPropio(detalle.contrato.origen) ? 'Propio · capturado en la plataforma' : 'ERP (Intelisis) · solo lectura' }}</span>
+          <h2 class="detalle-titulo">{{ detalle.contrato.numero || 'Sin número' }}</h2>
+          <p class="detalle-sub">{{ detalle.contrato.proveedor || detalle.contrato.proveedorClave }}</p>
+          <p class="detalle-sub" *ngIf="detalle.contrato.observaciones">{{ detalle.contrato.observaciones }}</p>
+          <p class="detalle-sub" *ngIf="esPropio(detalle.contrato.origen)">
+            Capturado {{ detalle.creadoEn | date:'dd/MM/yyyy HH:mm' }} · {{ detalle.creadoPor }}<span *ngIf="detalle.modificadoEn">
+            · modificado {{ detalle.modificadoEn | date:'dd/MM/yyyy HH:mm' }} · {{ detalle.modificadoPor }}</span>
+          </p>
+        </div>
+        <button type="button" class="close-btn" (click)="cerrarDetalle()" aria-label="Cerrar">&times;</button>
+      </header>
+
+      <div class="modal-body">
+        <p *ngIf="!esPropio(detalle.contrato.origen)" class="solo-lectura">
+          Este contrato viene del ERP (Intelisis). Se actualiza solo con la sincronización y no se puede editar ni dar de baja aquí.
+        </p>
+
+        <section *ngFor="let p of detalle.periodos" class="periodo" [class.erp]="!esPropio(p.origen)">
+          <h3 class="periodo-titulo">
+            <span class="badge-origen" [class.origen-propio]="esPropio(p.origen)">{{ esPropio(p.origen) ? 'Propio' : 'ERP' }}</span>
+            {{ p.tipoMov }} · {{ p.ejercicio ?? '—' }} · {{ p.estatus }}
+          </h3>
+          <p class="detalle-sub">
+            Procedimiento: {{ p.noProcedimiento || '—' }} · Emisión: {{ p.fechaEmision ? (p.fechaEmision | date:'dd/MM/yyyy') : '—' }}
+            · Vigente a: {{ p.vigenteA ? (p.vigenteA | date:'dd/MM/yyyy') : '—' }}<span *ngIf="p.folio"> · Folio: {{ p.folio }}</span>
+          </p>
+          <div class="table-responsive">
+            <table class="data-table detail-table">
+              <thead><tr><th>Clave</th><th>Medicina</th><th>Unidad</th><th class="text-end">Mínimo</th><th class="text-end">Máximo</th><th class="text-end">Costo</th><th class="text-end">Importe máx.</th></tr></thead>
+              <tbody>
+                <tr *ngFor="let pa of p.partidas">
+                  <td class="font-monospace">{{ pa.clave }}</td>
+                  <td>{{ pa.descripcion }}</td>
+                  <td>{{ pa.unidad || '—' }}</td>
+                  <td class="text-end">{{ pa.minimo | number }}</td>
+                  <td class="text-end">{{ pa.maximo | number }}</td>
+                  <td class="text-end">{{ pa.costo | currency:'MXN':'symbol-narrow':'1.2-6' }}</td>
+                  <td class="text-end">{{ (pa.maximo ?? 0) * (pa.costo ?? 0) | currency:'MXN':'symbol-narrow':'1.2-2' }}</td>
+                </tr>
+                <tr *ngIf="p.partidas.length === 0"><td colspan="7" class="empty-state">Sin medicinas.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+        <p *ngIf="detalle.periodos.length === 0" class="detalle-sub">Este contrato aún no tiene periodos.</p>
+      </div>
+
+      <footer class="modal-footer">
+        <button type="button" class="btn-toolbar" (click)="cerrarDetalle()">Cerrar</button>
+        <ng-container *ngIf="esPropio(detalle.contrato.origen)">
+          <button type="button" class="btn-toolbar" (click)="bajaContrato(detalle)"><span>Dar de baja</span></button>
+          <button type="button" class="btn-primary-wine" (click)="editarContrato(detalle)">Editar contrato</button>
+        </ng-container>
+      </footer>
+    </section>
+  </div>
+</div>

@@ -1,0 +1,97 @@
+<div class="page-container page-animated">
+  <header class="module-header">
+    <div class="header-left">
+      <span class="badge-tag">Abasto · Avisos</span>
+      <h1 class="page-title">Correos</h1>
+      <p class="page-subtitle">
+        Avisos por correo de sanciones, consumo de contratos y rescisiones. Les llegan a los usuarios de SICOMED marcados
+        aquí, al correo de su cuenta.
+      </p>
+    </div>
+  </header>
+
+  <p *ngIf="config && !config.correoConfigurado" class="error-formulario" role="alert">
+    El servidor no tiene correo configurado (variables SPRING_MAIL_HOST y NOTIFICACIONES_REMITENTE): se puede asignar y
+    ver la vista previa, pero no se envía nada.
+  </p>
+  <p *ngIf="config && config.correoConfigurado && !config.programados" class="card-description">
+    Los envíos programados están apagados en este servidor (NOTIFICACIONES_HABILITADA); se pueden mandar a mano.
+  </p>
+  <div *ngIf="aviso" class="aviso-operacion" role="status">
+    {{ aviso }} <button type="button" class="btn-clear-search" (click)="aviso = null" aria-label="Cerrar aviso"></button>
+  </div>
+  <p *ngIf="error" class="error-formulario" role="alert">{{ error }}</p>
+
+  <section class="content-card" *ngFor="let c of categorias">
+    <div class="encabezado">
+      <div>
+        <h3 class="card-main-title">{{ c.etiqueta }}</h3>
+        <p class="card-description">{{ c.descripcion }}
+          <ng-container *ngIf="c.codigo === 'CONSUMO_CONTRATOS' && config"> Umbral: {{ config.umbralConsumo }}%.</ng-container>
+          <ng-container *ngIf="c.codigo === 'RESCISION_CONTRATOS' && config"> Aviso con {{ config.faltasAviso }} faltas.</ng-container>
+          · {{ suscritos(c.codigo).length }} asignados.</p>
+      </div>
+      <button type="button" class="btn-toolbar" (click)="vistaPrevia(c)"><span>Vista previa</span></button>
+    </div>
+    <div class="acciones-filtro">
+      <select class="filter-select" [name]="'prueba' + c.codigo" [(ngModel)]="pruebaA[c.codigo]">
+        <option [ngValue]="null">Mandar prueba a…</option>
+        <option *ngFor="let u of usuarios" [ngValue]="u.id">{{ u.nombre }} ({{ u.correo }})</option>
+      </select>
+      <button type="button" class="btn-toolbar" [disabled]="ocupado || !config?.correoConfigurado" (click)="prueba(c)"><span>Enviar prueba</span></button>
+      <span class="spacer"></span>
+      <button type="button" class="btn-toolbar" [disabled]="ocupado || !config?.correoConfigurado" (click)="programado(c)"><span>Correr el envío programado</span></button>
+      <button type="button" class="btn-toolbar" [disabled]="ocupado || !config?.correoConfigurado" (click)="todos(c)"><span>Mandar a todos ahora</span></button>
+    </div>
+  </section>
+
+  <section class="content-card">
+    <div class="encabezado">
+      <h3 class="card-main-title">Quién recibe qué</h3>
+      <input class="search-input" name="busqueda" placeholder="Buscar usuario, correo o rol" [(ngModel)]="busqueda">
+    </div>
+    <p class="card-description">El nombre y el correo son los de la cuenta en SICOMED; se cambian en la administración de usuarios.</p>
+    <table class="data-table">
+      <thead>
+        <tr><th>Usuario</th><th>Correo</th><th>Rol</th><th *ngFor="let c of categorias" class="num">{{ c.etiqueta }}</th></tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let u of filtrados">
+          <td>{{ u.nombre }}<br><small class="mono">{{ u.nombreUsuario }}</small></td>
+          <td>{{ u.correo }}</td>
+          <td>{{ u.rol }}</td>
+          <td *ngFor="let c of categorias" class="num">
+            <input type="checkbox" [attr.aria-label]="c.etiqueta + ' para ' + u.nombre" [checked]="u.categorias.includes(c.codigo)"
+                   (change)="cambiar(u, c.codigo, $any($event.target).checked)">
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="content-card" *ngIf="bitacora">
+    <h3 class="card-main-title">Bitácora de envíos</h3>
+    <p *ngIf="!bitacora.contenido.length" class="card-description">Aún no se ha enviado nada.</p>
+    <table class="data-table" *ngIf="bitacora.contenido.length">
+      <thead>
+        <tr><th>Enviado</th><th>Correo</th><th>Tipo</th><th>Para</th><th class="num">Elementos</th><th>Estado</th><th>Solicitó</th></tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let e of bitacora.contenido">
+          <td>{{ e.enviadoEn | date:'dd/MM/yyyy HH:mm' }}</td>
+          <td>{{ etiqueta(e.categoria) }}</td>
+          <td>{{ e.tipo }}</td>
+          <td>{{ e.usuario }}<br><small>{{ e.correo }}</small></td>
+          <td class="num">{{ e.elementos }}</td>
+          <td>{{ e.estado }}<small *ngIf="e.error"><br>{{ e.error }}</small></td>
+          <td>{{ e.solicitadoPor || 'Programado' }}</td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="acciones-filtro" *ngIf="bitacora.totalPaginas > 1">
+      <button type="button" class="btn-toolbar" [disabled]="bitacora.pagina === 0" (click)="cargarBitacora(bitacora.pagina - 1)"><span>Anterior</span></button>
+      <span>Página {{ bitacora.pagina + 1 }} de {{ bitacora.totalPaginas }}</span>
+      <button type="button" class="btn-toolbar" [disabled]="bitacora.pagina + 1 >= bitacora.totalPaginas" (click)="cargarBitacora(bitacora.pagina + 1)"><span>Siguiente</span></button>
+    </div>
+  </section>
+</div>

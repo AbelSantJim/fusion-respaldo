@@ -1,0 +1,81 @@
+<div class="page-container page-animated">
+  <header class="module-header">
+    <div class="header-left">
+      <span class="badge-tag">{{ areas[area] }}</span>
+      <h1 class="page-title">Rescisión de contratos</h1>
+    </div>
+    <!-- Recursos Materiales tiene dos bandejas: sanciones y rescisiones -->
+    <nav *ngIf="esRm" class="portal-nav" aria-label="Bandejas de Recursos Materiales">
+      <a [routerLink]="['/supervision/recursos-materiales']">Sanciones</a>
+      <a class="activa" aria-current="page">Rescisiones</a>
+    </nav>
+  </header>
+
+  <section class="content-card">
+    <p class="intro">
+      {{ esRm ? 'Las rescisiones de contrato que Farmacia ya le envió a Recursos Materiales.'
+              : 'Las rescisiones de contratos formalizados que Recursos Materiales ya le envió a Jurídico.' }}
+      Abre cada una para ver en qué paso va y registrar el que te toca.
+    </p>
+
+    <div class="pestanas" role="group" aria-label="Lista">
+      <button type="button" class="pestana" [class.activa]="!concluidas" [attr.aria-pressed]="!concluidas" (click)="elegir(false)">
+        En proceso</button>
+      <button type="button" class="pestana" [class.activa]="concluidas" [attr.aria-pressed]="concluidas" (click)="elegir(true)">
+        Concluidas</button>
+    </div>
+
+    <form class="busqueda" (ngSubmit)="buscar()">
+      <div class="search-box-wrapper">
+                <input class="search-input" name="busqueda" [(ngModel)]="busqueda" placeholder="Contrato o proveedor" />
+      </div>
+      <button type="submit" class="btn-primary-wine" [disabled]="cargando">Buscar</button>
+    </form>
+
+    <div *ngIf="error" class="aviso-seg aviso-error">{{ error }}</div>
+    <div *ngIf="cargando" class="text-muted py-4"><span class="spinner-border spinner-border-sm me-2"></span> Cargando…</div>
+
+    <ng-container *ngIf="!cargando && !concluidas">
+      <p *ngIf="!rescisiones.length" class="text-muted py-3">No hay rescisiones en proceso.</p>
+      <ng-container *ngIf="rescisiones.length">
+        <h2 class="grupo">Te toca registrar <span class="cuenta">{{ meTocan.length }}</span></h2>
+        <p *ngIf="!meTocan.length" class="text-muted">Nada pendiente de tu parte.</p>
+        <ul class="filas">
+          <li *ngFor="let r of meTocan"><ng-container *ngTemplateOutlet="fila; context: { $implicit: r }" /></li>
+        </ul>
+        <ng-container *ngIf="enEspera.length">
+          <h2 class="grupo espera">Esperando a otra área <span class="cuenta">{{ enEspera.length }}</span></h2>
+          <ul class="filas">
+            <li *ngFor="let r of enEspera"><ng-container *ngTemplateOutlet="fila; context: { $implicit: r }" /></li>
+          </ul>
+        </ng-container>
+      </ng-container>
+    </ng-container>
+
+    <ng-container *ngIf="!cargando && concluidas">
+      <p *ngIf="!rescisiones.length" class="text-muted py-3">No hay rescisiones concluidas.</p>
+      <ul class="filas">
+        <li *ngFor="let r of rescisiones"><ng-container *ngTemplateOutlet="fila; context: { $implicit: r }" /></li>
+      </ul>
+      <app-paginacion *ngIf="total > 0" [total]="total" [pagina]="pagina" [porPagina]="porPagina"
+                      (paginaChange)="cambiarPagina($event)" (porPaginaChange)="cambiarPorPagina($event)" />
+    </ng-container>
+  </section>
+</div>
+
+<ng-template #fila let-r>
+  <button type="button" class="fila" (click)="abierta = r.id">
+    <span class="f-folio">{{ r.folio }}</span>
+    <span class="f-contrato">{{ r.contrato || 'Sin número' }}<span class="sub">{{ r.proveedor }}</span></span>
+    <span class="f-faltas">{{ r.faltas }} {{ r.faltas === 1 ? 'falta' : 'faltas' }}</span>
+    <span class="f-paso">
+      <ng-container *ngIf="r.estatus === 'EN_PROCESO'; else fin">
+        {{ r.siguienteArea === area ? 'Te toca:' : 'Espera a ' + areaTexto(r) + ':' }} {{ r.siguienteEtiqueta }}
+      </ng-container>
+      <ng-template #fin><span class="status-badge" [ngClass]="info(r).badge">{{ info(r).etiqueta }}</span></ng-template>
+      <span class="sub">Último registro: {{ registroTexto(r.ultimoRegistro) }}</span>
+    </span>
+      </button>
+</ng-template>
+
+<app-detalle-rescision *ngIf="abierta" [rescisionId]="abierta" [area]="area" (cerrar)="abierta = null" (cambio)="cargar()" />

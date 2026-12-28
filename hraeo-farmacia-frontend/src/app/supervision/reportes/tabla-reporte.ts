@@ -44,7 +44,7 @@ export type Fila = Record<string, string | number | null | undefined>;
         </thead>
         <tbody>
           @for (f of pag.visibles(); track $index) {
-            <tr [class.clicable]="clicable()" [class.resaltada]="resaltar()(f)" (click)="clicable() && elegir.emit(f)">
+            <tr [class]="claseFila()(f)" [class.clicable]="clicable()" [class.resaltada]="resaltar()(f)" (click)="clicable() && elegir.emit(f)">
               @for (c of visibles(); track c.id) {
                 <td [class.number]="c.numero">
                   @if (c.clic && f[c.id]) {
@@ -83,6 +83,8 @@ export class TablaReporte {
   readonly clicable = input(false);
   readonly resaltar = input<(f: Fila) => boolean>(() => false);
   readonly vacio = input('No hay datos con estos filtros.');
+  /** Clase extra de cada renglón (p. ej. el color del semáforo en Pedidos). Las clases van en reportes.css. */
+  readonly claseFila = input<(f: Fila) => string>(() => '');
   readonly elegir = output<Fila>();
   readonly elegirCelda = output<{ fila: Fila; columna: string }>();
 

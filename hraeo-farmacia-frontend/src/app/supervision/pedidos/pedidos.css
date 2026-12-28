@@ -1,0 +1,166 @@
+/* Pedidos (módulo de SIGEPA): semáforos, entregas por mes, detalle con lotes y sanciones. */
+:host {
+  display: block;
+  --sem-red: #c0392b;
+  --sem-yellow: #d19a3e;
+  --sem-blue: #2f6fb0;
+  --sem-green: #2f7a4a;
+  --sem-purple: #7b4fa8;
+  --sem-gray: #9b978f;
+}
+
+h3 { margin: 22px 0 8px; font-size: 15px; }
+.hint { margin: 8px 0 0; color: var(--color-text-tenue); font-size: 12px; }
+.tenue { color: var(--color-text-tenue); font-weight: 400; font-size: 12px; }
+.mono { font-family: ui-monospace, Consolas, monospace; font-size: 12px; white-space: nowrap; }
+.alerta { color: var(--color-error-text); }
+.report-filters .corto { flex: 0 1 150px; }
+
+/* Semáforo: rojo vencido, amarillo por vencer, azul en tiempo, verde a tiempo, morado con retraso, gris cancelado/sin afectar. */
+.semaforos { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 6px; }
+.chip-semaforo {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  padding: 6px 12px;
+  border: 1px solid var(--color-border-campo);
+  border-radius: 999px;
+  background: var(--color-card);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+}
+button.chip-semaforo { cursor: pointer; }
+.chip-semaforo.activo { border-color: currentColor; background: var(--color-guinda-suave); }
+.punto { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+.red { color: var(--sem-red); }
+.yellow { color: var(--sem-yellow); }
+.blue { color: var(--sem-blue); }
+.green { color: var(--sem-green); }
+.purple { color: var(--sem-purple); }
+.gray { color: var(--sem-gray); }
+.chip-semaforo strong { color: var(--color-text); }
+.parcial-filtro {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  margin-left: 6px;
+  color: var(--color-text-secundario);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.vistas { display: flex; gap: 6px; margin: 4px 0 12px; }
+.vistas button {
+  padding: 7px 16px;
+  border: 1px solid var(--color-border-campo);
+  border-radius: 999px;
+  background: var(--color-card);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.vistas button.activa { border-color: var(--color-guinda-medio); background: var(--color-guinda-suave); color: var(--color-guinda-medio); }
+
+/* Entregas por mes */
+.meses { display: grid; gap: 10px; }
+.mes { padding: 0 12px; border: 1px solid var(--color-border); border-radius: 12px; }
+.mes.vacio { opacity: 0.6; }
+.mes-encabezado {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  padding: 12px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.mes-encabezado:disabled { cursor: default; }
+.mes-nombre { font-weight: 700; text-transform: capitalize; }
+.mes-resumen { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; font-size: 13px; }
+.punto-cuenta { display: inline-flex; gap: 4px; align-items: center; font-weight: 700; }
+
+/* Detalle del pedido */
+.datos { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px 18px; margin: 0; }
+.datos div { min-width: 0; }
+.datos dt { color: var(--color-text-tenue); font-size: 11px; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; }
+.datos dd { margin: 2px 0 0; font-size: 13px; overflow-wrap: anywhere; }
+.datos .link-button { margin-left: 8px; }
+
+.tabla-medicinas, .tabla-dias { width: 100%; border-collapse: collapse; font-size: 12px; }
+.tabla-medicinas th, .tabla-medicinas td, .tabla-dias th, .tabla-dias td {
+  padding: 8px;
+  border-bottom: 1px solid var(--color-linea);
+  text-align: left;
+  vertical-align: top;
+}
+.tabla-medicinas th, .tabla-dias th { color: var(--color-text-tenue); font-size: 11px; text-transform: uppercase; }
+.number { text-align: right !important; white-space: nowrap; }
+.descripcion { min-width: 260px; }
+.empty { padding: 18px; color: var(--color-text-tenue); text-align: center; }
+tr.abierta > td { background: var(--color-bg-suave); }
+.chip-lotes {
+  padding: 2px 8px;
+  border: 1px solid var(--color-border-campo);
+  border-radius: 999px;
+  background: var(--color-card);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.fila-lotes > td, .fila-claves > td { background: var(--color-bg-suave); }
+.fila-lotes table, .fila-claves table { width: 100%; border-collapse: collapse; }
+.fila-lotes th, .fila-lotes td, .fila-claves th, .fila-claves td { padding: 5px 8px; border-bottom: 1px solid var(--color-linea); font-size: 12px; }
+.completo { color: var(--sem-green); font-weight: 700; }
+.parcial { color: var(--color-warn-strong); font-weight: 700; }
+.recibido-barra { height: 4px; margin-top: 4px; overflow: hidden; border-radius: 2px; background: var(--color-linea); }
+.recibido-barra span { display: block; height: 100%; background: var(--sem-green); }
+
+/* Sanciones */
+.periodo { margin: 0 0 12px; font-size: 13px; }
+.chip-estado {
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--color-chip-bg);
+  color: var(--color-text-secundario);
+  font-size: 11px;
+  font-weight: 700;
+}
+.chip-estado.en-curso { background: var(--color-danger-bg); color: var(--color-danger-text); }
+.tarjetas { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.tarjeta { display: grid; gap: 4px; padding: 14px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-bg-tenue); }
+.tarjeta .etiqueta, .garantia .etiqueta { color: var(--color-text-tenue); font-size: 11px; font-weight: 700; text-transform: uppercase; }
+.tarjeta .valor { color: var(--color-guinda); font-size: 22px; font-weight: 700; }
+.tarjeta .nota { color: var(--color-text-tenue); font-size: 12px; }
+.garantia { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--color-border); border-radius: 12px; }
+.garantia-montos { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.garantia-montos div { display: grid; gap: 2px; }
+.tope { margin: 0; font-size: 13px; }
+.pedidos-contrato { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip-pedido {
+  padding: 4px 10px;
+  border: 1px solid var(--color-border-campo);
+  border-radius: 999px;
+  background: var(--color-card);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.chip-pedido.actual { border-color: var(--color-guinda-medio); background: var(--color-guinda-suave); color: var(--color-guinda-medio); cursor: default; }
+.barra { height: 8px; overflow: hidden; border-radius: 4px; background: var(--color-linea); }
+.barra-uso { height: 100%; background: var(--sem-yellow); }
+.barra-uso.excede { background: var(--sem-red); }
+.fila-dia { cursor: pointer; }
+.fila-dia:hover > td { background: var(--color-bg-suave); }
+.fila-dia.inhabil > td { color: var(--color-text-tenue); }
+.exportar { margin-top: 14px; }
+.exportar summary { color: var(--color-guinda-medio); font-size: 13px; font-weight: 700; cursor: pointer; }

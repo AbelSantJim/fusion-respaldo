@@ -1,0 +1,110 @@
+<div class="modal-overlay" (click)="cerrar.emit()">
+  <div class="modal-dialog modal-evidencia" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <div>
+        <h4>Contrato {{ evidencia?.contrato?.contrato || '' }}</h4>
+        <div class="sub" *ngIf="evidencia?.contrato as c">
+          {{ c.proveedor }} · <strong>{{ c.faltas }} {{ c.faltas === 1 ? 'falta' : 'faltas' }}</strong>
+          ({{ c.ordenesTarde }} tarde, {{ c.ordenesSinRecepcion }} sin recepción) · {{ c.sanciones }}
+          {{ c.sanciones === 1 ? 'sanción' : 'sanciones' }}
+        </div>
+      </div>
+      <button type="button" class="close-btn" (click)="cerrar.emit()">&times;</button>
+    </div>
+
+    <div class="modal-body">
+      <div *ngIf="cargando" class="text-muted"><span class="spinner-border spinner-border-sm me-2"></span> Cargando…</div>
+      <div *ngIf="error" class="aviso-seg aviso-error">{{ error }}</div>
+
+      <ng-container *ngIf="!cargando && evidencia as ev">
+        <div *ngIf="ev.contrato.amerita && ev.contrato.estado === 'SIN_RESCISION'" class="aviso-seg aviso-alerta">
+          Este contrato ya amerita rescisión (3 faltas o más).
+        </div>
+        <p class="sub">Una falta es una orden de suministro que pasó su fecha límite (requerida + 15 días) y llegó tarde o sin
+          ninguna entrada confirmada. Las sanciones cuelgan de esas mismas órdenes: son evidencia y no suman faltas.
+          Las ligas abren el pedido o la sanción en otra pestaña.</p>
+
+        <!-- Llegaron tarde -->
+        <h5 class="seccion">Pedidos que llegaron tarde <span class="cuenta">{{ tarde.length }}</span></h5>
+        <p *ngIf="!tarde.length" class="vacio">Ninguna orden llegó tarde.</p>
+        <table *ngIf="tarde.length" class="tabla-chica">
+          <thead><tr><th>Pedido</th><th>Orden de suministro</th><th>Fecha límite</th><th>Última entrega</th>
+            <th class="num">Recibido</th><th class="num">Días de atraso</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let o of tarde">
+              <td><ng-container *ngTemplateOutlet="ligaPedido; context: { $implicit: o }" /></td>
+              <td>{{ o.ordenSuministro || 'Sin orden' }}</td>
+              <td>{{ fechaTexto(o.limiteNatural) }}</td>
+              <td>{{ fechaTexto(o.ultimaRecepcion) }}</td>
+              <td class="num">{{ recibido(o) }}</td>
+              <td class="num">{{ o.diasAtraso }}</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <!-- Nunca llegaron -->
+        <h5 class="seccion">Pedidos sin recepción confirmada <span class="cuenta">{{ sinRecepcion.length }}</span></h5>
+        <p *ngIf="!sinRecepcion.length" class="vacio">Ninguna orden está sin recepción.</p>
+        <table *ngIf="sinRecepcion.length" class="tabla-chica">
+          <thead><tr><th>Pedido</th><th>Orden de suministro</th><th>Fecha límite</th><th class="num">Solicitado</th>
+            <th class="num">Días de atraso</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let o of sinRecepcion">
+              <td>
+                <ng-container *ngTemplateOutlet="ligaPedido; context: { $implicit: o }" />
+                <span *ngIf="o.cancelada" class="marca">Cancelada</span>
+              </td>
+              <td>{{ o.ordenSuministro || 'Sin orden' }}</td>
+              <td>{{ fechaTexto(o.limiteNatural) }}</td>
+              <td class="num">{{ o.cantidad.toLocaleString('es-MX') }}</td>
+              <td class="num">{{ o.diasAtraso }}</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <!-- Sanciones -->
+        <h5 class="seccion">Sanciones <span class="cuenta">{{ ev.sanciones.length }}</span></h5>
+        <p *ngIf="!ev.sanciones.length" class="vacio">El contrato no tiene sanciones con expediente.</p>
+        <table *ngIf="ev.sanciones.length" class="tabla-chica">
+          <thead><tr><th>Sanción</th><th>Pedido</th><th>Oficio</th><th>Orden de suministro</th><th>Etapa</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let s of ev.sanciones" [class.pagada]="s.etapa === 'PAGADA'">
+              <td>
+                <a [routerLink]="['/supervision/seguimiento']" [queryParams]="{ expediente: s.expedienteId }" target="_blank" rel="noopener"
+                   title="Abrir la sanción en otra pestaña">{{ s.folio }} </a>
+              </td>
+              <td>
+                <a [routerLink]="['/supervision/pedidos']" [queryParams]="{ busqueda: s.pedidoFolio }" target="_blank" rel="noopener"
+                   title="Abrir el pedido en otra pestaña">{{ s.pedidoFolio }} </a>
+              </td>
+              <td><span class="tipo-oficio" [class.cancelacion]="s.tipo === 'CANCELACION'">{{ s.tipo === 'CANCELACION' ? 'Cancelación' : 'Pena' }}</span>
+                {{ s.oficioFarmacia }}</td>
+              <td>{{ s.tipo === 'CANCELACION' ? 'Las canceladas' : (s.ordenSuministro || 'Todo el pedido') }}</td>
+              <td>
+                <span class="status-badge" [ngClass]="s.etapa === 'PAGADA' ? 'badge-green' : s.concluida ? 'badge-red' : 'badge-blue'">
+                  {{ s.etapa === 'PAGADA' ? '✓ ' : '' }}{{ s.etapaEtiqueta }}</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </ng-container>
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" class="btn-toolbar me-auto" (click)="cerrar.emit()">Cerrar</button>
+      <ng-container *ngIf="evidencia?.contrato as c">
+        <button *ngIf="c.rescisionId" type="button" class="btn-primary-wine" (click)="verRescision.emit(c.rescisionId)">
+          <span>Ver la rescisión {{ c.rescisionFolio }}</span>
+        </button>
+        <button *ngIf="!c.rescisionId" type="button" class="btn-rescindir" (click)="rescindir.emit(c)">
+          <span>Rescindir este contrato</span>
+        </button>
+      </ng-container>
+    </div>
+  </div>
+</div>
+
+<ng-template #ligaPedido let-o>
+  <a [routerLink]="['/supervision/pedidos']" [queryParams]="{ busqueda: o.pedidoFolio }" target="_blank" rel="noopener"
+     title="Abrir el pedido en otra pestaña">{{ o.pedidoFolio }} </a>
+</ng-template>

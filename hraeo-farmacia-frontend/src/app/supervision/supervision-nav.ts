@@ -31,7 +31,39 @@ export const SUPERVISION_MENU: ItemMenu[] = [
     ],
   },
   // Proveedores de medicinas: contratos, pedidos y sanciones por atraso (módulo de SIGEPA).
-  { etiqueta: 'Proveedores', routerLink: '/supervision/proveedores', icono: 'abasto' },
+  {
+    etiqueta: 'Proveedores',
+    routerLink: '/supervision/proveedores',
+    icono: 'abasto',
+    hijos: [
+      { etiqueta: 'Proveedores', routerLink: '/supervision/proveedores' },
+      { etiqueta: 'Proveedores propios', routerLink: '/supervision/proveedores/propios' },
+    ],
+  },
+  // Pedidos a proveedor: semáforo de entrega, entregas por mes, lotes y sanciones (módulo de SIGEPA).
+  {
+    etiqueta: 'Pedidos',
+    routerLink: '/supervision/pedidos',
+    icono: 'recepcion',
+    hijos: [
+      { etiqueta: 'Pedidos', routerLink: '/supervision/pedidos' },
+      { etiqueta: 'Nuevo pedido', routerLink: '/supervision/pedidos/nuevo' },
+    ],
+  },
+  {
+    // Sanciones y rescisiones de SIGEPA: Seguimiento y Rescisión (Farmacia) y las pantallas de Recursos Materiales y
+    // Jurídico, por ahora en Supervisión.
+    etiqueta: 'Sanciones',
+    icono: 'alertas',
+    routerLink: '/supervision/seguimiento',
+    hijos: [
+      { etiqueta: 'Seguimiento de sanciones', routerLink: '/supervision/seguimiento' },
+      { etiqueta: 'Recursos Materiales', routerLink: '/supervision/recursos-materiales' },
+      { etiqueta: 'Rescisión de contratos', routerLink: '/supervision/rescisiones' },
+      { etiqueta: 'Jurídico', routerLink: '/supervision/juridico' },
+      { etiqueta: 'Correos', routerLink: '/supervision/correos' },
+    ],
+  },
   {
     // Contratos de SIGEPA: partidas, contratos (con condiciones de sanción) y consumo.
     etiqueta: 'Contratos',
@@ -41,6 +73,7 @@ export const SUPERVISION_MENU: ItemMenu[] = [
       { etiqueta: 'Partidas de contrato', routerLink: '/supervision/contratos/partidas' },
       { etiqueta: 'Contratos', routerLink: '/supervision/contratos/lista' },
       { etiqueta: 'Consumo de contratos', routerLink: '/supervision/contratos/consumo' },
+      { etiqueta: 'Gestión de contratos', routerLink: '/supervision/contratos/gestion' },
     ],
   },
   {

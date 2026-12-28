@@ -1,0 +1,71 @@
+/* Línea de tiempo vertical, como la guía de un paquete */
+.linea {
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+
+  li { position: relative; display: flex; gap: 12px; padding-bottom: 16px; }
+  li:not(:last-child)::before {
+    content: '';
+    position: absolute;
+    top: 26px;
+    bottom: 0;
+    left: 12px;
+    width: 2px;
+    background: var(--g-normal);
+  }
+  li.hecho:not(:last-child)::before { background: var(--g-guinda-medio); }
+
+  .punto {
+    display: flex;
+    flex: 0 0 26px;
+    align-items: center;
+    justify-content: center;
+    height: 26px;
+    border: 2px solid var(--g-normal);
+    border-radius: 50%;
+    background: #ffffff;
+    font-size: 12px;
+    color: var(--g-secundario);
+  }
+  li.hecho .punto { border-color: var(--g-guinda-medio); background: var(--g-guinda-medio); color: #ffffff; }
+  li.actual .punto { box-shadow: 0 0 0 4px var(--g-guinda-suave); }
+  li.tono-ok .punto { border-color: var(--hraeo-green); background: var(--hraeo-green); }
+  li.tono-mal .punto { border-color: var(--hraeo-red); background: var(--hraeo-red); }
+
+  .paso-titulo { font-weight: 600; color: var(--hraeo-text-dark); }
+  .paso-fecha { margin-left: 8px; font-size: 12px; font-weight: 400; color: var(--hraeo-text-muted); }
+  .paso-linea { font-size: 13px; color: var(--hraeo-text-muted); }
+  .paso-quien { margin-top: 2px; font-size: 12px; color: var(--hraeo-text-muted); }
+  .confirmo { margin-left: 6px; color: var(--hraeo-green); }
+  .pendiente { color: var(--g-secundario); }
+}
+
+/* Quién movió el paso: Farmacia o Recursos Materiales */
+.area {
+  display: inline-block;
+  padding: 0 6px;
+  border: 1px solid var(--g-normal);
+  border-radius: 8px;
+  background: var(--g-pagina);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--g-secundario);
+
+  &.area-rm { border-color: var(--hraeo-blue-border); background: var(--hraeo-blue-bg); color: var(--hraeo-blue); }
+}
+
+.titulo-historial { margin: 8px 0; padding-top: 12px; border-top: 1px solid var(--g-normal); font-size: 15px; font-weight: 600; }
+
+.historial {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+
+  li { padding: 8px 0; border-bottom: 1px solid var(--hraeo-border-light); }
+  .h-cabeza { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 2px; }
+  .h-fecha { font-weight: 600; }
+  .h-comentario { color: var(--hraeo-text-muted); }
+  .h-registro { font-size: 11px; color: var(--hraeo-text-muted); }
+}

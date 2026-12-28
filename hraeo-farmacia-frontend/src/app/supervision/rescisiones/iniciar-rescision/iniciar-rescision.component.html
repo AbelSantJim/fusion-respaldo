@@ -1,0 +1,96 @@
+<div class="modal-overlay" (click)="cerrar.emit()">
+  <div class="modal-dialog modal-iniciar" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <div>
+        <h4 class="titulo-rojo">Rescindir contrato</h4>
+        <div class="sub">Inicia el trámite de rescisión. La plataforma no lo hace sola: lo decide el personal.</div>
+      </div>
+      <button type="button" class="close-btn" (click)="cerrar.emit()">&times;</button>
+    </div>
+
+    <!-- Advertencia antes de iniciar -->
+    <ng-container *ngIf="confirmando && elegido">
+      <div class="modal-body">
+        <div class="advertencia" role="alertdialog" aria-labelledby="pregunta">
+                    <div>
+            <p id="pregunta" class="pregunta">¿Está seguro que desea iniciar una rescisión del contrato
+              {{ elegido.contrato || 'sin número' }}?</p>
+            <p class="legal">Esta acción tiene implicaciones legales.</p>
+            <p class="sub">{{ elegido.proveedor }} · {{ elegido.faltas }} {{ elegido.faltas === 1 ? 'falta' : 'faltas' }} ·
+              contrato {{ formalizado ? 'formalizado: el trámite llega hasta Jurídico IMSS-Bienestar' : 'no formalizado: el trámite llega hasta Contraloría' }}.</p>
+          </div>
+        </div>
+        <div *ngIf="error" class="aviso-seg aviso-error">{{ error }}</div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-toolbar me-auto" (click)="confirmando = false" [disabled]="guardando">Volver</button>
+        <button type="button" class="btn-rescindir" (click)="iniciar()" [disabled]="guardando">
+          <span>Sí, iniciar la rescisión</span>
+        </button>
+      </div>
+    </ng-container>
+
+    <form *ngIf="!confirmando" (ngSubmit)="pedirConfirmacion()">
+      <div class="modal-body">
+        <label class="etiqueta" for="numeroContrato">Número de contrato</label>
+        <div class="buscar">
+          <input id="numeroContrato" class="campo" name="numero" [(ngModel)]="numero" placeholder="p. ej. IB-HRAEO-AD-B-C-108-2025"
+                 (keydown.enter)="$event.preventDefault(); buscar()" />
+          <button type="button" class="btn-toolbar" (click)="buscar()" [disabled]="buscando || !numero.trim()">
+            <span>Buscar</span>
+          </button>
+        </div>
+
+        <p *ngIf="encontrados && !encontrados.length" class="sub">Ningún contrato con faltas o sanciones coincide con «{{ numero }}».</p>
+        <ul *ngIf="encontrados?.length" class="opciones">
+          <li *ngFor="let c of encontrados">
+            <label [class.deshabilitado]="!!c.rescisionId">
+              <input type="radio" name="contrato" [value]="c" [checked]="elegido?.contratoClave === c.contratoClave"
+                     [disabled]="!!c.rescisionId" (change)="elegido = c" />
+              <span class="op-num">{{ c.contrato || 'Sin número' }}</span>
+              <span class="op-prov">{{ c.proveedor }}</span>
+              <span class="op-faltas" [class.amerita]="c.amerita">{{ c.faltas }} {{ c.faltas === 1 ? 'falta' : 'faltas' }}</span>
+              <span *ngIf="c.rescisionId" class="op-estado">Ya tiene la rescisión {{ c.rescisionFolio }}</span>
+            </label>
+          </li>
+        </ul>
+
+        <div *ngIf="elegido as c" class="elegido">
+          {{ c.contrato || 'Sin número' }} · {{ c.proveedor }} ·
+          {{ c.ordenesTarde }} tarde, {{ c.ordenesSinRecepcion }} sin recepción, {{ c.sanciones }} {{ c.sanciones === 1 ? 'sanción' : 'sanciones' }}
+          <span *ngIf="!c.amerita" class="menos">(menos de 3 faltas)</span>
+        </div>
+
+        <fieldset class="formalizado">
+          <legend>¿El contrato fue formalizado (firmado)?</legend>
+          <label><input type="checkbox" name="formalizadoSi" [checked]="formalizado === true"
+                        (change)="marcar(true, $any($event.target).checked)" />
+            Contrato formalizado <span class="sub">(oficio y acta de no recepción de bienes → RM → Jurídico → Jurídico IMSS-Bienestar)</span></label>
+          <label><input type="checkbox" name="formalizadoNo" [checked]="formalizado === false"
+                        (change)="marcar(false, $any($event.target).checked)" />
+            Contrato no formalizado <span class="sub">(oficio y acta → RM → Contraloría)</span></label>
+        </fieldset>
+
+        <div class="campos">
+          <label>Tu nombre
+            <input class="campo" name="nombre" [(ngModel)]="firma.nombre" maxlength="150" required />
+          </label>
+          <label>Oficina o departamento
+            <input class="campo" name="oficina" [(ngModel)]="firma.oficina" maxlength="150" />
+          </label>
+          <label class="ancho">Motivo (opcional)
+            <textarea class="campo" name="motivo" rows="2" [(ngModel)]="motivo" maxlength="1000"></textarea>
+          </label>
+        </div>
+
+        <div *ngIf="error" class="aviso-seg aviso-error">{{ error }}</div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn-toolbar me-auto" (click)="cerrar.emit()">Cancelar</button>
+        <button type="submit" class="btn-rescindir" [disabled]="!listo">
+          <span>Rescindir contrato</span>
+        </button>
+      </div>
+    </form>
+  </div>
+</div>

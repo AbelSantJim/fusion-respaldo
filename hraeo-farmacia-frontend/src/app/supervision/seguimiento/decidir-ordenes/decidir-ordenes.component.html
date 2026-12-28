@@ -1,0 +1,64 @@
+<div class="modal-overlay" (click)="guardando || cerrar.emit()">
+  <div class="modal-dialog modal-decidir" (click)="$event.stopPropagation()" role="dialog" aria-labelledby="decidir-titulo">
+    <div class="modal-header">
+      <h4 id="decidir-titulo">{{ despues ? 'Cancelar orden de suministro' : 'Decidir órdenes de suministro' }}</h4>
+      <button type="button" class="close-btn" (click)="cerrar.emit()" [disabled]="guardando" aria-label="Cerrar">&times;</button>
+    </div>
+    <div class="modal-body">
+      <p *ngIf="primera as p" class="encabezado">
+        Pedido <strong>{{ p.folio }}</strong> · {{ p.proveedor }}<br>
+        <span *ngIf="!despues" class="text-muted">De estas órdenes no llegó nada en los días que se cobran. Decide si se cancela cada una; las que dejes sin marcar siguen por decidir.</span>
+        <span *ngIf="despues" class="text-muted">Se decidió esperar esta orden y sigue sin llegar nada. Si ya no se recibirá, cancélala: la decisión anterior queda en el historial.</span>
+      </p>
+
+      <div class="orden" *ngFor="let e of elecciones">
+        <div class="orden-titulo">{{ nombreOrden(e.orden) }}</div>
+        <div class="orden-datos">
+          {{ situacion(e.orden) }} · límite {{ fechaTexto(e.orden.limiteNatural) }} ·
+          {{ e.orden.diasSancion }} {{ e.orden.diasSancion === 1 ? 'día' : 'días' }} · pena {{ dinero(e.orden.pena) }}
+        </div>
+        <div *ngIf="despues && historialDe(e.orden).length" class="historial">
+          <div class="historial-titulo">Historial de decisiones</div>
+          <div *ngFor="let d of historialDe(e.orden)" class="historial-linea" [class.baja]="d.bajaEn">
+            {{ fechaTexto(d.fechaDecision) }} · <strong>{{ etiquetaDecision(d) }}</strong> · {{ d.registradoPor }}
+            <span *ngIf="d.comentario"> · «{{ d.comentario }}»</span>
+            <span *ngIf="d.bajaEn" class="text-muted"> (se reemplaza al cancelar)</span>
+          </div>
+        </div>
+        <div class="opciones" *ngIf="!despues">
+          <label class="opcion">
+            <input type="checkbox" [checked]="e.decision === 'CANCELAR'" [disabled]="guardando"
+                   (change)="marcar(e, 'CANCELAR', $any($event.target).checked)">
+            Cancelar
+          </label>
+          <label class="opcion">
+            <input type="checkbox" [checked]="e.decision === 'SANCIONAR'" [disabled]="guardando"
+                   (change)="marcar(e, 'SANCIONAR', $any($event.target).checked)">
+            No cancelar (seguir esperando)
+          </label>
+        </div>
+        <p *ngIf="e.decision === 'SANCIONAR'" class="efecto">
+          Se sigue esperando la entrega: la pena ya no crece y la orden queda en ③ Esperando entrega. El oficio de pena del pedido
+          se emite cuando llegue.
+        </p>
+        <ng-container *ngIf="e.decision === 'CANCELAR'">
+          <p class="efecto">
+            Ya no se recibirá. Va {{ despues ? 'a un' : 'al' }} <strong>oficio de cancelación</strong> del pedido (pena calculada {{ dinero(e.orden.pena) }},
+            que decide RM). La plataforma solo lo registra: avisa al proveedor y cancela la orden en el ERP.
+          </p>
+          <textarea class="campo-texto" rows="2" maxlength="1000" [(ngModel)]="e.comentario" [disabled]="guardando"
+                    placeholder="Motivo de la cancelación (obligatorio)" aria-label="Motivo de la cancelación"></textarea>
+        </ng-container>
+      </div>
+
+      <div *ngIf="error" class="aviso-seg aviso-error mt-2">{{ error }}</div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn-toolbar" (click)="cerrar.emit()" [disabled]="guardando">Volver</button>
+      <button type="button" class="btn-primary-wine" [disabled]="guardando || !marcadas.length" (click)="guardar()">
+        <span *ngIf="guardando" class="spinner-border spinner-border-sm me-1"></span>
+        {{ despues ? 'Cancelar la orden' : 'Guardar' }}{{ marcadas.length > 1 ? ' (' + marcadas.length + ')' : '' }}
+      </button>
+    </div>
+  </div>
+</div>

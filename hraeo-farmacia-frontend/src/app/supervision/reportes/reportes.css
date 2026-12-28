@@ -97,3 +97,13 @@ tr.resaltada td { background: #fdf3e1; }
 tfoot td { border-top: 2px solid var(--color-guinda-borde); }
 .tabla-reporte td { white-space: normal; max-width: 380px; vertical-align: top; }
 .tabla-reporte td.number, .tabla-reporte th.number { white-space: nowrap; text-align: right; }
+
+/* Semáforo de entrega de Pedidos (TablaReporte con claseFila): mismos colores que la pantalla. */
+tr.semaforo-red > td:first-child { box-shadow: inset 4px 0 0 #c0392b; }
+tr.semaforo-red { background: #fff5f4; }
+tr.semaforo-yellow > td:first-child { box-shadow: inset 4px 0 0 #d19a3e; }
+tr.semaforo-blue > td:first-child { box-shadow: inset 4px 0 0 #2f6fb0; }
+tr.semaforo-green > td:first-child { box-shadow: inset 4px 0 0 #2f7a4a; }
+tr.semaforo-purple > td:first-child { box-shadow: inset 4px 0 0 #7b4fa8; }
+tr.semaforo-gray > td { color: var(--color-text-tenue); }
+tr.semaforo-gray > td:first-child { box-shadow: inset 4px 0 0 #b9b5ae; }

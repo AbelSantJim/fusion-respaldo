@@ -199,9 +199,9 @@ public class ServicioConsumoContratos {
                 SELECT p.compra_id, p.mov_id, p.estatus, p.fecha_emision, p.fecha_requerida, pp.orden_suministro,
                        b.compra_id AS bolsa, b.mov, b.mov_id AS folio_bolsa, b.ejercicio,
                        pp.cantidad - ISNULL(pp.cancelada, 0) AS pedido, v.recibido, v.ultima_recepcion
-                FROM intelisis_contrato b
-                JOIN intelisis_pedido_partida pp ON pp.contrato_compra_id = b.compra_id
-                JOIN intelisis_pedido p ON p.compra_id = pp.compra_id AND p.estatus NOT IN ('CANCELADO', 'SINAFECTAR')
+                FROM v_contrato b
+                JOIN v_pedido_partida pp ON pp.contrato_compra_id = b.compra_id
+                JOIN v_pedido p ON p.compra_id = pp.compra_id AND p.estatus NOT IN ('CANCELADO', 'SINAFECTAR')
                 JOIN v_pedido_partida_recibido v ON v.compra_id = pp.compra_id AND v.renglon = pp.renglon
                 WHERE b.compra_id IN (%s) AND pp.clave = ?
                 ORDER BY p.fecha_emision DESC, p.mov_id DESC, pp.renglon"""
@@ -240,9 +240,9 @@ public class ServicioConsumoContratos {
         List<Encabezado> bolsas = jdbc.query("""
                 SELECT b.compra_id, b.mov, b.mov_id, b.contrato, b.no_procedimiento, b.proveedor, pv.nombre, b.ejercicio,
                        b.estatus, b.fecha_emision, b.vigente_a
-                FROM intelisis_contrato b
-                LEFT JOIN intelisis_proveedor pv ON pv.proveedor = b.proveedor
-                WHERE %s AND EXISTS (SELECT 1 FROM intelisis_contrato_partida x
+                FROM v_contrato b
+                LEFT JOIN v_proveedor pv ON pv.proveedor = b.proveedor
+                WHERE %s AND EXISTS (SELECT 1 FROM v_contrato_partida x
                                      WHERE x.compra_id = b.compra_id AND x.partida = %s)""".formatted(BOLSA_VALIDA, MEDICINA),
                 (rs, n) -> new Encabezado(rs.getInt(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5),
                         rs.getString(6), rs.getString(7), entero(rs, 8), rs.getString(9), fecha(rs, 10), fecha(rs, 11)));
@@ -251,8 +251,8 @@ public class ServicioConsumoContratos {
         jdbc.query("""
                 SELECT cp.compra_id, cp.clave, cp.descripcion, cp.cucop, cp.unidad, ISNULL(cp.minimo, 0), ISNULL(cp.maximo, 0),
                        cp.costo, v.pedido, v.recibido
-                FROM intelisis_contrato b
-                JOIN intelisis_contrato_partida cp ON cp.compra_id = b.compra_id AND cp.partida = %s
+                FROM v_contrato b
+                JOIN v_contrato_partida cp ON cp.compra_id = b.compra_id AND cp.partida = %s
                 JOIN v_consumo_contrato_partida v ON v.compra_id = cp.compra_id AND v.renglon = cp.renglon
                 WHERE %s
                 ORDER BY cp.compra_id, cp.renglon""".formatted(MEDICINA, BOLSA_VALIDA),
@@ -267,9 +267,9 @@ public class ServicioConsumoContratos {
         Map<Integer, LocalDate> ultimas = new HashMap<>();
         jdbc.query("""
                 SELECT pp.contrato_compra_id, MAX(ep.fecha_emision)
-                FROM intelisis_pedido_partida pp
-                JOIN intelisis_pedido p ON p.compra_id = pp.compra_id AND p.estatus NOT IN ('CANCELADO', 'SINAFECTAR')
-                JOIN intelisis_contrato_partida cp ON cp.compra_id = pp.contrato_compra_id AND cp.clave = pp.clave
+                FROM v_pedido_partida pp
+                JOIN v_pedido p ON p.compra_id = pp.compra_id AND p.estatus NOT IN ('CANCELADO', 'SINAFECTAR')
+                JOIN v_contrato_partida cp ON cp.compra_id = pp.contrato_compra_id AND cp.clave = pp.clave
                                                   AND cp.partida = %s
                 JOIN intelisis_entrada_pedido ep ON ep.pedido_compra_id = pp.compra_id AND ep.clave = pp.clave
                 WHERE ep.cantidad > 0

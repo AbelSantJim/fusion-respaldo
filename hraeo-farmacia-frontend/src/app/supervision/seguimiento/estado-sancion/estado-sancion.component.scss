@@ -1,0 +1,60 @@
+// Línea de tiempo vertical: un número por paso unido por una línea. Hechos en guinda, el actual resaltado,
+// pendientes en gris y solo con su título.
+.modal-estado { max-width: 560px; }
+.sub { margin-top: 2px; font-size: 12px; color: var(--g-secundario); }
+
+.resumen-etapa { margin: 0 0 16px; color: var(--g-secundario); }
+
+.linea-tiempo {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    --c: var(--g-guinda-medio);
+    position: relative;
+    display: flex;
+    gap: 14px;
+    padding-bottom: 18px;
+  }
+  li:last-child { padding-bottom: 0; }
+
+  // Línea que une un número con el siguiente
+  li:not(:last-child)::before {
+    content: '';
+    position: absolute;
+    top: 30px;
+    bottom: 0;
+    left: 14px;
+    width: 2px;
+    background: var(--g-normal);
+  }
+  li.paso-hecha:not(:last-child)::before { background: var(--g-guinda-medio); }
+
+  li.tono-ok { --c: var(--hraeo-green); }
+  li.tono-mal { --c: var(--hraeo-red); }
+}
+
+.numero {
+  display: flex;
+  flex: 0 0 30px;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  border: 2px solid var(--g-normal);
+  border-radius: 50%;
+  background: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--g-secundario);
+}
+.paso-hecha .numero { border-color: var(--c); background: var(--c); color: #ffffff; }
+.paso-actual .numero { border-color: var(--c); color: var(--c); box-shadow: 0 0 0 4px var(--g-guinda-suave); }
+
+.contenido { padding-top: 4px; min-width: 0; }
+.cabeza { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.titulo { font-weight: 600; color: var(--g-principal); }
+.paso-pendiente .titulo { font-weight: 400; color: var(--g-secundario); }
+.fecha { font-size: 13px; color: var(--g-secundario); }
+.actual { font-size: 12px; font-weight: 600; color: var(--g-guinda-medio); }
+.detalle { margin-top: 2px; font-size: 13px; color: var(--g-secundario); overflow-wrap: anywhere; }

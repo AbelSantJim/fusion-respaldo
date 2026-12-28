@@ -68,9 +68,9 @@ public class ServicioCondicionesSancion {
         return jdbc.query("""
                 SELECT k.empresa, k.proveedor, pv.nombre, k.contrato, %s
                 FROM (SELECT DISTINCT ISNULL(b.empresa, '') AS empresa, b.proveedor, b.contrato
-                      FROM intelisis_contrato b
+                      FROM v_contrato b
                       WHERE b.contrato = ? AND b.proveedor IS NOT NULL AND b.estatus IN ('PENDIENTE', 'CONCLUIDO')) k
-                LEFT JOIN intelisis_proveedor pv ON pv.proveedor = k.proveedor
+                LEFT JOIN v_proveedor pv ON pv.proveedor = k.proveedor
                 LEFT JOIN contrato_condicion_sancion ccs ON ccs.empresa = k.empresa AND ccs.proveedor = k.proveedor
                                                        AND ccs.contrato = k.contrato AND ccs.baja_en IS NULL
                 LEFT JOIN usuario u ON u.id = ccs.registrado_por
@@ -85,7 +85,7 @@ public class ServicioCondicionesSancion {
         return jdbc.query("""
                 SELECT ccs.empresa, ccs.proveedor, pv.nombre, ccs.contrato, %s
                 FROM contrato_condicion_sancion ccs
-                LEFT JOIN intelisis_proveedor pv ON pv.proveedor = ccs.proveedor
+                LEFT JOIN v_proveedor pv ON pv.proveedor = ccs.proveedor
                 LEFT JOIN usuario u ON u.id = ccs.registrado_por
                 WHERE ccs.empresa = ? AND ccs.proveedor = ? AND ccs.contrato = ?
                 ORDER BY ccs.registrado_en DESC, ccs.id DESC""".formatted(VALORES),

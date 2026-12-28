@@ -1,0 +1,145 @@
+<div class="page-container page-animated">
+  <header class="module-header">
+    <div class="header-left">
+      <span class="badge-tag">Abasto · Suministro</span>
+      <h1 class="page-title">{{ id === null ? 'Nuevo pedido' : 'Editar pedido ' + folio }}</h1>
+      <p class="page-subtitle">
+        Captura el pedido completo: contrato, folio, fechas y las medicinas con su cantidad. La medicina, la unidad y el
+        costo salen de la partida del contrato.
+      </p>
+    </div>
+    <div class="header-right">
+      <a routerLink="/supervision/pedidos" class="btn-toolbar"><span>Volver a Pedidos</span></a>
+    </div>
+  </header>
+
+  <div *ngIf="cargando" class="state-container"><div class="spinner-border text-danger" role="status"></div></div>
+
+  <!-- Pedido del ERP: solo lectura -->
+  <section *ngIf="soloLectura as d" class="content-card">
+    <p class="solo-lectura">El pedido {{ d.folio }} viene del ERP (Intelisis). Se actualiza solo con la
+      sincronización y no se puede editar ni dar de baja aquí.</p>
+  </section>
+
+  <form *ngIf="!soloLectura && !(cargando && id !== null)" (ngSubmit)="guardar()" autocomplete="off">
+    <section class="content-card">
+      <h3 class="card-main-title">Datos del pedido</h3>
+      <p class="card-description">El proveedor es el del contrato. No se permiten folios repetidos (del ERP o propios).</p>
+      <div class="cap-grid">
+        <div class="cap cap-doble capture-field">Contrato *
+          <input class="capture-input" name="contrato" placeholder="Número de contrato o proveedor…" [(ngModel)]="contratoTexto" (input)="buscarContrato()">
+          <div class="opciones" *ngIf="contratoOpciones.length">
+            <button type="button" *ngFor="let c of contratoOpciones" (click)="elegirContrato(c)">
+              <strong>{{ c.numero }}</strong> · {{ c.proveedor || c.proveedorClave }}
+              <span class="text-muted">({{ c.ejercicioMin }}<span *ngIf="c.ejercicioMax !== c.ejercicioMin">–{{ c.ejercicioMax }}</span>)</span>
+              <span class="badge-origen" [class.origen-propio]="c.origen === 'SISTEMA'">{{ c.origen === 'SISTEMA' ? 'Propio' : 'ERP' }}</span>
+            </button>
+          </div>
+          <small *ngIf="contrato" class="ok">{{ contrato.numero }} · {{ contrato.proveedor || contrato.proveedorClave }}
+            <span class="badge-origen" [class.origen-propio]="contrato.origen === 'SISTEMA'">{{ contrato.origen === 'SISTEMA' ? 'Propio' : 'ERP' }}</span></small>
+        </div>
+        <label class="cap capture-field">Folio *
+          <input class="capture-input" name="folio" maxlength="20" [(ngModel)]="folio"></label>
+        <label class="cap capture-field">Estatus *
+          <select class="capture-input" name="estatus" [(ngModel)]="estatusPedido"><option *ngFor="let s of estatus" [value]="s">{{ s }}</option></select></label>
+        <label class="cap capture-field">No. de procedimiento
+          <input class="capture-input" name="proc" maxlength="50" [(ngModel)]="noProcedimiento"></label>
+        <label class="cap capture-field">Proyecto
+          <input class="capture-input" name="proyecto" maxlength="50" [(ngModel)]="proyecto"></label>
+        <label class="cap capture-field">Tipo de licitación
+          <input class="capture-input" name="licitacion" maxlength="50" [(ngModel)]="tipoLicitacion"></label>
+        <label class="cap capture-field">Fecha de emisión *
+          <input class="capture-input" type="date" name="emision" [ngModel]="fechaEmision" (ngModelChange)="cambiarEmision($event)"></label>
+        <label class="cap capture-field">Fecha límite de entrega *
+          <input class="capture-input" type="date" name="entrega" [ngModel]="fechaEntrega" (ngModelChange)="cambiarLimite($event)">
+          <small *ngIf="fechaEntrega === limiteSugerido" class="text-muted">Emisión + 15 días naturales</small>
+          <small *ngIf="limiteSugerido && fechaEntrega !== limiteSugerido" class="text-muted">Cambiada a mano.
+            <button type="button" class="btn-link-plazo" (click)="restablecerLimite()">Usar emisión + 15 días ({{ limiteSugerido | date:'dd/MM/yyyy' }})</button></small></label>
+        <label class="cap capture-field" *ngIf="estatusPedido === 'CONCLUIDO'">Fecha de entrega real *
+          <input class="capture-input" type="date" name="conclusion" [(ngModel)]="fechaConclusion"></label>
+      </div>
+      <div *ngIf="enCurso.length" class="en-curso" [class.bloqueo]="bloqueado" role="alert">
+                <div>
+          <strong>Este contrato ya tiene un pedido en curso.</strong> Solo puede haber un pedido propio PENDIENTE por contrato:
+          cancela o concluye el anterior antes de hacer otro. Mientras tanto, este solo se puede guardar como BORRADOR.
+          <div class="en-curso-lista" *ngFor="let p of enCurso">
+            <span class="font-monospace fw-semibold">{{ p.folio }}</span>
+            <span class="text-muted">emitido {{ p.fechaEmision ? (p.fechaEmision | date:'dd/MM/yyyy') : '—' }}</span>
+            <a [routerLink]="['/supervision/pedidos', p.id, 'editar']" class="btn-toolbar"><span>Ver o editar</span></a>
+            <button type="button" class="btn-toolbar" (click)="cancelarEnCurso(p)" [disabled]="guardando"><span>Cancelar ese pedido</span></button>
+          </div>
+        </div>
+      </div>
+      <p class="card-description" *ngIf="!consume">Un pedido en {{ estatusPedido }} no consume el contrato ni genera sanciones.</p>
+    </section>
+
+    <section class="content-card">
+      <div class="encabezado">
+        <div>
+          <h3 class="card-main-title">Medicinas</h3>
+          <p class="card-description">Escribe la cantidad en las medicinas que pides; las demás se ignoran.
+            {{ elegidas.length }} elegidas.</p>
+        </div>
+        <div class="herramientas" *ngIf="filas.length">
+          <div class="search-box-wrapper">
+                        <input class="search-input" name="filtro" placeholder="Filtrar por clave o descripción…" [(ngModel)]="filtro">
+          </div>
+          <label class="check"><input type="checkbox" name="soloElegidas" [(ngModel)]="soloElegidas"> Solo las elegidas</label>
+        </div>
+      </div>
+
+      <p *ngIf="!contrato" class="card-description">Elige primero el contrato.</p>
+      <p *ngIf="contrato && !cargando && !filas.length" class="card-description">El contrato no tiene partidas en ejercicios PENDIENTE o CONCLUIDO.</p>
+
+      <div *ngIf="plurianual" class="ejercicio-plurianual">
+        <label class="cap capture-field">Ejercicio del pedido *
+          <select class="capture-input" name="ejercicio" [ngModel]="ejercicio" (ngModelChange)="cambiarEjercicio($event)">
+            <option *ngFor="let e of ejercicios" [ngValue]="e">{{ e }}{{ e === anioEnCurso ? ' (en curso)' : '' }}</option>
+          </select></label>
+        <p class="card-description">Contrato plurianual: el pedido sale de un solo ejercicio. Se propone el {{ anioEnCurso }} si el contrato lo tiene.
+          <strong *ngIf="ejercicio !== anioEnCurso" class="aviso-ejercicio">Estás pidiendo del {{ ejercicio }}, no del ejercicio en curso.</strong></p>
+      </div>
+
+      <div class="table-responsive" *ngIf="filas.length">
+        <table class="data-table partidas">
+          <thead>
+            <tr>
+              <th>Ejercicio</th><th>Clave</th><th>Medicina</th><th>Unidad</th><th class="text-end">Costo</th>
+              <th class="text-end">Máximo</th><th class="text-end">Ya pedido</th><th class="text-end">Disponible</th>
+              <th class="text-end">Cantidad</th><th>Orden de suministro</th><th class="text-end">Importe</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let f of filasVisibles; let i = index" [class.elegida]="(f.cantidad ?? 0) > 0">
+              <td class="text-nowrap">{{ f.ejercicio ?? '—' }} <span class="text-muted small">{{ f.periodo }}</span></td>
+              <td class="font-monospace">{{ f.clave }}</td>
+              <td class="descripcion" [title]="f.descripcion">{{ f.descripcion }}</td>
+              <td>{{ f.unidad || '—' }}</td>
+              <td class="text-end">{{ f.costo | currency:'MXN':'symbol-narrow':'1.2-2' }}</td>
+              <td class="text-end">{{ f.maximo | number }}</td>
+              <td class="text-end">{{ f.pedido | number }}</td>
+              <td class="text-end fw-semibold">{{ disponible(f) | number }}</td>
+              <td><input class="search-input num" type="number" min="0" step="1" name="cant{{f.id}}" [(ngModel)]="f.cantidad"></td>
+              <td><input class="search-input" name="os{{f.id}}" maxlength="50" [(ngModel)]="f.ordenSuministro" [disabled]="!(f.cantidad ?? 0)"></td>
+              <td class="text-end">{{ importe(f) | currency:'MXN':'symbol-narrow':'1.2-2' }}</td>
+            </tr>
+            <tr *ngIf="filasVisibles.length === 0"><td colspan="11" class="empty-state">Ninguna medicina coincide.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <p *ngIf="error" class="error-formulario" role="alert">{{ error }}</p>
+    <footer class="barra-guardar">
+      <a routerLink="/supervision/pedidos" class="btn-toolbar"><span>Volver sin guardar</span></a>
+      <button *ngIf="id !== null && estatusGuardado !== 'CANCELADO'" type="button" class="btn-toolbar" (click)="cancelarEste()" [disabled]="guardando"><span>Cancelar pedido</span></button>
+      <button *ngIf="id !== null" type="button" class="btn-toolbar" (click)="darDeBaja()" [disabled]="guardando"><span>Dar de baja</span></button>
+      <span class="spacer"></span>
+      <span class="total">Importe sin IVA: <strong>{{ importeTotal | currency:'MXN':'symbol-narrow':'1.2-2' }}</strong></span>
+      <button type="submit" class="btn-primary-wine" [disabled]="guardando || bloqueado" [title]="bloqueado ? 'El contrato ya tiene un pedido en curso' : ''">
+        {{ guardando ? 'Guardando…' : (id === null ? 'Crear pedido' : 'Guardar cambios') }}
+      </button>
+    </footer>
+  </form>
+  <p *ngIf="error && soloLectura === null && cargando === false && id !== null && !contrato" class="error-formulario">{{ error }}</p>
+</div>

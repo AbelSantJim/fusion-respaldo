@@ -1,0 +1,99 @@
+<section class="content-card busqueda-general" aria-labelledby="bg-titulo">
+  <div class="bg-cabecera">
+    <h2 id="bg-titulo" class="bg-etiqueta">Buscar</h2>
+    <!-- Dónde busca: en los cinco pasos (resultados aquí) o en la tabla del paso abierto (para su reporte) -->
+    <div class="bg-modos" role="radiogroup" aria-label="Dónde buscar">
+      <label class="bg-modo">
+        <input type="radio" name="bg-modo" [checked]="modo === 'GENERAL'" (change)="cambiarModo('GENERAL')" />
+        Búsqueda general
+      </label>
+      <label class="bg-modo" title="Filtra la tabla del paso abierto; el Excel y el PDF salen con este filtro">
+        <input type="radio" name="bg-modo" [checked]="modo === 'ETAPA'" (change)="cambiarModo('ETAPA')" />
+        Búsqueda por etapa activa
+      </label>
+    </div>
+  </div>
+  <!-- Texto y fecha límite; no busca hasta pulsar Buscar (o Enter) -->
+  <form class="bg-form" (ngSubmit)="buscar()" autocomplete="off" role="search">
+    <div class="filter-field">
+      <label for="bg-texto">Pedido, proveedor, contrato, orden u oficio</label>
+      <div class="search-box-wrapper">
+                <input id="bg-texto" class="search-input" name="texto" [(ngModel)]="texto"
+               placeholder="Pedido, proveedor, contrato, orden de suministro u oficio" />
+        <button *ngIf="texto" type="button" class="btn-clear-search" (click)="texto = ''" title="Borrar texto">
+                  </button>
+      </div>
+    </div>
+    <fieldset class="bg-fechas">
+      <legend class="grupo-titulo">{{ etiquetaFecha }}</legend>
+      <div class="filter-field">
+        <label for="bg-desde">Desde</label>
+        <app-campo-fecha idEntrada="bg-desde" name="desde" [max]="hasta || null" [(ngModel)]="desde" (confirmar)="buscar()" />
+      </div>
+      <div class="filter-field">
+        <label for="bg-hasta">Hasta</label>
+        <app-campo-fecha idEntrada="bg-hasta" name="hasta" [min]="desde || null" [(ngModel)]="hasta" (confirmar)="buscar()" />
+      </div>
+    </fieldset>
+    <div class="bg-acciones">
+      <button type="button" class="btn-toolbar" (click)="cerrar()"><span>Limpiar</span></button>
+      <button type="submit" class="btn-primary-wine" [disabled]="buscando || !hayCriterio">
+        <span *ngIf="buscando" class="spinner-border spinner-border-sm me-1"></span>
+        {{ modo === 'ETAPA' ? 'Filtrar etapa' : 'Buscar' }}
+      </button>
+    </div>
+  </form>
+
+  <div class="bg-error" *ngIf="error">{{ error }}</div>
+
+  <div *ngIf="buscado !== null && !buscando" class="bg-resultados">
+    <div class="bg-encabezado">
+      <span *ngIf="resultados.length">
+        {{ resultados.length }} {{ resultados.length === 1 ? 'resultado' : 'resultados' }}
+        de {{ pedidos }} {{ pedidos === 1 ? 'pedido' : 'pedidos' }}: <strong>{{ buscado }}</strong>
+      </span>
+      <span *ngIf="!resultados.length">
+        Nada coincide con <strong>{{ buscado }}</strong> en ningún paso. Un pedido solo aparece aquí si tiene sanción
+        (pasó su fecha límite sin llegar completo) o un oficio emitido.
+      </span>
+      <button type="button" class="btn-toolbar" (click)="limpiarResultados()"><span>Cerrar</span></button>
+    </div>
+
+    <div class="table-responsive" *ngIf="resultados.length">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Paso</th>
+            <th>Pedido</th>
+            <th>Oficio</th>
+            <th>Orden de suministro</th>
+            <th>Proveedor</th>
+            <th>Situación</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let r of resultados; trackBy: fila">
+            <td class="text-nowrap"><span class="bg-paso">{{ numero(r.paso) }}</span> {{ titulo(r.paso) }}</td>
+            <td class="fw-semibold">{{ r.folio }}</td>
+            <td>{{ r.oficio }}</td>
+            <td class="text-nowrap">{{ r.orden }}</td>
+            <td>{{ r.proveedor }}</td>
+            <td>
+              <span *ngIf="r.badge" class="status-badge" [ngClass]="r.badge">{{ r.detalle }}</span>
+              <ng-container *ngIf="!r.badge">{{ r.detalle }}</ng-container>
+            </td>
+            <td class="text-end text-nowrap">
+              <button type="button" class="btn-toolbar bg-boton" (click)="verPedido.emit(r.pedidoId)"
+                      title="Ver el detalle del pedido" [attr.aria-label]="'Ver el detalle del pedido ' + r.folio">
+                              </button>
+              <button type="button" class="btn-toolbar bg-boton" (click)="irA(r)"
+                      [title]="'Abrir ' + numero(r.paso) + ' ' + titulo(r.paso) + ' con este pedido'">
+                <span>Ir a {{ numero(r.paso) }}</span>              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
