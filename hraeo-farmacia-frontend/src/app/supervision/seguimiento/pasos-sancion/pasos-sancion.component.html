@@ -1,20 +1,64 @@
-<!-- Los pasos en el orden del proceso: clic para ver los que están en ese paso -->
-<nav class="pasos" aria-label="Pasos de la sanción">
-  <button *ngFor="let p of pasos; let i = index" type="button" class="paso"
-          [class.activo]="p.clave === activo" [class.antes]="antes(i)" [attr.aria-current]="p.clave === activo ? 'step' : null"
-          (click)="elegir.emit(p.clave)">
-    <span class="numero">{{ i + 1 }}</span>
-    <span class="texto">
-      <span class="titulo">{{ p.titulo }}</span>
-      <span class="cuando">{{ p.cuando }}</span>
-      <span class="conteo" *ngIf="conteo(p) as c" [class.vacio]="conteos[p.clave] === 0">{{ c }}</span>
-    </span>
-  </button>
-</nav>
+<div class="barra">
+  <!-- Las etapas en tres bloques: órdenes atrasadas, oficios y expedientes. Clic para ver lo que está en esa etapa -->
+  <nav class="bloques" aria-label="Etapas de la sanción">
+    <section *ngFor="let b of bloques" class="bloque" [class.varias]="b.pasos.length > 1" [attr.aria-label]="b.titulo">
+      <h3 class="bloque-titulo">{{ b.titulo }}</h3>
+      <div class="etapas">
+        <button *ngFor="let p of b.pasos" type="button" class="etapa"
+                [class.activo]="p.clave === activo" [attr.aria-current]="p.clave === activo ? 'page' : null"
+                (click)="elegir.emit(p.clave)">
+          <span class="titulo">{{ p.titulo }}</span>
+          <span class="cuando">{{ p.cuando }}</span>
+          <span class="conteo" *ngIf="conteo(p) as c" [class.vacio]="conteos[p.clave] === 0">{{ c }}</span>
+        </button>
+      </div>
+    </section>
+  </nav>
+  <button type="button" class="btn-ayuda" (click)="ayudaAbierta = true"
+          title="¿Cómo funciona? Etapas y flujo de la sanción" aria-label="Ayuda: etapas y flujo de la sanción">?</button>
+</div>
 
-<!-- Guía del paso elegido -->
-<div class="guia" role="note">
-  <div><span class="etiqueta">Qué hay aquí</span> {{ guia.queHay }}</div>
-  <div><span class="etiqueta">Qué haces</span> {{ guia.queHaces }}</div>
-  <div><span class="etiqueta">Después</span> {{ guia.despues }}</div>
+<!-- Ayuda: caminos de una sanción y qué es cada etapa -->
+<div class="modal-overlay" *ngIf="ayudaAbierta" (click)="cerrarAyuda()">
+  <div class="modal-dialog modal-ayuda" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-labelledby="ayuda-titulo">
+    <div class="modal-header">
+      <h4 id="ayuda-titulo">Cómo avanza una sanción</h4>
+      <button type="button" class="close-btn" (click)="cerrarAyuda()" aria-label="Cerrar">&times;</button>
+    </div>
+
+    <div class="modal-body">
+      <ul class="reglas">
+        <li>La fecha límite es la <strong>requerida + 15 días naturales</strong>.</li>
+        <li>Se cobran como máximo los días del contrato (<strong>4</strong> si no dice otro).</li>
+        <li>Al día siguiente se decide cada orden que no llegó completa: <strong>cancelarla</strong> (oficio de pena y oficio de deductiva) o <strong>esperarla hasta una fecha</strong> (oficio de pena).</li>
+        <li>La plataforma nunca cancela sola: lo decide el personal.</li>
+      </ul>
+
+      <h5 class="seccion">Caminos de una orden atrasada</h5>
+      <ol class="caminos">
+        <li *ngFor="let c of caminos">
+          <span class="camino-cuando">{{ c.cuando }}</span>
+          <span class="camino-pasos">
+            <ng-container *ngFor="let p of c.pasos; let ultimo = last">
+              <span class="chip">{{ p }}</span><span *ngIf="!ultimo" class="flecha" aria-hidden="true">→</span>
+            </ng-container>
+          </span>
+        </li>
+      </ol>
+
+      <h5 class="seccion">Las etapas</h5>
+      <div *ngFor="let b of bloques" class="ayuda-bloque">
+        <div class="ayuda-bloque-titulo">{{ b.titulo }}</div>
+        <dl *ngFor="let p of b.pasos" class="ayuda-etapa" [class.actual]="p.clave === activo">
+          <dt>{{ p.titulo }}<span *ngIf="p.clave === activo" class="aqui">Estás aquí</span></dt>
+          <dd>{{ p.queEs }}</dd>
+          <dd><strong>Qué haces:</strong> {{ p.queHaces }}</dd>
+        </dl>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" class="btn-primary-wine" (click)="cerrarAyuda()">Entendido</button>
+    </div>
+  </div>
 </div>

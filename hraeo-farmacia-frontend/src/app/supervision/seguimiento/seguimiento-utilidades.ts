@@ -4,6 +4,10 @@ import { diaSancion } from './plazos';
 
 /** Utilidades de formato compartidas por las pantallas de Seguimiento de sanciones. */
 
+/** Lo que se muestra al pasar el mouse sobre «Fecha límite». */
+export const AYUDA_FECHA_LIMITE = 'Fecha límite de entrega: la fecha requerida del pedido más 15 días naturales '
+  + '(cuentan fines de semana y días festivos). Desde el día siguiente corre la pena.';
+
 export function dinero(valor: number | null | undefined): string {
   return valor == null ? '—' : '$' + valor.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
@@ -32,12 +36,13 @@ export function mensajeError(e: HttpErrorResponse, porDefecto: string): string {
 }
 
 /**
- * En qué paso está un oficio por emitir: ④ si ya se puede emitir; si no, ② si tiene órdenes por decidir, ① si la
- * sanción sigue corriendo (hasta el último día que se cobra) y ③ si espera que llegue lo que falta.
+ * En qué etapa está un oficio por emitir: «Oficios por emitir» si ya se puede emitir; si no, «¿Cancelar o esperar?» si
+ * tiene órdenes por decidir, «Acumulando pena» hasta el último día que se cobra y «Siguen sin llegar» si espera que
+ * llegue lo que falta.
  */
-export function pasoDePendiente(p: SancionPendiente): 'CORRIENDO' | 'POR_DECIDIR' | 'SIN_AVANCES' | 'POR_REPORTAR' {
-  if (p.listo) return 'POR_REPORTAR';
+export function pasoDePendiente(p: SancionPendiente): 'ACUMULANDO' | 'POR_DECIDIR' | 'PRORROGA' | 'POR_EMITIR' {
+  if (p.listo) return 'POR_EMITIR';
   if (p.ordenesPorDecidir > 0) return 'POR_DECIDIR';
   const dia = diaSancion(p.limiteNatural);
-  return dia != null && dia <= p.diasMaximos ? 'CORRIENDO' : 'SIN_AVANCES';
+  return dia != null && dia <= p.diasMaximos ? 'ACUMULANDO' : 'PRORROGA';
 }

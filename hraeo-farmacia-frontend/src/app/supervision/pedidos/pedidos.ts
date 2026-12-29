@@ -41,7 +41,7 @@ function moverMes(mes: string, n: number): string {
       <h1>Pedidos</h1>
       <p>Pedidos a proveedor de medicinas registrados en Intelisis y sus fechas de entrega comprometidas. Da clic en un pedido
         para ver sus medicinas, lotes y sanciones. Los pedidos propios se capturan en la plataforma.</p>
-      <p><a class="link-button" routerLink="/supervision/pedidos/nuevo">Nuevo pedido</a></p>
+      <p><a class="link-button" routerLink="/contabilidad/pedidos/nuevo">Nuevo pedido</a></p>
     </header>
 
     <section class="card">

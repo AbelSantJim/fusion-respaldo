@@ -1,11 +1,11 @@
 <div class="page-container page-animated">
   <header class="module-header">
     <div class="header-left">
-      <span class="badge-tag">Recursos Materiales · por ahora en Supervisión</span>
+      <span class="badge-tag">{{ nombreArea }} · por ahora en Supervisión</span>
       <h1 class="page-title">Sanciones a proveedores</h1>
     </div>
     <!-- Recursos Materiales tiene dos bandejas: sanciones y rescisiones de contrato -->
-    <nav class="portal-nav" aria-label="Bandejas de Recursos Materiales">
+    <nav *ngIf="area === 'RECURSOS_MATERIALES'" class="portal-nav" aria-label="Bandejas de Recursos Materiales">
       <a class="activa" aria-current="page">Sanciones</a>
       <a [routerLink]="['/supervision/recursos-materiales/rescisiones']">Rescisiones</a>
     </nav>
@@ -13,15 +13,14 @@
 
   <section class="content-card">
     <p class="intro">
-      Aquí están las sanciones que Farmacia le envió a Recursos Materiales, agrupadas por lo que falta hacer. Abre cada
-      una para confirmar el paso que sigue. Con la flecha ves sus datos sin abrirla.
+      {{ bandeja.intro }} Abre cada una para confirmar el paso que sigue. Con la flecha ves sus datos sin abrirla.
     </p>
 
     <div class="pestanas" role="group" aria-label="Lista">
       <button type="button" class="pestana" [class.activa]="!concluidas" [attr.aria-pressed]="!concluidas" (click)="elegir(false)">
         En proceso</button>
       <button type="button" class="pestana" [class.activa]="concluidas" [attr.aria-pressed]="concluidas" (click)="elegir(true)">
-        Concluidas</button>
+        {{ area === 'RECURSOS_MATERIALES' ? 'Ya notificadas' : 'Concluidas' }}</button>
     </div>
 
     <form class="busqueda" (ngSubmit)="buscar()">
@@ -57,7 +56,7 @@
 
     <!-- Concluidas: paginadas, con las mismas filas -->
     <ng-container *ngIf="!cargando && concluidas">
-      <p *ngIf="expedientes.length === 0" class="text-muted py-3">No hay sanciones concluidas.</p>
+      <p *ngIf="expedientes.length === 0" class="text-muted py-3">{{ area === 'RECURSOS_MATERIALES' ? 'No hay sanciones ya notificadas.' : 'No hay sanciones concluidas.' }}</p>
       <ul *ngIf="expedientes.length" class="filas-rm">
         <li *ngFor="let x of expedientes">
           <ng-container *ngTemplateOutlet="fila; context: { $implicit: x }" />
@@ -77,12 +76,12 @@
     </button>
     <span class="fila-pedido">Pedido {{ x.pedidoFolio }}</span>
     <span class="fila-proveedor" [title]="x.proveedor">{{ x.proveedor }}</span>
-    <span class="tipo-oficio" [class.cancelacion]="x.tipo === 'CANCELACION'">{{ tipoTexto(x) }}</span>
+    <span class="tipo-oficio" [class.deductiva]="x.tipo === 'DEDUCTIVA'">{{ tipoTexto(x) }}</span>
     <span *ngIf="concluidas" class="status-badge" [ngClass]="etapaInfo(x.etapa).badge">{{ etapaInfo(x.etapa).etiqueta }}</span>
     <span class="fila-fecha" [title]="'Último paso registrado: ' + registroTexto(x.ultimoRegistro)">
       {{ concluidas ? fechaTexto(x.ultimaFecha) : espera(x) }}
     </span>
-    <a class="btn-primary-wine btn-chico" [routerLink]="['/supervision/recursos-materiales', x.id]">
+    <a class="btn-primary-wine btn-chico" [routerLink]="[bandeja.ruta, x.id]">
 <span>{{ concluidas ? 'Ver' : 'Abrir' }}</span>
     </a>
   </div>
@@ -92,7 +91,7 @@
     <div><dt>Contrato</dt><dd>{{ x.contrato || '—' }}</dd></div>
     <div><dt>Oficio de Farmacia</dt><dd>{{ x.oficioFarmacia }} · {{ fechaTexto(x.fechaOficio) }}</dd></div>
     <div><dt>Último paso registrado</dt><dd>{{ etapaInfo(x.etapa).etiqueta }} · {{ registroTexto(x.ultimoRegistro) }}</dd></div>
-    <div><dt>Cálculo de Farmacia</dt><dd>{{ dinero(x.penaCalculada) }}</dd></div>
+    <div><dt>Cálculo de Farmacia</dt><dd>{{ dinero(montoCalculado(x)) }}</dd></div>
     <div *ngIf="x.montoFinal != null"><dt>Monto final (RM)</dt><dd>{{ dinero(x.montoFinal) }}</dd></div>
   </dl>
 </ng-template>

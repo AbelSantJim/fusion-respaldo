@@ -46,7 +46,7 @@ export interface SancionContrato {
   pedidoId: number;
   pedidoFolio: string;
   ordenSuministro: string | null;
-  tipo: 'ATRASO' | 'CANCELACION';
+  tipo: 'ATRASO' | 'DEDUCTIVA';
   etapa: string;
   etapaEtiqueta: string;
   concluida: boolean;
@@ -166,3 +166,59 @@ export const ESTATUS_RESCISION: Record<EstatusRescision, { etiqueta: string; bad
   RESCINDIDO: { etiqueta: 'Rescindido', badge: 'badge-red' },
   CANCELADA: { etiqueta: 'Cancelada', badge: 'badge-gray' }
 };
+
+/** Documentos en Word de la rescisión (sin membrete): uno por rescisión, cada uno de su paso. */
+export type TipoDocumentoRescision = 'SOLICITUD' | 'ACTA' | 'ENTREGA';
+
+export const DOCUMENTOS_RESCISION: Record<TipoDocumentoRescision, { etiqueta: string; etapa: EtapaRescision; archivo: string }> = {
+  SOLICITUD: { etiqueta: 'Solicitud de rescisión', etapa: 'OFICIO_FARMACIA', archivo: 'Solicitud de rescision' },
+  ACTA: { etiqueta: 'Acta circunstanciada de hechos', etapa: 'ACTA_FARMACIA', archivo: 'Acta circunstanciada' },
+  ENTREGA: { etiqueta: 'Oficio de entrega a RM', etapa: 'ENVIADO_RM', archivo: 'Oficio de entrega a RM' }
+};
+
+export interface FirmaDocumento {
+  nombre: string;
+  cargo: string;
+}
+
+export interface RenglonSolicitud {
+  pedido: string;
+  ordenSuministro: string;
+  clave: string;
+  descripcion: string;
+  cantidadSolicitada: number;
+  fechaLimite: string | null;
+  importe: number;
+  cantidadRecibida: number;
+  fechaEnvio: string | null;
+}
+
+/** Cada tipo usa solo sus campos; los demás llegan en null. renglones, claves y avisos son de solo lectura. */
+export interface DocumentoRescision {
+  tipo: TipoDocumentoRescision;
+  numero: string | null;
+  fecha: string;
+  lugar: string | null;
+  asunto: string | null;
+  destinatarioNombre: string | null;
+  destinatarioCargo: string | null;
+  saludo: string | null;
+  contrato: string;
+  proveedor: string;
+  procedimiento: string | null;
+  descripcionContrato: string | null;
+  vigencia: string | null;
+  correoRm: string | null;
+  correosProveedor: string | null;
+  ciudad: string | null;
+  instalaciones: string | null;
+  domicilio: string | null;
+  horaInicio: string | null;
+  horaFin: string | null;
+  oficioSolicitud: string | null;
+  firmas: FirmaDocumento[];
+  ccp: string | null;
+  renglones: RenglonSolicitud[];
+  claves: string[];
+  avisos: string[];
+}

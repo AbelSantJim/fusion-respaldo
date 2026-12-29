@@ -18,7 +18,8 @@ import com.example.backend.seguimiento.service.SeguimientoService;
 
 /**
  * Pantallas de Recursos Materiales (módulo de SIGEPA): solo los expedientes que Farmacia ya le envió, y solo los pasos 3
- * a 6. Todo queda a nombre de RM con el usuario de la sesión. Por ahora va bajo el rol Supervisión (decisión del
+ * a 5 (el pago lo confirma Recursos Financieros desde el 28/12/2026). Todo queda a nombre de RM con el usuario de la
+ * sesión. Por ahora va bajo el rol Supervisión (decisión del
  * 23/12/2026); cuando SICOMED tenga el rol de Recursos Materiales, esta ruta será la que se le abra.
  */
 @RestController
@@ -31,7 +32,7 @@ public class RecursosMaterialesController {
         this.servicio = servicio;
     }
 
-    /** concluidas = false: por confirmar (pasos 2 a 5); true: pagadas o no pagadas. */
+    /** concluidas = false: por confirmar (enviados, recibidos o con su oficio); true: ya notificados o cerrados. */
     @GetMapping("/expedientes")
     public Pagina<ExpedienteResumen> expedientes(@RequestParam(defaultValue = "false") boolean concluidas,
                                                  @RequestParam(required = false) String busqueda,

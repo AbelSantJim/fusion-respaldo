@@ -95,7 +95,9 @@ public class ServicioCondicionesSancion {
     public Edicion edicion(String nombreUsuario) {
         Predeterminados pre = predeterminados();
         List<String> puesto = jdbc.queryForList("SELECT puesto FROM usuario WHERE nombre_usuario = ?", String.class, nombreUsuario);
-        boolean disponible = !puesto.isEmpty() && !ServicioPermisos.soloConsulta(puesto.get(0));
+        // Los auxiliares solo consultan, salvo Contabilidad (Farmacia o Almacén), que lleva los contratos.
+        boolean disponible = !puesto.isEmpty()
+                && (!ServicioPermisos.soloConsulta(puesto.get(0)) || "AUXILIAR_CONTABILIDAD".equals(puesto.get(0)));
         return new Edicion(disponible, pre.dias(), pre.pena(), DIAS_MINIMO, DIAS_LIMITE);
     }
 

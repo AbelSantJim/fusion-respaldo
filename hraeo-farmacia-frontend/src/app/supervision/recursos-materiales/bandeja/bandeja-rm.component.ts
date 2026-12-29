@@ -1,24 +1,44 @@
 import { ChangeDetectorRef, Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Subscription } from 'rxjs';
-import { RecursosMaterialesService } from '../../seguimiento/recursos-materiales.service';
-import { EtapaSancion, ExpedienteResumen, TIPOS_OFICIO, etapaInfo } from '../../seguimiento/seguimiento.models';
+import { RecursosFinancierosService, RecursosMaterialesService } from '../../seguimiento/recursos-materiales.service';
+import { AREAS, AreaSancion, EtapaSancion, ExpedienteResumen, TIPOS_OFICIO, etapaInfo, montoCalculado } from '../../seguimiento/seguimiento.models';
 import { PaginacionComponent } from '../../seguimiento/comun/paginacion/paginacion.component';
 import { dinero, fechaTexto, mensajeError, registroTexto } from '../../seguimiento/seguimiento-utilidades';
 
-/** Lo que le toca hacer a Recursos Materiales según el paso en que va el expediente. */
+/** Lo que le toca hacer a Recursos Materiales (pasos 3 a 5) o a Recursos Financieros (paso 6) según el paso actual. */
 export const TOCA_A_RM: Partial<Record<EtapaSancion, string>> = {
   ENVIADO_RM: 'Confirmar que recibió el oficio',
   RECIBIDO_RM: 'Registrar su oficio para el proveedor',
   OFICIO_RM: 'Confirmar que lo hizo llegar al proveedor',
-  NOTIFICADA: 'Registrar si el proveedor pagó'
+  NOTIFICADA: 'Confirmar los datos del pago y si el proveedor pagó'
 };
 
-/** Grupos de «En proceso», en el orden del proceso: uno por lo que le toca hacer a RM. */
-const ETAPAS_EN_PROCESO: EtapaSancion[] = ['ENVIADO_RM', 'RECIBIDO_RM', 'OFICIO_RM', 'NOTIFICADA'];
+/** Área de la pantalla (Recursos Materiales o Recursos Financieros), de los datos de la ruta. */
+export type AreaBandeja = Extract<AreaSancion, 'RECURSOS_MATERIALES' | 'RECURSOS_FINANCIEROS'>;
+
+/** Ruta, servicio y grupos de «En proceso» de cada área (28/12/2026: el pago lo confirma Recursos Financieros). */
+export const BANDEJAS: Record<AreaBandeja, { ruta: string; enProceso: EtapaSancion[]; intro: string }> = {
+  RECURSOS_MATERIALES: {
+    ruta: '/supervision/recursos-materiales',
+    enProceso: ['ENVIADO_RM', 'RECIBIDO_RM', 'OFICIO_RM'],
+    intro: 'Aquí están las sanciones que Farmacia le envió a Recursos Materiales, agrupadas por lo que falta hacer. '
+      + 'Ya notificadas al proveedor, el pago lo confirma Recursos Financieros.'
+  },
+  RECURSOS_FINANCIEROS: {
+    ruta: '/supervision/recursos-financieros',
+    enProceso: ['NOTIFICADA'],
+    intro: 'Aquí están las sanciones que Recursos Materiales ya hizo llegar al proveedor. Confirma los datos del pago '
+      + '(depósito o descuento en factura) y si el proveedor pagó.'
+  }
+};
+
+export function areaDeRuta(ruta: ActivatedRoute): AreaBandeja {
+  return ruta.snapshot.data['area'] === 'RECURSOS_FINANCIEROS' ? 'RECURSOS_FINANCIEROS' : 'RECURSOS_MATERIALES';
+}
 
 interface Grupo {
   etapa: EtapaSancion;
@@ -27,8 +47,8 @@ interface Grupo {
 }
 
 /**
- * Bandeja de Recursos Materiales: las sanciones que Farmacia le envió y lo que falta confirmar en cada una. Es una
- * pantalla aparte, sin menú: desde aquí solo se abre el expediente de cada sanción.
+ * Bandeja de Recursos Materiales (o de Recursos Financieros, con data.area en la ruta): las sanciones que le toca
+ * confirmar a esa área. Es una pantalla aparte, sin menú: desde aquí solo se abre el expediente de cada sanción.
  *
  * «En proceso» se agrupa por lo que le toca hacer a RM (todas las sanciones, sin paginar: son pocas a la vez); cada
  * sanción es una fila de una línea y sus datos se despliegan con la flecha. «Concluidas» crece con el tiempo: va
@@ -42,11 +62,17 @@ interface Grupo {
   styleUrl: '../recursos-materiales.scss'
 })
 export class BandejaRmComponent implements OnInit, OnDestroy {
-  private readonly servicio = inject(RecursosMaterialesService);
+  private readonly ruta = inject(ActivatedRoute);
+  readonly area = areaDeRuta(this.ruta);
+  readonly bandeja = BANDEJAS[this.area];
+  readonly nombreArea = AREAS[this.area];
+  private readonly servicio: RecursosMaterialesService = this.area === 'RECURSOS_FINANCIEROS'
+    ? inject(RecursosFinancierosService) : inject(RecursosMaterialesService);
   private readonly cdr = inject(ChangeDetectorRef);
   private sub?: Subscription;
 
   readonly dinero = dinero;
+  readonly montoCalculado = montoCalculado;
   readonly fechaTexto = fechaTexto;
   readonly registroTexto = registroTexto;
   readonly etapaInfo = etapaInfo;
@@ -127,9 +153,9 @@ export class BandejaRmComponent implements OnInit, OnDestroy {
     return TIPOS_OFICIO[x.tipo];
   }
 
-  /** La orden de suministro del oficio: cancelación = las canceladas; pena sin orden = todo el pedido. */
+  /** La orden de suministro del oficio: deductiva = las canceladas; pena sin orden = todo el pedido. */
   orden(x: ExpedienteResumen): string {
-    return x.tipo === 'CANCELACION' ? 'Las órdenes canceladas' : x.ordenSuministro || 'Todo el pedido';
+    return x.tipo === 'DEDUCTIVA' ? 'Las órdenes canceladas' : x.ordenSuministro || 'Todo el pedido';
   }
 
   private cargar(): void {
@@ -144,7 +170,7 @@ export class BandejaRmComponent implements OnInit, OnDestroy {
     if (!this.concluidas) {
       this.sub = this.servicio.getTodosLosExpedientes(false, this.busqueda).subscribe({
         next: lista => {
-          this.grupos = ETAPAS_EN_PROCESO.map(etapa => ({
+          this.grupos = this.bandeja.enProceso.map(etapa => ({
             etapa, titulo: TOCA_A_RM[etapa]!, expedientes: lista.filter(x => x.etapa === etapa)
           }));
           this.cargando = false;

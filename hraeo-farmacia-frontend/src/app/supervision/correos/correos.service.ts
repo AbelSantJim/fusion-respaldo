@@ -19,12 +19,12 @@ export interface EnvioCorreo {
 }
 export interface PaginaEnvios { contenido: EnvioCorreo[]; pagina: number; tamanio: number; totalElementos: number; totalPaginas: number; }
 
-/** /api/supervision/notificaciones. {categoria}: sanciones, consumo-contratos, rescision-contratos. */
+/** /api/usuarios/notificaciones (solo Administración). {categoria}: sanciones, consumo-contratos, rescision-contratos. */
 @Injectable({ providedIn: 'root' })
 export class CorreosService {
   private readonly http = inject(HttpClient);
   private readonly session = inject(Session);
-  private readonly url = `${API_BASE_URL}/supervision/notificaciones`;
+  private readonly url = `${API_BASE_URL}/usuarios/notificaciones`;
 
   private get headers(): HttpHeaders {
     return new HttpHeaders({ Authorization: `Bearer ${this.session.obtenerToken()}` });

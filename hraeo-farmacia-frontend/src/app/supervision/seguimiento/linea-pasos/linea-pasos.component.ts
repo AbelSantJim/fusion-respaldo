@@ -1,6 +1,6 @@
 import { Component, Input, OnChanges } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { AREAS, EventoSancion, Expediente, FORMAS_PAGO, etapaInfo } from '../seguimiento.models';
+import { AREAS, EventoSancion, Expediente, FORMAS_PAGO, etapaInfo, montoCalculado } from '../seguimiento.models';
 import { dinero, fechaTexto } from '../seguimiento-utilidades';
 
 /** Un paso de la línea de tiempo. */
@@ -19,7 +19,7 @@ interface Paso {
 
 /**
  * Los 6 pasos de la sanción, como la guía de un paquete: qué se registró en cada uno, cuándo ocurrió, y quién lo
- * movió (Farmacia o Recursos Materiales, nombre y oficina) con la fecha y hora del registro. Con historial = true
+ * movió (Farmacia, Recursos Materiales o Recursos Financieros; nombre y oficina) con la fecha y hora del registro. Con historial = true
  * muestra además todos los eventos, con las correcciones.
  */
 @Component({
@@ -57,7 +57,7 @@ export class LineaPasosComponent implements OnChanges {
     const envio = e.medioReporte === 'CORREO' ? `Por correo a ${e.correoReporte}` : e.medioReporte === 'FISICO' ? 'Entregado en físico' : null;
     const pasos = [
       paso(1, 'Farmacia emite el oficio', e.fechaOficioFarmacia,
-        [`Oficio ${e.oficioFarmacia}`, `Cálculo de Farmacia: ${dinero(e.penaCalculada)}`]),
+        [`Oficio ${e.oficioFarmacia}`, `Cálculo de Farmacia: ${dinero(montoCalculado(e))}`]),
       paso(2, 'Farmacia lo envía a Recursos Materiales', e.fechaReporte,
         [e.reportadoA ? `Para: ${e.reportadoA}` : '', envio ?? ''].filter(Boolean)),
       paso(3, 'Recursos Materiales lo recibe', e.fechaRecepcionRm, ['Confirmó que la información es correcta']),
@@ -65,7 +65,7 @@ export class LineaPasosComponent implements OnChanges {
         [`Oficio ${e.oficioRm ?? '—'}`, `Monto final: ${dinero(e.montoFinal)}`]),
       paso(5, 'Recursos Materiales lo hace llegar al proveedor', e.fechaNotificacion,
         [e.datosDepositoEnviados ? 'Con los datos para el depósito' : 'Sin confirmar el envío de los datos de depósito']),
-      paso(6, 'Pago del proveedor', e.fechaResolucion, [])
+      paso(6, 'Recursos Financieros confirma el pago', e.fechaResolucion, [])
     ];
     if (e.etapa === 'PAGADA') {
       pasos[5] = { ...pasos[5], titulo: 'El proveedor pagó', tono: 'ok', lineas: [

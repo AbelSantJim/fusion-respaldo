@@ -217,6 +217,9 @@ public class ServicioBitacora {
             FROM solicitud_pedido x WHERE x.fecha >= ? AND x.fecha < ?""",
     };
 
+    /** Las de arriba más lo traído de SIGEPA (sanciones, rescisiones, lo propio y correos), ver {@link BitacoraSigepa}. */
+    static final String[] CON_SIGEPA = BitacoraSigepa.conSigepa(PARTES);
+
     public record Movimiento(LocalDateTime fecha, LocalDateTime registrado, String area, String donde, String tipo, Long usuarioId, String usuario,
                              String clave, String lote, Integer cantidad, String unidad, String motivo, String detalle, String folio) {
     }
@@ -238,7 +241,7 @@ public class ServicioBitacora {
         List<Object> p = new ArrayList<>();
         StringBuilder union = new StringBuilder();
         Date d = Date.valueOf(desde), h = Date.valueOf(hasta.plusDays(1));
-        for (String parte : PARTES) {
+        for (String parte : CON_SIGEPA) {
             if (!union.isEmpty()) union.append("\nUNION ALL\n");
             union.append(parte);
             p.add(d);
@@ -262,11 +265,11 @@ public class ServicioBitacora {
         return new Resultado(recortado ? lista.subList(0, MAXIMO) : lista, recortado);
     }
 
-    /** Para el filtro: quienes trabajan en Farmacia o Almacén (incluido el usuario "sistema" de lo automático). */
+    /** Para el filtro: quienes trabajan en Farmacia, Almacén, Supervisión o Administración (correos), y el usuario "sistema". */
     public List<Persona> personas() {
         return jdbc.query("""
                 SELECT u.id, u.nombre_completo, r.nombre FROM usuario u JOIN rol r ON r.id = u.rol_id
-                WHERE r.nombre IN ('FARMACIA', 'ALMACEN') OR u.nombre_usuario = 'sistema' ORDER BY r.nombre, u.nombre_completo""",
+                WHERE r.nombre IN ('FARMACIA', 'ALMACEN', 'SUPERVISION', 'ADMIN') OR u.nombre_usuario = 'sistema' ORDER BY r.nombre, u.nombre_completo""",
                 (rs, n) -> new Persona(rs.getLong(1), rs.getString(2), rs.getString(3)));
     }
 

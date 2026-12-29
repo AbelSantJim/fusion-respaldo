@@ -5,9 +5,11 @@ import { RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Subscription } from 'rxjs';
 import { CampoFechaComponent } from '../../seguimiento/comun/campo-fecha/campo-fecha.component';
+import { DocumentoRescisionComponent } from '../documento-rescision/documento-rescision.component';
 import { RescisionService } from '../rescision.service';
 import {
-  AREAS_RESCISION, AreaRescision, ESTATUS_RESCISION, EtapaRescision, PasoRescision, Rescision
+  AREAS_RESCISION, AreaRescision, DOCUMENTOS_RESCISION, ESTATUS_RESCISION, EtapaRescision, PasoRescision, Rescision,
+  TipoDocumentoRescision
 } from '../rescision.models';
 import { fechaTexto, hoyIso, mensajeError, registroTexto } from '../../seguimiento/seguimiento-utilidades';
 import { firmaGuardada, guardarFirma } from '../rescision-utilidades';
@@ -22,7 +24,7 @@ import { Session } from '../../../auth/session';
 @Component({
   selector: 'app-detalle-rescision',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, CampoFechaComponent],
+  imports: [CommonModule, FormsModule, RouterLink, CampoFechaComponent, DocumentoRescisionComponent],
   templateUrl: './detalle-rescision.component.html',
   styleUrl: './detalle-rescision.component.scss'
 })
@@ -43,6 +45,7 @@ export class DetalleRescisionComponent implements OnChanges, OnDestroy {
   readonly estatus = ESTATUS_RESCISION;
   readonly areas = AREAS_RESCISION;
   readonly hoy = hoyIso();
+  readonly documentos = DOCUMENTOS_RESCISION;
 
   rescision: Rescision | null = null;
   cargando = true;
@@ -53,6 +56,8 @@ export class DetalleRescisionComponent implements OnChanges, OnDestroy {
   capturando: EtapaRescision | null = null;
   cancelando = false;
   verFaltas = false;
+  /** Documento en Word abierto (solicitud, acta u oficio de entrega); null = ninguno. */
+  documentoAbierto: TipoDocumentoRescision | null = null;
 
   form = this.formularioVacio();
   formCancelar = { motivo: '', ...firmaGuardada(this.session, 'FARMACIA') };
@@ -92,6 +97,17 @@ export class DetalleRescisionComponent implements OnChanges, OnDestroy {
 
   pasoDe(etapa: EtapaRescision): PasoRescision | null {
     return this.rescision?.pasos.find(p => p.etapa === etapa) ?? null;
+  }
+
+  /**
+   * El Word del paso (solicitud de rescisión, acta u oficio de entrega a RM): solo Farmacia y mientras la rescisión no
+   * esté cancelada.
+   */
+  documentoDe(etapa: EtapaRescision): TipoDocumentoRescision | null {
+    if (!this.esFarmacia || this.rescision?.resumen.estatus === 'CANCELADA') return null;
+    const tipo = (Object.keys(DOCUMENTOS_RESCISION) as TipoDocumentoRescision[])
+      .find(t => DOCUMENTOS_RESCISION[t].etapa === etapa);
+    return tipo ?? null;
   }
 
   icono(p: PasoRescision): string {

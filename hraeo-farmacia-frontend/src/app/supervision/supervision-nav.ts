@@ -28,50 +28,17 @@ export const SUPERVISION_MENU: ItemMenu[] = [
       { etiqueta: 'Surtidos y hojas de baja', routerLink: '/supervision/farmacia/hojas-baja' },
     ],
   },
-  // Proveedores de medicinas: contratos, pedidos y sanciones por atraso (módulo de SIGEPA).
+  // Proveedores, contratos, pedidos, seguimiento de sanciones y rescisión (SIGEPA) pasaron a Contabilidad (Farmacia y Almacén)
+  // (/contabilidad, contabilidad.ts). Aquí quedan Recursos Materiales y Jurídico; Correos
+  // pasó a Administración (admin-nav.ts).
   {
-    etiqueta: 'Proveedores',
-    routerLink: '/supervision/proveedores',
-    icono: 'abasto',
-    hijos: [
-      { etiqueta: 'Proveedores', routerLink: '/supervision/proveedores' },
-      { etiqueta: 'Proveedores propios', routerLink: '/supervision/proveedores/propios' },
-    ],
-  },
-  // Pedidos a proveedor: semáforo de entrega, entregas por mes, lotes y sanciones (módulo de SIGEPA).
-  {
-    etiqueta: 'Pedidos',
-    routerLink: '/supervision/pedidos',
-    icono: 'recepcion',
-    hijos: [
-      { etiqueta: 'Pedidos', routerLink: '/supervision/pedidos' },
-      { etiqueta: 'Nuevo pedido', routerLink: '/supervision/pedidos/nuevo' },
-    ],
-  },
-  {
-    // Sanciones y rescisiones de SIGEPA: Seguimiento y Rescisión (Farmacia) y las pantallas de Recursos Materiales y
-    // Jurídico, por ahora en Supervisión.
     etiqueta: 'Sanciones',
     icono: 'alertas',
-    routerLink: '/supervision/seguimiento',
+    routerLink: '/supervision/recursos-materiales',
     hijos: [
-      { etiqueta: 'Seguimiento de sanciones', routerLink: '/supervision/seguimiento' },
       { etiqueta: 'Recursos Materiales', routerLink: '/supervision/recursos-materiales' },
-      { etiqueta: 'Rescisión de contratos', routerLink: '/supervision/rescisiones' },
+      { etiqueta: 'Recursos Financieros', routerLink: '/supervision/recursos-financieros' },
       { etiqueta: 'Jurídico', routerLink: '/supervision/juridico' },
-      { etiqueta: 'Correos', routerLink: '/supervision/correos' },
-    ],
-  },
-  {
-    // Contratos de SIGEPA: partidas, contratos (con condiciones de sanción) y consumo.
-    etiqueta: 'Contratos',
-    icono: 'reportes',
-    routerLink: '/supervision/contratos',
-    hijos: [
-      { etiqueta: 'Partidas de contrato', routerLink: '/supervision/contratos/partidas' },
-      { etiqueta: 'Contratos', routerLink: '/supervision/contratos/lista' },
-      { etiqueta: 'Consumo de contratos', routerLink: '/supervision/contratos/consumo' },
-      { etiqueta: 'Gestión de contratos', routerLink: '/supervision/contratos/gestion' },
     ],
   },
   {

@@ -164,3 +164,4 @@ tr.abierta > td { background: var(--color-bg-suave); }
 .fila-dia.inhabil > td { color: var(--color-text-tenue); }
 .exportar { margin-top: 14px; }
 .exportar summary { color: var(--color-guinda-medio); font-size: 13px; font-weight: 700; cursor: pointer; }
+.ayuda-hover { cursor: help; text-decoration: underline dotted; text-underline-offset: 3px; }

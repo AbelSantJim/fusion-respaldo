@@ -16,7 +16,7 @@ public enum OrdenExpedientes {
     LIMITE_ERP("limiteErp", "p.fecha_entrega", false),
     ULTIMO_AVANCE("ultimoAvance", "ue.fecha_evento", false),
     DIAS_SIN_AVANCE("diasSinAvance", "ue.fecha_evento", true),
-    PENA("pena", "se.pena_calculada", false),
+    PENA("pena", "CASE WHEN se.tipo = 'DEDUCTIVA' THEN se.deduccion_calculada ELSE se.pena_calculada END", false),
     MONTO_FINAL("montoFinal", "se.monto_final", false);
 
     private final String parametro;

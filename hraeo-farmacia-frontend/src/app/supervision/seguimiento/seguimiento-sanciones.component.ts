@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, ParamMap, Router } from '@angular/router';
@@ -23,6 +23,7 @@ import {
   etapaInfo,
   ULTIMO_PASO
 } from './seguimiento.models';
+import { montoCalculado } from './seguimiento.models';
 import { ReportarSancionComponent } from './reportar-sancion/reportar-sancion.component';
 import { ExpedienteDetalleComponent } from './expediente-detalle/expediente-detalle.component';
 import { OficioWordComponent } from './oficio-word/oficio-word.component';
@@ -31,20 +32,25 @@ import { PedidoItem, PedidosApi } from '../pedidos/pedidos-api';
 import { EstadoSancionComponent } from './estado-sancion/estado-sancion.component';
 import { OrdenesPorDecidirComponent } from './ordenes-por-decidir/ordenes-por-decidir.component';
 import { PasoSancion, PasosSancionComponent } from './pasos-sancion/pasos-sancion.component';
-import { dinero, fechaTexto, mensajeError, pasoDePendiente, registroTexto } from './seguimiento-utilidades';
+import { AYUDA_FECHA_LIMITE, dinero, fechaTexto, mensajeError, pasoDePendiente, registroTexto } from './seguimiento-utilidades';
 import { diferenciaLimites, etiquetaPlazoSancion } from './plazos';
-import { BusquedaGeneralComponent, FiltroPaso, IrAResultado } from './busqueda-general/busqueda-general.component';
+import { BusquedaGeneralComponent, IrAResultado } from './busqueda-general/busqueda-general.component';
 
 /**
- * Lo que se ve: un paso de la barra (① a ④) o, en el paso ⑤, los expedientes en curso, estancados, concluidos, todos
+ * Lo que se ve: una etapa de las órdenes atrasadas o de los oficios o, en «En Recursos Materiales», los expedientes en curso, estancados, concluidos, todos
  * o de una etapa.
  */
-type Vista = 'CORRIENDO' | 'POR_DECIDIR' | 'SIN_AVANCES' | 'POR_REPORTAR'
+type Vista = 'ACUMULANDO' | 'POR_DECIDIR' | 'PRORROGA' | 'POR_EMITIR'
   | 'EN_CURSO' | 'ESTANCADOS' | 'CONCLUIDAS' | 'TODOS' | EtapaSancion;
 
-/** Pasos ① a ④ en el orden del proceso (el ⑤ son los expedientes). */
-type PasoPedido = 'CORRIENDO' | 'POR_DECIDIR' | 'SIN_AVANCES' | 'POR_REPORTAR';
-const ORDEN_PASOS: PasoPedido[] = ['CORRIENDO', 'POR_DECIDIR', 'SIN_AVANCES', 'POR_REPORTAR'];
+/** Las etapas antes del expediente: las tres de órdenes atrasadas y «Oficios por emitir». */
+type PasoPedido = 'ACUMULANDO' | 'POR_DECIDIR' | 'PRORROGA' | 'POR_EMITIR';
+const ORDEN_PASOS: PasoPedido[] = ['ACUMULANDO', 'POR_DECIDIR', 'PRORROGA', 'POR_EMITIR'];
+
+/** Claves de ?paso= anteriores al 28/12/2026 (correos ya enviados) → las de ahora. */
+const CLAVES_ANTERIORES: Record<string, PasoSancion> = {
+  CORRIENDO: 'ACUMULANDO', SIN_AVANCES: 'PRORROGA', POR_REPORTAR: 'POR_EMITIR'
+};
 
 /** Aviso tras una acción; ir = a qué paso se fue el pedido, con un botón para verlo ahí. */
 interface Aviso {
@@ -52,20 +58,28 @@ interface Aviso {
   ir?: { vista: Vista; folio: string | null; etiqueta: string };
 }
 
-/** Columnas de ① y ④ que se pueden ordenar (en el navegador: la lista viene completa). */
+/** Columnas de «Acumulando pena» y «Oficios por emitir» que se pueden ordenar (en el navegador: la lista viene completa). */
 type OrdenPendientes = 'limiteNatural' | 'diasRetraso' | 'pena';
 
 const ESTADO_PEDIDO: Record<SancionPendiente['estado'], string> = {
   SIGUE_ATRASADO: 'Entrega incompleta',
   ENTREGADO_CON_ATRASO: 'Llegó completa con atraso',
-  ENTREGA_INCOMPLETA: 'Llegó incompleta',
   CERRADO_INCOMPLETO: 'Cerrado sin llegar todo',
-  ORDENES_CANCELADAS: 'Órdenes canceladas'
+  ORDENES_CANCELADAS: 'Órdenes canceladas',
+  ORDEN_CANCELADA: 'Se canceló',
+  EN_PRORROGA: 'Con prórroga',
+  PRORROGA_VENCIDA: 'Prórroga vencida'
 };
 
+/** Lo que cobra el oficio: la pena en el de pena; la deducción en el de deductiva. */
+function montoPendiente(p: SancionPendiente): number {
+  return p.tipo === 'DEDUCTIVA' ? p.deduccion : p.pena;
+}
+
 /**
- * Seguimiento de sanciones, en cinco pasos secuenciales (barra de pasos): ① sanción corriendo, ② decidir cancelación,
- * ③ esperando entrega, ④ emitir oficio y ⑤ con Recursos Materiales (expedientes y sus 6 pasos). Cada pedido está en
+ * Seguimiento de sanciones, en tres bloques de etapas (sin orden fijo: una orden no recorre todas): órdenes atrasadas
+ * («Acumulando pena», «¿Cancelar o esperar?», «Con prórroga»), oficios («Oficios por emitir») y expedientes
+ * («En Recursos Materiales», con sus 6 pasos). Al entrar se abre «Acumulando pena». Cada oficio está en
  * un solo paso. Con ?reportar=<pedidoId> abre el reporte de ese pedido y con ?expediente=<id> abre el expediente (así
  * llegan desde Pedidos). Desde el correo de sanciones: ?pedidos=<ids> filtra a esos pedidos (y abre el primer paso donde
  * hay alguno) y ?pedido=<id> busca ese pedido en el paso donde está.
@@ -91,6 +105,8 @@ export class SeguimientoSancionesComponent implements OnInit, OnDestroy {
   readonly etapas = ETAPAS;
   readonly etapaInfo = etapaInfo;
   readonly dinero = dinero;
+  readonly ayudaFechaLimite = AYUDA_FECHA_LIMITE;
+  readonly montoCalculado = montoCalculado;
   readonly fechaTexto = fechaTexto;
   readonly registroTexto = registroTexto;
   readonly estadoPedido = ESTADO_PEDIDO;
@@ -98,21 +114,22 @@ export class SeguimientoSancionesComponent implements OnInit, OnDestroy {
   readonly diferenciaLimites = diferenciaLimites;
   readonly tiposOficio = TIPOS_OFICIO;
   readonly ordenDeExpediente = ordenDeExpediente;
+  readonly montoPendiente = montoPendiente;
 
-  /** Columnas de ① y ④; el Excel y el PDF salen con las mismas (botón "Columnas"). */
+  /** Columnas de «Acumulando pena» y «Oficios por emitir»; el Excel y el PDF salen con las mismas (botón "Columnas"). */
   readonly columnasPendientes = new SeleccionColumnas<SancionPendiente>('seguimiento-sanciones.por-reportar', [
     { clave: 'pedido', etiqueta: 'Pedido', valor: p => p.folio },
     { clave: 'tipo', etiqueta: 'Oficio', valor: p => TIPOS_OFICIO[p.tipo] },
     { clave: 'orden', etiqueta: 'Orden de suministro',
-      valor: p => p.tipo === 'CANCELACION' ? 'Las canceladas' : p.ordenSuministro || 'Sin orden' },
+      valor: p => p.tipo === 'DEDUCTIVA' ? 'Las canceladas' : p.ordenSuministro || 'Sin orden' },
     { clave: 'proveedor', etiqueta: 'Proveedor', valor: p => p.proveedor },
     { clave: 'contrato', etiqueta: 'Contrato', valor: p => p.contrato, marcada: false },
-    { clave: 'fechaEntrega', etiqueta: 'Límite (15 días naturales)', valor: p => fechaTexto(p.limiteNatural) },
+    { clave: 'fechaEntrega', etiqueta: 'Fecha límite', valor: p => fechaTexto(p.limiteNatural) },
     { clave: 'limiteErp', etiqueta: 'Límite ERP', valor: p => fechaTexto(p.fechaEntrega) },
     { clave: 'situacion', etiqueta: 'Situación', valor: p => ESTADO_PEDIDO[p.estado] },
     { clave: 'dias', etiqueta: 'Días', campos: [{ etiqueta: 'Días de atraso', valor: p => p.diasRetraso },
                                                  { etiqueta: 'Días que se cobran', valor: p => p.diasAtraso }] },
-    { clave: 'pena', etiqueta: 'Pena calculada', valor: p => p.pena, texto: p => dinero(p.pena) },
+    { clave: 'pena', etiqueta: 'Monto calculado', valor: p => montoPendiente(p), texto: p => dinero(montoPendiente(p)) },
     { clave: 'ordenes', etiqueta: 'Órdenes del pedido', valor: p => p.ordenesSuministro, soloArchivo: true, marcada: false },
     { clave: 'deduccion', etiqueta: 'Deducción calculada', valor: p => p.deduccion, texto: p => dinero(p.deduccion),
       soloArchivo: true, marcada: false },
@@ -128,9 +145,9 @@ export class SeguimientoSancionesComponent implements OnInit, OnDestroy {
     { clave: 'proveedor', etiqueta: 'Proveedor', valor: x => x.proveedor },
     { clave: 'etapa', etiqueta: 'Etapa', valor: x => etapaInfo(x.etapa).etiqueta },
     { clave: 'reporte', etiqueta: 'Fecha del oficio', valor: x => fechaTexto(x.fechaOficio) },
-    { clave: 'limiteNatural', etiqueta: 'Límite (15 días naturales)', valor: x => fechaTexto(x.limiteNatural) },
+    { clave: 'limiteNatural', etiqueta: 'Fecha límite', valor: x => fechaTexto(x.limiteNatural) },
     { clave: 'limiteErp', etiqueta: 'Límite ERP', valor: x => fechaTexto(x.limiteErp) },
-    { clave: 'pena', etiqueta: 'Pena calculada', valor: x => x.penaCalculada, texto: x => dinero(x.penaCalculada) },
+    { clave: 'pena', etiqueta: 'Monto calculado', valor: x => montoCalculado(x), texto: x => dinero(montoCalculado(x)) },
     { clave: 'montoFinal', etiqueta: 'Monto final', valor: x => x.montoFinal, texto: x => dinero(x.montoFinal) },
     { clave: 'ultimoAvance', etiqueta: 'Último avance', campos: [
       { etiqueta: 'Último avance', valor: x => fechaTexto(x.ultimaFecha) },
@@ -142,26 +159,17 @@ export class SeguimientoSancionesComponent implements OnInit, OnDestroy {
   exportando = false;
 
   resumen: ResumenSeguimiento | null = null;
-  vista: Vista = 'POR_REPORTAR';
+  vista: Vista = 'ACUMULANDO';
   /**
-   * Folio que filtra la tabla del paso ('' = sin filtro). Lo ponen «Ir a…» de la búsqueda general, la liga del correo
-   * (?pedido=) y los avisos, o el texto de la «Búsqueda por etapa activa» (busqueda-general/).
+   * Folio que filtra la tabla del paso ('' = sin filtro). Lo ponen «Ir a la etapa» de la búsqueda general, la liga del
+   * correo (?pedido=) y los avisos. Las búsquedas se hacen todas en la búsqueda general (busqueda-general/).
    */
   busqueda = '';
-  /**
-   * Fechas de la «Búsqueda por etapa activa» (aaaa-mm-dd; '' = sin límite): en ① a ④ la fecha límite (requerida + 15),
-   * en ⑤ la fecha del oficio de Farmacia.
-   */
-  desde = '';
-  hasta = '';
-  /** El filtro viene de la «Búsqueda por etapa activa»: sigue al cambiar de paso. Si no, es el folio de un «Ir a…». */
-  filtroEtapa = false;
-  @ViewChild(BusquedaGeneralComponent) private busquedaGeneral?: BusquedaGeneralComponent;
   pagina = 1;
   porPagina = 25;
 
   pendientes: SancionPendiente[] = [];
-  /** Orden de ① y ④: por omisión, las sanciones más recientes primero (fecha límite más nueva arriba). */
+  /** Orden de «Acumulando pena» y «Oficios por emitir»: por omisión, las sanciones más recientes primero (fecha límite más nueva arriba). */
   ordenPendientes: OrdenPendientes | null = 'limiteNatural';
   direccionPendientes: 'asc' | 'desc' = 'desc';
   expedientes: ExpedienteResumen[] = [];
@@ -178,7 +186,7 @@ export class SeguimientoSancionesComponent implements OnInit, OnDestroy {
 
   /** Modales abiertos. */
   reportar: { pedidoId: number; folio: string | null; tipo: TipoOficio; orden: string | null } | null = null;
-  /** Oficio en Word que se está preparando: el de pena, de una orden de suministro; el de cancelación, del pedido. */
+  /** Oficio en Word que se está preparando: el de pena, de una orden de suministro; el de deductiva, del pedido. */
   oficio: { pedidoId: number; folio: string | null; tipo: TipoOficio; orden: string | null } | null = null;
   expedienteAbierto: number | null = null;
   /** Pedido cuyo detalle (el mismo modal de Pedidos) se está viendo, sin salir de esta pantalla. */
@@ -203,7 +211,8 @@ export class SeguimientoSancionesComponent implements OnInit, OnDestroy {
       const reportar = Number(params.get('reportar'));
       const expediente = Number(params.get('expediente'));
       if (Number.isInteger(reportar) && reportar > 0) {
-        const tipo: TipoOficio = params.get('tipo') === 'CANCELACION' ? 'CANCELACION' : 'ATRASO';
+        const t = params.get('tipo');
+        const tipo: TipoOficio = t === 'DEDUCTIVA' || t === 'CANCELACION' ? 'DEDUCTIVA' : 'ATRASO';
         this.reportar = { pedidoId: reportar, folio: params.get('folio'), tipo,
                           orden: tipo === 'ATRASO' ? params.get('orden') : null };
       }
@@ -246,7 +255,7 @@ export class SeguimientoSancionesComponent implements OnInit, OnDestroy {
     this.cargando = true;
     this.error = null;
     if (this.enOrdenes) {
-      // Los pasos de órdenes (② Decidir cancelación, ③ Esperando entrega) cargan su propia lista
+      // Las etapas de órdenes («¿Cancelar o esperar?», «Siguen sin llegar») cargan su propia lista
       this.cargando = false;
       this.cdr.markForCheck();
       return;
@@ -272,7 +281,7 @@ export class SeguimientoSancionesComponent implements OnInit, OnDestroy {
       const estancados = this.vista === 'ESTANCADOS';
       const etapa = this.etapaDeVista;
       this.listaSub = this.servicio.getExpedientes(etapa, this.busqueda, this.pagina - 1, this.porPagina, estancados,
-                                                   this.desde, this.hasta, this.pedidosLiga, this.ordenExpedientes,
+                                                   '', '', this.pedidosLiga, this.ordenExpedientes,
                                                    this.direccionExpedientes, this.concluidos).subscribe({
         next: p => {
           this.expedientes = p.contenido;
@@ -286,8 +295,8 @@ export class SeguimientoSancionesComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * Sin liga: el primer paso donde Farmacia tiene algo que hacer (② decidir, si no ④ emitir, si no ⑤). Con liga: se
-   * cargan los pendientes y se abre el primer paso donde está alguno de sus pedidos.
+   * Sin liga: la primera etapa, «Acumulando pena». Con liga: se cargan los pendientes y se abre la primera etapa donde
+   * está alguno de sus pedidos.
    */
   private elegirVistaInicial(): void {
     if (this.vistaFijada) {
@@ -301,9 +310,7 @@ export class SeguimientoSancionesComponent implements OnInit, OnDestroy {
       return;
     }
     this.vistaPorLiga = this.pedidosLiga.length > 0;
-    const r = this.resumen;
-    this.vista = this.vistaPorLiga ? 'CORRIENDO'
-      : r && r.porDecidir > 0 ? 'POR_DECIDIR' : r && r.porReportar > 0 ? 'POR_REPORTAR' : 'EN_CURSO';
+    this.vista = 'ACUMULANDO';
     this.pagina = 1;
     this.cargarLista();
   }
@@ -312,13 +319,16 @@ export class SeguimientoSancionesComponent implements OnInit, OnDestroy {
 
   /**
    * ?pedido=<id> (folio o botón del correo con un pedido, «Ir a la sanción» del modal del pedido): deja la tabla como
-   * si se hubiera buscado su folio a mano desde cero: en ⑤ si ya tiene expediente y si no en el paso donde está.
+   * si se hubiera buscado su folio a mano desde cero: en sus expedientes si ya lo tiene y si no en la etapa
+   * donde está.
    * Quita el parámetro de la URL. ?pedidos=<ids> (botón del correo con varios pedidos): filtra a esos pedidos;
-   * cambiarlo vuelve a elegir la vista. ?paso=<paso> (botón de oficios por emitir): abre ese paso, sin filtro.
+   * cambiarlo vuelve a elegir la vista. ?paso=<etapa> (botón de oficios por emitir): abre esa etapa, sin filtro; acepta
+   * también las claves anteriores al 28/12/2026, que siguen en los correos ya enviados.
    */
   private leerLigaCorreo(params: ParamMap): void {
-    const paso = params.get('paso') as PasoSancion | null;
-    if (paso && (['CORRIENDO', 'POR_DECIDIR', 'SIN_AVANCES', 'POR_REPORTAR', 'RM'] as string[]).includes(paso)) {
+    const clave = params.get('paso');
+    const paso = clave ? (CLAVES_ANTERIORES[clave] ?? clave) as PasoSancion : null;
+    if (paso && (['ACUMULANDO', 'POR_DECIDIR', 'PRORROGA', 'POR_EMITIR', 'RM'] as string[]).includes(paso)) {
       this.router.navigate([], { relativeTo: this.route, queryParams: { paso: null },
                                  queryParamsHandling: 'merge', replaceUrl: true });
       if (this.resumen) {
@@ -371,7 +381,6 @@ export class SeguimientoSancionesComponent implements OnInit, OnDestroy {
   /** La tabla del paso con solo ese folio. */
   private aplicarBusqueda(folio: string, vista: Vista, cargar = true): void {
     this.pedidosLiga = [];
-    this.quitarFiltroEtapa();
     this.busqueda = folio;
     this.vista = vista;
     this.pagina = 1;
@@ -394,7 +403,7 @@ export class SeguimientoSancionesComponent implements OnInit, OnDestroy {
                                replaceUrl: true });
   }
 
-  /** De los pedidos de la liga, cuántos ya tienen expediente (están en ⑤). */
+  /** De los pedidos de la liga, cuántos ya tienen expediente (están en «En Recursos Materiales»). */
   get reportadosDeLiga(): number {
     const pendientes = new Set(this.pendientes.map(p => p.id));
     return this.pedidosLiga.filter(id => !pendientes.has(id)).length;
@@ -408,7 +417,7 @@ export class SeguimientoSancionesComponent implements OnInit, OnDestroy {
 
   // ---------------------------------------------------------------- Filtros
 
-  /** La etapa por la que se filtra la vista de expedientes (null en ①–④, «Todos» o «Estancados»). */
+  /** La etapa por la que se filtra la vista de expedientes (null antes del expediente, en «Todos» o «Estancados»). */
   get etapaElegida() {
     return this.etapas.find(e => e.codigo === this.vista) ?? null;
   }
@@ -428,37 +437,39 @@ export class SeguimientoSancionesComponent implements OnInit, OnDestroy {
     return (ORDEN_PASOS as Vista[]).includes(this.vista) ? this.vista as PasoPedido : 'RM';
   }
 
-  /** Clic en la barra de pasos: el paso completo, sin el folio de un «Ir a…» (el filtro por etapa activa sigue). */
+  /** Clic en la barra de pasos: el paso completo, sin el folio de un «Ir a…». */
   elegirPaso(paso: PasoSancion): void {
-    if (!this.filtroEtapa) this.busqueda = '';
+    this.busqueda = '';
     this.elegir(paso === 'RM' ? 'EN_CURSO' : paso);
   }
 
-  /** La vista activa es de expedientes (paso ⑤). */
+  /** La vista activa es de expedientes («En Recursos Materiales»). */
   get enExpedientes(): boolean {
     return this.paso === 'RM';
   }
 
-  /** La vista activa usa la lista de pedidos con sanción (① sanción corriendo o ④ emitir oficio). */
+  /** La vista activa usa la lista de pedidos con sanción («Acumulando pena» u «Oficios por emitir»). */
   get enPendientes(): boolean {
-    return this.vista === 'CORRIENDO' || this.vista === 'POR_REPORTAR';
+    return this.vista === 'ACUMULANDO' || this.vista === 'POR_EMITIR';
   }
 
-  /** La vista activa es una lista de órdenes de suministro (② Decidir cancelación o ③ Esperando entrega). */
+  /** La vista activa es una lista de órdenes de suministro («¿Cancelar o esperar?» o «Con prórroga»). */
   get enOrdenes(): boolean {
-    return this.vista === 'POR_DECIDIR' || this.vista === 'SIN_AVANCES';
+    return this.vista === 'POR_DECIDIR' || this.vista === 'PRORROGA';
   }
 
-  /** Se decidió una orden en ②: el aviso dice a qué paso se fue, con un botón para verla ahí. */
+  /** Se decidió una orden (cancelar o prórroga): el aviso dice a qué etapa se fue, con un botón para verla ahí. */
   ordenDecidida(o: OrdenSancion): void {
     this.cargarResumen();
+    if (this.enPendientes) this.cargarLista();
     const orden = o.ordenSuministro ? `La orden ${o.ordenSuministro}` : 'Los renglones sin orden de suministro';
     this.aviso = o.decision === 'CANCELAR'
-      ? { texto: `${orden} del pedido ${o.folio} se canceló: va al oficio de cancelación del pedido (en cuanto no le `
-                 + 'queden órdenes por decidir). Avisa la cancelación al proveedor y en el ERP.',
-          ir: { vista: 'POR_REPORTAR', folio: o.folio, etiqueta: 'Ver en ④ Emitir oficio' } }
-      : { texto: `${orden} del pedido ${o.folio} no se cancela: se sigue esperando la entrega.`,
-          ir: { vista: 'SIN_AVANCES', folio: o.folio, etiqueta: 'Ver en ③ Esperando entrega' } };
+      ? { texto: `${orden} del pedido ${o.folio} se canceló: ya puedes emitir su oficio de pena y el oficio de deductiva `
+                 + 'del pedido (en cuanto no le queden órdenes por decidir). Avisa la cancelación al proveedor y en el ERP.',
+          ir: { vista: 'POR_EMITIR', folio: o.folio, etiqueta: 'Ver en Oficios por emitir' } }
+      : { texto: `${orden} del pedido ${o.folio} se esperará hasta el ${fechaTexto(o.esperarHasta)}. Su oficio de pena `
+                 + 'ya se puede emitir en «Oficios por emitir», si todavía no se emite.',
+          ir: { vista: 'PRORROGA', folio: o.folio, etiqueta: 'Ver en Con prórroga' } };
   }
 
   /** Botón del aviso: el paso a donde se fue el pedido, buscando su folio. */
@@ -481,47 +492,13 @@ export class SeguimientoSancionesComponent implements OnInit, OnDestroy {
     this.cargarLista();
   }
 
-  /** «Ver todo el paso» / «Quitar filtro»: quita el folio o el filtro por etapa activa (y borra sus campos). */
+  /** «Ver toda la etapa»: quita el folio. */
   quitarBusqueda(): void {
-    this.quitarFiltroEtapa();
     this.busqueda = '';
     this.pagina = 1;
     this.cargarLista();
   }
 
-  /** «Búsqueda por etapa activa»: filtra la tabla del paso abierto; null = quitar el filtro. */
-  filtrarPaso(f: FiltroPaso | null): void {
-    this.busqueda = f?.busqueda ?? '';
-    this.desde = f?.desde ?? '';
-    this.hasta = f?.hasta ?? '';
-    this.filtroEtapa = !!f;
-    this.pedidosLiga = [];
-    this.pagina = 1;
-    this.cargarLista();
-  }
-
-  private quitarFiltroEtapa(): void {
-    if (!this.filtroEtapa) return;
-    this.filtroEtapa = false;
-    this.desde = '';
-    this.hasta = '';
-    this.busquedaGeneral?.filtroQuitado();
-  }
-
-  /** El filtro aplicado, en texto: «"Zydus" · fecha límite del 01/11/2026 al 30/11/2026». */
-  get textoFiltro(): string {
-    const partes: string[] = [];
-    if (this.busqueda) partes.push(`"${this.busqueda}"`);
-    const fecha = this.enExpedientes ? 'fecha del oficio' : 'fecha límite';
-    if (this.desde && this.hasta) partes.push(`${fecha} del ${fechaTexto(this.desde)} al ${fechaTexto(this.hasta)}`);
-    else if (this.desde) partes.push(`${fecha} desde el ${fechaTexto(this.desde)}`);
-    else if (this.hasta) partes.push(`${fecha} hasta el ${fechaTexto(this.hasta)}`);
-    return partes.join(' · ');
-  }
-
-  get hayFiltro(): boolean {
-    return !!(this.busqueda || this.desde || this.hasta);
-  }
 
   cambiarPagina(pagina: number): void {
     this.pagina = pagina;
@@ -539,19 +516,16 @@ export class SeguimientoSancionesComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * Los pedidos del paso activo (① o ④), filtrados por la liga del correo, el texto y la fecha límite (en el navegador:
-   * ya vienen todos).
+   * Los pedidos de la etapa activa («Acumulando pena» u «Oficios por emitir»), filtrados por la liga del correo y el folio
+   * de un «Ir a…» (en el navegador: ya vienen todos).
    */
   get pendientesFiltrados(): SancionPendiente[] {
     const q = this.busqueda.toLowerCase();
-    const { desde, hasta } = this;
     const liga = this.pedidosLiga;
     return this.pendientes.filter(p =>
       this.pasoDePendiente(p) === this.vista
       && (!liga.length || liga.includes(p.id))
-      && (!q || [p.folio, p.proveedor, p.contrato, p.ordenSuministro].some(v => (v ?? '').toLowerCase().includes(q)))
-      && (!desde || (!!p.limiteNatural && p.limiteNatural >= desde))
-      && (!hasta || (!!p.limiteNatural && p.limiteNatural <= hasta)));
+      && (!q || [p.folio, p.proveedor, p.contrato, p.ordenSuministro].some(v => (v ?? '').toLowerCase().includes(q))));
   }
 
   /** En qué paso está un oficio por emitir (ver pasoDePendiente en seguimiento-utilidades). */
@@ -608,7 +582,7 @@ export class SeguimientoSancionesComponent implements OnInit, OnDestroy {
     return this.direccionPendientes === 'asc' ? 'ascending' : 'descending';
   }
 
-  /** Como en ① y ④: el primer clic ordena (lo más reciente o lo mayor primero) y el siguiente invierte. */
+  /** Como en «Acumulando pena» y «Oficios por emitir»: el primer clic ordena (lo más reciente o lo mayor primero) y el siguiente invierte. */
   ordenarExpedientes(campo: OrdenExpedientes): void {
     if (this.ordenExpedientes === campo) {
       this.direccionExpedientes = this.direccionExpedientes === 'asc' ? 'desc' : 'asc';
@@ -651,7 +625,7 @@ export class SeguimientoSancionesComponent implements OnInit, OnDestroy {
                                  pdf: { encabezados: string[]; filas: string[][] }) => void): void {
     if (this.enPendientes) {
       const filas = this.pendientesOrdenados;
-      const [titulo, archivo] = this.vista === 'CORRIENDO' ? ['Sanciones corriendo', 'Sanciones_corriendo']
+      const [titulo, archivo] = this.vista === 'ACUMULANDO' ? ['Órdenes acumulando pena', 'Ordenes_acumulando_pena']
         : ['Oficios de sanción por emitir', 'Sanciones_por_emitir'];
       accion(titulo, archivo, this.columnasPendientes.excel(filas), this.columnasPendientes.pdf(filas));
       return;
@@ -659,7 +633,7 @@ export class SeguimientoSancionesComponent implements OnInit, OnDestroy {
     const estancados = this.vista === 'ESTANCADOS';
     const etapa = this.etapaDeVista;
     this.exportando = true;
-    this.subs.add(this.servicio.getTodosLosExpedientes(etapa, this.busqueda, estancados, this.desde, this.hasta, this.pedidosLiga,
+    this.subs.add(this.servicio.getTodosLosExpedientes(etapa, this.busqueda, estancados, '', '', this.pedidosLiga,
                                                        this.ordenExpedientes, this.direccionExpedientes, this.concluidos)
       .subscribe({
         next: lista => {
@@ -719,7 +693,7 @@ export class SeguimientoSancionesComponent implements OnInit, OnDestroy {
     this.oficio = { pedidoId: p.id, folio: p.folio, tipo: p.tipo, orden: p.ordenSuministro };
   }
 
-  /** Identidad de una fila de ① o ④: un oficio de pena por orden de suministro y uno de cancelación por pedido. */
+  /** Identidad de una fila de «Acumulando pena» u «Oficios por emitir»: un oficio de pena por orden de suministro y uno de deductiva por pedido. */
   filaPendiente(_i: number, p: SancionPendiente): string {
     return p.id + '-' + p.tipo + '-' + (p.ordenSuministro ?? '');
   }
@@ -753,10 +727,10 @@ export class SeguimientoSancionesComponent implements OnInit, OnDestroy {
     const de = e.tipo === 'ATRASO' && e.ordenSuministro ? ` de la orden ${e.ordenSuministro}` : '';
     this.aviso = {
       texto: `Se emitió el oficio de ${TIPOS_OFICIO[e.tipo].toLowerCase()}${de} del pedido ${e.pedidoFolio}: se creó el expediente ${e.folio}.`,
-      ir: { vista: 'EN_CURSO', folio: e.pedidoFolio, etiqueta: 'Ver en ⑤ Con Recursos Materiales' }
+      ir: { vista: 'EN_CURSO', folio: e.pedidoFolio, etiqueta: 'Ver en En Recursos Materiales' }
     };
     this.pendientes = this.pendientes.filter(p => !(p.id === e.pedidoId && p.tipo === e.tipo
-      && (e.tipo === 'CANCELACION' || (p.ordenSuministro ?? '') === (e.ordenSuministro ?? ''))));
+      && (e.tipo === 'DEDUCTIVA' || (p.ordenSuministro ?? '') === (e.ordenSuministro ?? ''))));
     this.cargarResumen();
     this.expedienteAbierto = e.id;
     if (this.enExpedientes) this.cargarLista();
@@ -777,14 +751,14 @@ export class SeguimientoSancionesComponent implements OnInit, OnDestroy {
   }
 }
 
-/** La orden del expediente: cancelación = las canceladas; pena sin orden = expediente anterior de todo el pedido. */
+/** La orden del expediente: deductiva = las canceladas; pena sin orden = expediente anterior de todo el pedido. */
 function ordenDeExpediente(x: ExpedienteResumen): string {
-  return x.tipo === 'CANCELACION' ? 'Las canceladas' : x.ordenSuministro || 'Todo el pedido';
+  return x.tipo === 'DEDUCTIVA' ? 'Las canceladas' : x.ordenSuministro || 'Todo el pedido';
 }
 
-/** Cuántos hay en cada paso de la barra; en ⑤, los expedientes en curso (sin los pagados o no pagados). */
+/** Cuántos hay en cada etapa de la barra; en «En Recursos Materiales», los expedientes en curso (sin los pagados o no pagados). */
 function conteosDe(r: ResumenSeguimiento): Partial<Record<PasoSancion, number>> {
   const enCurso = ETAPAS.filter(e => e.paso < ULTIMO_PASO).reduce((suma, e) => suma + (r.porEtapa[e.codigo] ?? 0), 0);
-  return { CORRIENDO: r.enMargen, POR_DECIDIR: r.porDecidir, SIN_AVANCES: r.sinAvances, POR_REPORTAR: r.porReportar,
+  return { ACUMULANDO: r.enMargen, POR_DECIDIR: r.porDecidir, PRORROGA: r.enProrroga, POR_EMITIR: r.porReportar,
            RM: enCurso };
 }

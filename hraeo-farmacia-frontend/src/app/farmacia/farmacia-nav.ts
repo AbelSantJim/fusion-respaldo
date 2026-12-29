@@ -1,5 +1,6 @@
 import { ItemMenu } from '../shared/sidebar/sidebar';
 import { inventarioInicialCerrado } from './inventario/alta-inicial/inventario-inicial-estado';
+import { MENU_CONTABILIDAD } from '../contabilidad/contabilidad';
 
 // Menú de Farmacia compartido por todas sus pantallas (Iteración 3).
 // Cinco grupos para que no se amontone: ventanilla, atención en piso, abasto e inventario,
@@ -57,4 +58,6 @@ export const FARMACIA_MENU: ItemMenu[] = [
       { etiqueta: 'Trazabilidad', routerLink: '/farmacia/trazabilidad' },
     ],
   },
+  // Contabilidad (módulos de SIGEPA): solo la ve el puesto AUXILIAR_CONTABILIDAD.
+  ...MENU_CONTABILIDAD,
 ];

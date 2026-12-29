@@ -50,10 +50,12 @@ import com.example.backend.seguimiento.repository.SeguimientoRepository.Registro
 /**
  * Seguimiento de sanciones en 6 pasos, como la guía de un paquete: Farmacia emite el oficio (se crea el expediente con
  * el cálculo por clave congelado como sugerencia) y lo envía a Recursos Materiales; RM confirma en sus pantallas que lo
- * recibió, que elaboró su oficio, que lo hizo llegar al proveedor y si este pagó.
+ * recibió, que elaboró su oficio y que lo hizo llegar al proveedor; Recursos Financieros confirma los datos del pago y
+ * si el proveedor pagó (28/12/2026).
  * Reglas: solo se avanza a la etapa siguiente; registrar la misma etapa en que va el expediente es una corrección.
- * Farmacia puede registrar cualquier paso; RM, del 3 al 6. Cada evento guarda el área, el nombre y la oficina de
- * quien lo movió, y su usuario de SICOMED. Viene de SIGEPA; en SICOMED las dos áreas usan por ahora el rol Supervisión.
+ * Farmacia puede registrar cualquier paso; RM, del 3 al 5; RF, el 6. Cada evento guarda el área, el nombre y la oficina
+ * de quien lo movió, y su usuario de SICOMED. Viene de SIGEPA; en SICOMED las tres áreas usan por ahora el rol
+ * Supervisión.
  */
 @Service
 public class SeguimientoService {
@@ -79,7 +81,7 @@ public class SeguimientoService {
 
     // ------------------------------------------------------------------ Consultas
 
-    /** El usuario de la sesión como Farmacia o Recursos Materiales; 403 si no existe. */
+    /** El usuario de la sesión como Farmacia, Recursos Materiales o Recursos Financieros; 403 si no existe. */
     public Solicitante solicitante(String nombreUsuario, AreaSancion area) {
         return repository.solicitante(nombreUsuario, area)
                 .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
@@ -89,20 +91,20 @@ public class SeguimientoService {
     public ResumenSeguimiento resumen() {
         LocalDate hoy = LocalDate.now();
         List<SancionVigente> sinExpediente = pendientes();
-        // ④ Emitir oficio: los oficios que ya se pueden emitir. ① Sanción corriendo: los de atraso de pedidos que todavía
-        // no llegan, dentro de los días que se cobran (los que ya los pasaron están en ③ Esperando entrega)
+        // Oficios por emitir: los oficios que ya se pueden emitir. Acumulando pena: los de pena de órdenes que todavía
+        // no llegan, dentro de los días que se cobran
         List<SancionVigente> porReportar = sinExpediente.stream().filter(SancionVigente::listo).toList();
         int enMargen = (int) sinExpediente.stream()
                 .filter(p -> p.tipo() == TipoOficio.ATRASO && !p.listo()
                         && ServicioSanciones.diaSancion(p.limiteNatural(), hoy) <= p.diasMaximos())
                 .count();
         int diasMax = porReportar.stream().mapToInt(SancionVigente::diasAtraso).max().orElse(0);
-        // Cada renglón de pena es una orden (1 si está por decidir); el de cancelación repite las del pedido
-        int porDecidir = sinExpediente.stream().filter(v -> v.tipo() == TipoOficio.ATRASO)
-                .mapToInt(SancionVigente::ordenesPorDecidir).sum();
+        List<OrdenSancion> ordenes = sanciones.ordenesDesdeInicio(hoy);
+        int porDecidir = (int) ordenes.stream().filter(OrdenSancion::porDecidir).count();
+        int enProrroga = (int) ordenes.stream().filter(OrdenSancion::enProrroga).count();
         return new ResumenSeguimiento(porReportar.size(), repository.conteoPorEtapa(),
                 repository.estancados(hoy, DIAS_ALERTA), DIAS_ALERTA, repository.pendientesPorEtapa(hoy), diasMax,
-                enMargen, porDecidir, ordenesSinAvance().size());
+                enMargen, porDecidir, enProrroga);
     }
 
     /**
@@ -114,58 +116,45 @@ public class SeguimientoService {
     }
 
     /**
-     * Órdenes sin avances: pasaron los días que se cobran sin llegar completas y no se cancelaron. El oficio de atraso de
-     * su pedido sale cuando lleguen.
+     * Órdenes con prórroga (etapa «Con prórroga»): se decidió esperarlas hasta una fecha que todavía no pasa y no han
+     * llegado completas. Su oficio de pena ya se pudo emitir el día de la decisión. Primero las que vencen antes.
      */
-    public List<OrdenSancion> ordenesSinAvance() {
-        Set<String> conOficio = repository.ordenesConOficioDePena();
-        // Las que se decidió esperar y no ha llegado nada, sin oficio; las que llegaron en parte, ya con su oficio de pena
-        // por lo que falta (sin oficio están en ④ Emitir oficio)
+    public List<OrdenSancion> ordenesEnProrroga() {
         return sanciones.ordenesDesdeInicio(LocalDate.now()).stream()
-                .filter(o -> o.sinAvance() && o.faltante()
-                        == SeguimientoRepository.tieneOficioDePena(conOficio, o.pedidoId(), o.ordenSuministro()))
-                .sorted(Comparator.comparing(OrdenSancion::limiteNatural)
+                .filter(OrdenSancion::enProrroga)
+                .sorted(Comparator.comparing(OrdenSancion::esperarHasta)
                         .thenComparing(OrdenSancion::folio, Comparator.nullsLast(Comparator.naturalOrder()))
                         .thenComparing(OrdenSancion::ordenSuministro))
                 .toList();
     }
 
     /**
-     * Órdenes de suministro de pedidos sin reportar que llegaron a su día de decisión sin que llegara nada y sin decisión:
-     * Farmacia decide si las cancela o las sigue esperando.
+     * Órdenes de suministro que llegaron a su día de decisión sin llegar completas (no llegó nada o llegó una parte) y sin
+     * decisión, o a las que se les venció la prórroga: Farmacia decide si las cancela o las espera hasta una fecha.
      */
     public List<OrdenSancion> ordenesPorDecidir() {
-        Set<String> conOficio = repository.ordenesConOficioDePena();
         // Las más recientes primero (fecha límite más nueva arriba)
         return sanciones.ordenesDesdeInicio(LocalDate.now()).stream()
-                .filter(o -> o.porDecidir()
-                        && !SeguimientoRepository.tieneOficioDePena(conOficio, o.pedidoId(), o.ordenSuministro()))
+                .filter(OrdenSancion::porDecidir)
                 .sorted(Comparator.comparing(OrdenSancion::limiteNatural).reversed()
                         .thenComparing(OrdenSancion::folio, Comparator.nullsLast(Comparator.naturalOrder()))
                         .thenComparing(OrdenSancion::ordenSuministro))
                 .toList();
     }
 
-    /**
-     * Órdenes sin atender (para el correo de sanciones): sin decisión de Farmacia, con su pedido sin reportar y que no
-     * estén esperando la entrega (las sin avances se consultan en la plataforma).
-     */
+    /** Órdenes sin atender (para el correo de sanciones): por decidir, sin decisión o con la prórroga vencida. */
     public List<OrdenSancion> sinAtender(List<OrdenSancion> ordenes) {
-        Set<String> conOficio = repository.ordenesConOficioDePena();
-        return ordenes.stream()
-                .filter(o -> o.decision() == null && !o.sinAvance()
-                        && !SeguimientoRepository.tieneOficioDePena(conOficio, o.pedidoId(), o.ordenSuministro()))
-                .toList();
+        return ordenes.stream().filter(OrdenSancion::porDecidir).toList();
     }
 
     /**
-     * De esos oficios por emitir, los que todavía no tienen expediente: el de atraso es uno por pedido; el renglón de
-     * cancelación ya trae solo las órdenes canceladas que no han salido en un oficio (puede haber varios por pedido).
+     * De esos oficios por emitir, los que todavía no tienen expediente: el de pena es uno por orden; el renglón de
+     * deductiva ya trae solo las órdenes canceladas que no han salido en un oficio (puede haber varios por pedido).
      */
     public List<SancionVigente> sinReportar(List<SancionVigente> pendientes) {
         Set<String> conOficio = repository.ordenesConOficioDePena();
         return pendientes.stream()
-                .filter(v -> v.tipo() == TipoOficio.CANCELACION
+                .filter(v -> v.tipo() == TipoOficio.DEDUCTIVA
                         || !SeguimientoRepository.tieneOficioDePena(conOficio, v.id(), v.ordenSuministro()))
                 .toList();
     }
@@ -246,7 +235,7 @@ public class SeguimientoService {
                 .orElseThrow(() -> new RecursoNoEncontradoException("No existe el expediente de sanción " + id + "."));
     }
 
-    /** Un expediente del pedido, si ya se reportó: el de atraso o, si no tiene, el de cancelación. */
+    /** Un expediente del pedido, si ya se reportó: el de pena o, si no tiene, el de deductiva. */
     public Optional<Expediente> delPedido(long pedidoId) {
         return repository.expedientesDelPedido(pedidoId).stream().findFirst()
                 .flatMap(repository::buscar).map(this::conDesglose);
@@ -294,19 +283,38 @@ public class SeguimientoService {
         return valor == null ? BigDecimal.ZERO : valor;
     }
 
-    // ------------------------------------------------------------------ Recursos Materiales
+    // ------------------------------------------------------------------ Recursos Materiales y Recursos Financieros
 
-    /** Etapas en que Recursos Materiales tiene algo por confirmar. */
+    /** Etapas en que Recursos Materiales tiene algo por confirmar (los pasos 3 a 5). */
     public static final List<EtapaSancion> PENDIENTES_RM = List.of(EtapaSancion.ENVIADO_RM, EtapaSancion.RECIBIDO_RM,
-            EtapaSancion.OFICIO_RM, EtapaSancion.NOTIFICADA);
+            EtapaSancion.OFICIO_RM);
+    /** Expedientes en los que Recursos Materiales ya terminó: notificados al proveedor o cerrados. */
+    public static final List<EtapaSancion> ATENDIDAS_RM = List.of(EtapaSancion.NOTIFICADA, EtapaSancion.PAGADA,
+            EtapaSancion.NO_PAGADA);
+    /** Etapa en que Recursos Financieros tiene algo por confirmar (el paso 6: el pago). */
+    public static final List<EtapaSancion> PENDIENTES_RF = List.of(EtapaSancion.NOTIFICADA);
     public static final List<EtapaSancion> CONCLUIDAS = List.of(EtapaSancion.PAGADA, EtapaSancion.NO_PAGADA);
     /** Todas las etapas abiertas (paso 1 al 5). */
     public static final List<EtapaSancion> EN_CURSO = java.util.Arrays.stream(EtapaSancion.values())
             .filter(e -> !e.esFinal()).toList();
 
-    /** Bandeja de Recursos Materiales: los expedientes que ya le envió Farmacia, pendientes o concluidos. */
+    /** Bandeja de Recursos Materiales: los expedientes que ya le envió Farmacia, por confirmar o ya atendidos. */
     public Pagina<ExpedienteResumen> listarParaRm(boolean concluidas, String busqueda, int pagina, int tamanio) {
-        return listar(concluidas ? CONCLUIDAS : PENDIENTES_RM, busqueda, false, null, null, null, pagina, tamanio);
+        return listar(concluidas ? ATENDIDAS_RM : PENDIENTES_RM, busqueda, false, null, null, null, pagina, tamanio);
+    }
+
+    /** Bandeja de Recursos Financieros: los expedientes ya notificados al proveedor, por confirmar el pago o cerrados. */
+    public Pagina<ExpedienteResumen> listarParaRf(boolean concluidas, String busqueda, int pagina, int tamanio) {
+        return listar(concluidas ? CONCLUIDAS : PENDIENTES_RF, busqueda, false, null, null, null, pagina, tamanio);
+    }
+
+    /** Recursos Financieros solo ve los expedientes que Recursos Materiales ya notificó al proveedor. */
+    public Expediente detalleParaRf(long id) {
+        Expediente e = detalle(id);
+        if (e.etapa().paso() < EtapaSancion.NOTIFICADA.paso()) {
+            throw new RecursoNoEncontradoException("No existe el expediente de sanción " + id + ".");
+        }
+        return e;
     }
 
     /** Recursos Materiales solo ve los expedientes que Farmacia ya le envió. */
@@ -341,35 +349,32 @@ public class SeguimientoService {
         }
         List<OrdenSancion> ordenes = sanciones.ordenesDelPedido((int) reporte.pedidoId(), LocalDate.now());
         long sinDecidir = ordenes.stream().filter(OrdenSancion::porDecidir).count();
-        if (tipo == TipoOficio.CANCELACION && sinDecidir > 0) {
-            throw new ConflictoException("Antes de emitir el oficio, decide " + (sinDecidir == 1
-                    ? "si se cancela la orden de suministro que no llegó"
-                    : "si se cancelan las " + sinDecidir + " órdenes de suministro que no llegaron")
-                    + " (paso ② Decidir cancelación).");
+        if (tipo == TipoOficio.DEDUCTIVA && sinDecidir > 0) {
+            throw new ConflictoException("Antes de emitir el oficio de deductiva, decide " + (sinDecidir == 1
+                    ? "la orden de suministro que no llegó completa"
+                    : "las " + sinDecidir + " órdenes de suministro que no llegaron completas")
+                    + " (etapa «¿Cancelar o esperar?»).");
         }
-        if (tipo == TipoOficio.CANCELACION && ordenes.stream().noneMatch(OrdenSancion::cancelada)) {
+        if (tipo == TipoOficio.DEDUCTIVA && ordenes.stream().noneMatch(OrdenSancion::cancelada)) {
             throw new ConflictoException("El pedido no tiene órdenes de suministro canceladas.");
         }
         SancionPedido sancion = sanciones.detalle((int) reporte.pedidoId(), tipo, orden);
-        if (tipo == TipoOficio.CANCELACION && !sancion.aplica()) {
-            throw new ConflictoException("Las órdenes canceladas de este pedido ya salieron en su oficio de cancelación.");
+        if (tipo == TipoOficio.DEDUCTIVA && !sancion.aplica()) {
+            throw new ConflictoException("Las órdenes canceladas de este pedido ya salieron en su oficio de deductiva.");
         }
         if (!sancion.aplica()) {
             throw new ConflictoException("El pedido no tiene sanciones: " + sancion.motivo());
         }
+        if (tipo == TipoOficio.DEDUCTIVA && signo(sancion.totalDeduccion()) <= 0) {
+            throw new ConflictoException("Las órdenes canceladas ya llegaron completas: no hay deductiva que cobrar.");
+        }
         if (orden != null) {
             OrdenSancion o = ordenes.stream().filter(x -> x.ordenSuministro().equals(orden)).findFirst()
                     .orElseThrow(() -> new ConflictoException("La orden de suministro no tiene sanción."));
-            boolean amerita = o.ameritaOficioDePena();
-            if (o.cancelada()) {
-                throw new ConflictoException("La orden se canceló: va en el oficio de cancelación del pedido.");
-            }
-            if (!amerita) {
+            if (!o.ameritaOficioDePena()) {
                 throw new ConflictoException(o.porDecidir()
-                        ? "Antes de emitir el oficio, decide si se cancela la orden (paso ② Decidir cancelación)."
-                        : o.cancelable()
-                                ? "Todavía no llega nada de la orden: su oficio de pena se emite cuando llegue."
-                                : "La orden todavía está dentro de los días que se cobran: espera a que llegue completa o a que pasen.");
+                        ? "Antes de emitir el oficio, decide si se cancela la orden o se espera (etapa «¿Cancelar o esperar?»)."
+                        : "La orden todavía está dentro de los días que se cobran: espera a que llegue completa o a que pasen.");
             }
         }
         Calculo calculo = new Calculo(sancion.fechaCorte(), sancion.diasAtraso(), redondear(sancion.totalPena()),
@@ -379,13 +384,15 @@ public class SeguimientoService {
             long nuevo = repository.insertar(reporte.pedidoId(), tipo, orden, calculo, oficio, fecha,
                     solicitante.usuarioId());
             repository.insertarClaves(nuevo, claves);
-            if (tipo == TipoOficio.CANCELACION) {
-                repository.ligarCancelaciones(reporte.pedidoId(), nuevo);
+            if (tipo == TipoOficio.DEDUCTIVA) {
+                repository.ligarDeductivas(reporte.pedidoId(), nuevo);
             }
             repository.registrarEvento(nuevo, EtapaSancion.OFICIO_EMITIDO, fecha,
-                    "Farmacia emitió el oficio " + oficio + " (" + (orden == null ? "cancelación"
+                    "Farmacia emitió el oficio " + oficio + " (" + (orden == null ? "deductiva de las órdenes canceladas"
                             : "pena · orden " + (orden.isEmpty() ? "sin capturar" : orden))
-                            + "); cálculo de la plataforma: " + dinero(calculo.pena()), comentario, false, registro);
+                            + "); cálculo de la plataforma: "
+                            + dinero(tipo == TipoOficio.DEDUCTIVA ? calculo.deduccion() : calculo.pena()),
+                    comentario, false, registro);
             return nuevo;
         });
         return detalle(id);
@@ -393,56 +400,66 @@ public class SeguimientoService {
 
     // ------------------------------------------------------------------ Decisión del día de decisión
 
+    /** Lo más que se puede extender la recepción de una orden (prórroga). */
+    public static final int DIAS_MAXIMOS_PRORROGA = 365;
+
     /**
-     * Farmacia decide una orden de suministro de la que no llegó nada al día de decisión (el siguiente a los días que se
-     * cobran): CANCELAR (ya no se recibe; va al oficio de cancelación) o SANCIONAR («no cancelar»: se sigue esperando y
-     * va al oficio de atraso cuando llegue). Guarda congelados los plazos y el cálculo. Devuelve la orden como quedó.
-     * Una orden que se decidió esperar y sigue sin llegar nada se puede cancelar después: la decisión anterior se da de
-     * baja (queda en el historial) y se registra la nueva. Al revés no: una cancelada ya no vuelve a esperarse.
+     * Farmacia decide una orden de suministro que no llegó completa a su día de decisión (el siguiente a los días que se
+     * cobran; 28/12/2026): CANCELAR (lo que falta ya no se recibe; va al oficio de deductiva del pedido) o SANCIONAR
+     * (esperarla hasta esperarHasta: prórroga). En los dos casos su oficio de pena ya se puede emitir. Guarda congelados
+     * los plazos y el cálculo. Devuelve la orden como quedó.
+     * Una orden con prórroga (vigente o vencida) se puede cancelar o esperar hasta otra fecha: la decisión anterior se da
+     * de baja (queda en el historial) y se registra la nueva. Una cancelada ya no vuelve a esperarse.
      */
     public OrdenSancion decidir(DecisionOrden decision, Solicitante solicitante) {
         if (decision == null || decision.decision() == null) {
-            throw new SolicitudInvalidaException("Falta la decisión: CANCELAR o SANCIONAR (no cancelar).");
+            throw new SolicitudInvalidaException("Falta la decisión: CANCELAR o SANCIONAR (esperar).");
         }
         String tipo = decision.decision().trim().toUpperCase(Locale.ROOT);
-        if (!tipo.equals("SANCIONAR") && !tipo.equals("CANCELAR")) {
-            throw new SolicitudInvalidaException("La decisión debe ser CANCELAR o SANCIONAR (no cancelar).");
+        if (!tipo.equals(OrdenSancion.SANCIONAR) && !tipo.equals(OrdenSancion.CANCELAR)) {
+            throw new SolicitudInvalidaException("La decisión debe ser CANCELAR o SANCIONAR (esperar).");
         }
         String orden = decision.ordenSuministro() == null ? "" : decision.ordenSuministro().trim();
         String comentario = opcional(decision.comentario(), 1000);
-        if (tipo.equals("CANCELAR") && comentario == null) {
+        if (tipo.equals(OrdenSancion.CANCELAR) && comentario == null) {
             throw new SolicitudInvalidaException("Escribe el motivo de la cancelación (queda en el aviso de la orden).");
         }
-        if (SeguimientoRepository.tieneOficioDePena(repository.ordenesConOficioDePena(), decision.pedidoId(),
-                decision.ordenSuministro() == null ? "" : decision.ordenSuministro().trim())) {
-            throw new ConflictoException("El oficio de pena de esta orden ya se emitió: ya no se puede decidir.");
+        LocalDate hoy = LocalDate.now();
+        LocalDate esperarHasta = null;
+        if (tipo.equals(OrdenSancion.SANCIONAR)) {
+            esperarHasta = decision.esperarHasta();
+            if (esperarHasta == null) {
+                throw new SolicitudInvalidaException("Indica hasta qué fecha se esperará la orden.");
+            }
+            if (!esperarHasta.isAfter(hoy)) {
+                throw new SolicitudInvalidaException("La fecha hasta la que se espera debe ser posterior a hoy.");
+            }
+            if (esperarHasta.isAfter(hoy.plusDays(DIAS_MAXIMOS_PRORROGA))) {
+                throw new SolicitudInvalidaException("La prórroga no puede pasar de " + DIAS_MAXIMOS_PRORROGA + " días.");
+            }
         }
-        OrdenSancion o = sanciones.ordenesDelPedido((int) decision.pedidoId(), LocalDate.now()).stream()
+        OrdenSancion o = sanciones.ordenesDelPedido((int) decision.pedidoId(), hoy).stream()
                 .filter(x -> x.ordenSuministro().equals(orden)).findFirst()
                 .orElseThrow(() -> new ConflictoException("La orden de suministro no tiene sanción."));
-        boolean cambio = tipo.equals(OrdenSancion.CANCELAR) && o.cancelableDespues();
-        if (!o.porDecidir() && !cambio) {
+        if (!o.porDecidir() && !o.enProrroga()) {
             throw new ConflictoException(o.cancelada() ? "Esta orden ya se canceló."
-                    : o.decision() != null && tipo.equals(OrdenSancion.SANCIONAR)
-                            ? "Ya se decidió no cancelar esta orden: se sigue esperando."
-                    : o.decision() != null ? "Ya llegó algo del pedido: no se cancela, se espera lo que falta."
-                    : OrdenSancion.ENTREGADA_TARDE.equals(o.situacion()) ? "La orden llegó completa: no se cancela."
-                    : OrdenSancion.ENTREGA_INCOMPLETA.equals(o.situacion())
-                            ? "Ya llegó una parte de la orden: no se cancela, se espera lo que falta."
-                    : !o.cancelable() ? "Ya llegó algo de otra orden del pedido: solo se cancela un pedido del que no llegó nada."
+                    : o.completa() ? "La orden llegó completa: ya no hay nada que decidir."
                     : "La orden todavía no llega a su día de decisión (día " + o.diaDecision() + ").");
         }
+        // Con prórroga (vigente o vencida): se da de baja la espera anterior
+        boolean cambio = o.esperando();
         BigDecimal pena = redondear(o.pena());
         long quien = solicitante.usuarioId();
+        LocalDate hasta = esperarHasta;
         transaccion.executeWithoutResult(estado -> {
             if (cambio && !repository.darDeBajaEspera(o.pedidoId(), o.ordenSuministro(), quien)) {
                 throw new ConflictoException("Alguien más cambió la decisión de esta orden. Vuelve a consultar.");
             }
-            repository.insertarDecision(o, tipo, pena, comentario, quien);
+            repository.insertarDecision(o, tipo, hasta, pena, comentario, quien);
         });
         return new OrdenSancion(o.pedidoId(), o.folio(), o.ordenSuministro(), o.proveedor(), o.contrato(),
                 o.fechaRequerida(), o.limiteNatural(), o.limiteErp(), o.dia(), o.diasSancion(), o.diasMaximos(),
-                o.situacion(), pena, tipo, o.pedidoSinEntregas());
+                o.situacion(), pena, tipo, hasta);
     }
 
     // ------------------------------------------------------------------ Avances
@@ -455,12 +472,20 @@ public class SeguimientoService {
         EtapaSancion etapa = EtapaSancion.desdeParametro(avance.etapa());
         EtapaSancion anterior = actual.etapa();
         boolean rm = solicitante.area() == AreaSancion.RECURSOS_MATERIALES;
+        boolean rf = solicitante.area() == AreaSancion.RECURSOS_FINANCIEROS;
         if (rm && !etapa.deRecursosMateriales()) {
-            throw new ConflictoException("Recursos Materiales registra del paso " + EtapaSancion.PRIMER_PASO_RM
-                    + " en adelante; los pasos 1 y 2 los registra Farmacia.");
+            throw new ConflictoException("Recursos Materiales registra los pasos " + EtapaSancion.PRIMER_PASO_RM
+                    + " a 5; los pasos 1 y 2 los registra Farmacia y el pago, Recursos Financieros.");
         }
         if (rm && anterior.paso() < EtapaSancion.ENVIADO_RM.paso()) {
             throw new ConflictoException("Farmacia todavía no envía este oficio a Recursos Materiales.");
+        }
+        if (rf && !etapa.deRecursosFinancieros()) {
+            throw new ConflictoException("Recursos Financieros solo registra el pago (paso " + EtapaSancion.ULTIMO_PASO
+                    + "): si el proveedor pagó o no.");
+        }
+        if (rf && anterior.paso() < EtapaSancion.NOTIFICADA.paso()) {
+            throw new ConflictoException("Recursos Materiales todavía no notifica al proveedor.");
         }
         boolean correccion = etapa.paso() == anterior.paso();
         if (!correccion && etapa.paso() != anterior.paso() + 1) {
@@ -469,7 +494,7 @@ public class SeguimientoService {
         }
         LocalDate fecha = fechaPasada(avance.fecha(), "la fecha");
         boolean confirmado = Boolean.TRUE.equals(avance.confirmado());
-        if (etapa.deRecursosMateriales() && !confirmado) {
+        if (etapa.pideConfirmacion() && !confirmado) {
             throw new SolicitudInvalidaException("Marca la casilla para confirmar que la información es correcta.");
         }
         Registro registro = registro(solicitante, avance.nombre(), avance.oficina(), confirmado);
@@ -554,11 +579,11 @@ public class SeguimientoService {
 
     /**
      * Nombre: el que escribió o, si viene vacío, el del usuario de la sesión. Oficina obligatoria para Recursos Materiales
-     * (en Farmacia, "Farmacia" si viene vacía).
+     * y Recursos Financieros (en Farmacia, "Farmacia" si viene vacía).
      */
     private static Registro registro(Solicitante solicitante, String nombre, String oficina, boolean confirmado) {
         String quien = texto(nombre == null || nombre.isBlank() ? solicitante.nombre() : nombre, 150, "tu nombre");
-        String area = solicitante.area() == AreaSancion.RECURSOS_MATERIALES
+        String area = solicitante.area() != AreaSancion.FARMACIA
                 ? texto(oficina, 150, "tu oficina o departamento")
                 : Optional.ofNullable(opcional(oficina, 150)).orElse(AreaSancion.FARMACIA.etiqueta());
         return new Registro(solicitante, quien, area, confirmado);

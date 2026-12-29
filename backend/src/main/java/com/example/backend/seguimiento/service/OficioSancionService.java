@@ -66,8 +66,8 @@ public class OficioSancionService {
     }
 
     /**
-     * expedienteId: el oficio ya emitido que se vuelve a descargar. Importa en el de cancelación, porque un pedido puede
-     * tener varios (cada uno con sus órdenes); sin él, el de cancelación lleva las canceladas que todavía no salen en uno.
+     * expedienteId: el oficio ya emitido que se vuelve a descargar. Importa en el de deductiva, porque un pedido puede
+     * tener varios (cada uno con sus órdenes); sin él, el de deductiva lleva las canceladas que todavía no salen en uno.
      */
     public DatosOficio datos(long pedidoId, TipoOficio tipo, Long expedienteId) {
         return datos(pedidoId, tipo, expedienteId, null);
@@ -86,16 +86,16 @@ public class OficioSancionService {
             throw new SolicitudInvalidaException("El expediente " + expedienteId + " no corresponde a ese oficio de "
                     + "este pedido.");
         }
-        String orden = tipo == TipoOficio.CANCELACION ? null
+        String orden = tipo == TipoOficio.DEDUCTIVA ? null
                 : expediente.isPresent() ? expediente.get().ordenSuministro() : ordenSuministro;
         List<RenglonPedido> delPedido = repository.renglones(pedidoId, tipo, expediente.map(Expediente::id).orElse(null),
                 orden);
         List<RenglonOficio> renglones;
-        if (tipo == TipoOficio.CANCELACION) {
+        if (tipo == TipoOficio.DEDUCTIVA) {
             if (delPedido.isEmpty()) {
                 throw new ConflictoException("El pedido no tiene órdenes de suministro canceladas pendientes de oficio.");
             }
-            renglones = renglonesCancelacion(delPedido, pedido.fechaEntrega());
+            renglones = renglonesDeductiva(delPedido, pedido.fechaEntrega());
         } else {
             SancionPedido sancion = sanciones.detalle((int) pedidoId, tipo, orden);
             if (!sancion.aplica()) {
@@ -158,13 +158,15 @@ public class OficioSancionService {
      * Renglones del oficio de cancelación: uno por renglón del pedido de las órdenes canceladas, con lo solicitado, lo
      * recibido (nada, porque solo se cancela lo que no llegó) y el importe de lo solicitado.
      */
-    static List<RenglonOficio> renglonesCancelacion(List<RenglonPedido> pedido, LocalDate fechaLimite) {
+    static List<RenglonOficio> renglonesDeductiva(List<RenglonPedido> pedido, LocalDate fechaLimite) {
         List<RenglonOficio> filas = new ArrayList<>();
         for (RenglonPedido r : pedido) {
             BigDecimal recibido = r.entradas().stream().map(EntradaRenglon::cantidad)
                     .reduce(BigDecimal.ZERO, BigDecimal::add);
+            // Importe de lo que ya no se recibirá: lo pedido menos lo que llegó (28/12/2026)
+            BigDecimal falta = r.cantidad().subtract(recibido).max(BigDecimal.ZERO);
             filas.add(new RenglonOficio(r.clave(), r.descripcion(), r.ordenSuministro(), fechaLimite, null,
-                    r.cantidad(), recibido, null, null, importe(r.cantidad(), r.costo()), null));
+                    r.cantidad(), recibido, null, null, importe(falta, r.costo()), null));
         }
         return filas;
     }
@@ -214,9 +216,9 @@ public class OficioSancionService {
         if (pedido.contrato() == null) {
             avisos.add("El pedido no tiene número de contrato en el ERP: complétalo en el oficio.");
         }
-        if (tipo == TipoOficio.CANCELACION) {
+        if (tipo == TipoOficio.DEDUCTIVA) {
             if (renglones.stream().anyMatch(r -> r.cantidadRecibida().signum() > 0)) {
-                avisos.add("Llegó algo de una orden cancelada después de cancelarla: revisa la cantidad recibida.");
+                avisos.add("Llegó una parte de alguna orden cancelada: el importe es solo de lo que ya no se recibirá.");
             }
             return avisos;
         }
@@ -239,8 +241,8 @@ public class OficioSancionService {
 
     private EncabezadoOficio sugerido(Optional<Expediente> expediente, TipoOficio tipo) {
         Map<String, String> p = repository.parametros("oficio");
-        // El de cancelación toma sus propios textos (oficio_cancelacion.*) y, si falta alguno, el del oficio de atraso
-        Map<String, String> c = tipo == TipoOficio.CANCELACION ? repository.parametros("oficio_cancelacion") : Map.of();
+        // El de deductiva toma sus propios textos (oficio_deductiva.*) y, si falta alguno, el del oficio de pena
+        Map<String, String> c = tipo == TipoOficio.DEDUCTIVA ? repository.parametros("oficio_deductiva") : Map.of();
         LocalDate hoy = LocalDate.now();
         String numero = expediente.map(Expediente::oficioFarmacia)
                 .orElse(valor(p, c, "prefijo") + "___/" + hoy.getYear());
@@ -249,7 +251,7 @@ public class OficioSancionService {
                 valor(p, c, "destinatario_nombre"), renglonesDe(valor(p, c, "destinatario_cargo")),
                 valor(p, c, "firmante_nombre"), renglonesDe(valor(p, c, "firmante_cargo")),
                 renglonesDe(valor(p, c, "ccp")), valor(p, c, "elaboro"), valor(p, c, "solicitud"),
-                tipo == TipoOficio.CANCELACION ? valor(p, c, "parrafo") : "");
+                tipo == TipoOficio.DEDUCTIVA ? valor(p, c, "parrafo") : "");
     }
 
     private static String valor(Map<String, String> generales, Map<String, String> propios, String clave) {

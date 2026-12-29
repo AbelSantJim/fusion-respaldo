@@ -1,65 +1,86 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Component, EventEmitter, HostListener, Input, Output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 
-/** Los pasos de una sanción en Seguimiento, en el orden del proceso (flujo del 15/12/2026). */
-export type PasoSancion = 'CORRIENDO' | 'POR_DECIDIR' | 'SIN_AVANCES' | 'POR_REPORTAR' | 'RM';
+/**
+ * Las etapas de una sanción en Seguimiento (rediseño del 28/12/2026). Los nombres dicen en qué situación está lo que
+ * hay en cada una; lo que hay que hacer va en la ayuda (botón «?»).
+ */
+export type PasoSancion = 'ACUMULANDO' | 'POR_DECIDIR' | 'PRORROGA' | 'POR_EMITIR' | 'RM';
+
+/** Los tres bloques de la barra; cada uno cuenta una cosa distinta (órdenes, oficios o expedientes). */
+export type BloqueSancion = 'ORDENES' | 'OFICIOS' | 'EXPEDIENTES';
 
 interface DefinicionPaso {
   clave: PasoSancion;
+  bloque: BloqueSancion;
   titulo: string;
-  /** Cuándo o quién, debajo del título. */
+  /** Aclaración corta debajo del título. */
   cuando: string;
-  icono: string;
-  /** Qué cuenta el número del paso. */
+  /** Qué cuenta el número de la etapa. */
   unidad: [string, string];
-  /** Guía que se ve arriba de la tabla del paso. */
-  queHay: string;
+  /** Ayuda: qué hay en la etapa y qué hace Farmacia. */
+  queEs: string;
   queHaces: string;
-  despues: string;
 }
+
+export const BLOQUES: { clave: BloqueSancion; titulo: string }[] = [
+  { clave: 'ORDENES', titulo: 'Órdenes atrasadas' },
+  { clave: 'OFICIOS', titulo: 'Oficios' },
+  { clave: 'EXPEDIENTES', titulo: 'Expedientes' }
+];
 
 export const PASOS: DefinicionPaso[] = [
   {
-    clave: 'CORRIENDO', titulo: 'Sanción corriendo', cuando: 'días 1 al 4', icono: 'bi-stopwatch',
+    clave: 'ACUMULANDO', bloque: 'ORDENES', titulo: 'Acumulando pena', cuando: 'días 1 al 4 de atraso',
     unidad: ['orden', 'órdenes'],
-    queHay: 'Órdenes de suministro que pasaron su fecha límite (requerida + 15 días naturales) sin llegar completas y siguen dentro de los días que se cobran (4 si el contrato no tiene otro valor). La pena crece cada día.',
-    queHaces: 'Nada todavía: solo vigilar. Puedes ver el detalle del pedido y su pena hasta hoy.',
-    despues: 'Si la orden llega completa pasa a ④ Emitir oficio (oficio de pena). Al día siguiente del último que se cobra (el día de decisión), las que llegaron en parte pasan a ④ (ameritan su oficio de pena por lo que falta) y de las que no llegó nada se decide en ② Decidir.'
+    queEs: 'Pasó su fecha límite sin llegar completa. La pena crece cada día hasta el tope del contrato.',
+    queHaces: 'Nada todavía: solo vigilar.'
   },
   {
-    clave: 'POR_DECIDIR', titulo: 'Decidir cancelación', cuando: 'día de decisión', icono: 'bi-signpost-split',
+    clave: 'POR_DECIDIR', bloque: 'ORDENES', titulo: '¿Cancelar o esperar?', cuando: 'no llegó completa',
     unidad: ['orden', 'órdenes'],
-    queHay: 'Órdenes de suministro de las que no llegó nada en los días que se cobran. Mientras un pedido tenga órdenes aquí, no se puede emitir ninguno de sus oficios.',
-    queHaces: 'Con «Decidir», elige por cada orden si se cancela (escribe el motivo) o se sigue esperando. Es decisión del personal: la plataforma nunca cancela sola.',
-    despues: 'Cancelada pasa a ④ Emitir oficio (oficio de cancelación). No cancelada pasa a ③ Esperando entrega.'
+    queEs: 'Pasó el tope sin llegar completa (nada o solo una parte), o se le venció la prórroga.',
+    queHaces: 'Decidir por orden: cancelarla (con motivo) o esperarla hasta una fecha. El oficio de pena sale ese día.'
   },
   {
-    clave: 'SIN_AVANCES', titulo: 'Esperando entrega', cuando: 'incompletas', icono: 'bi-hourglass-split',
+    clave: 'PRORROGA', bloque: 'ORDENES', titulo: 'Con prórroga', cuando: 'se espera hasta una fecha',
     unidad: ['orden', 'órdenes'],
-    queHay: 'Órdenes que pasaron los días que se cobran sin llegar completas y no se cancelaron: se decidió seguir esperando o llegaron en parte y su oficio de pena ya se emitió. La pena ya no crece.',
-    queHaces: 'Dar seguimiento con el proveedor. Si una orden que se decidió esperar ya no se recibirá, «Cancelar» (la decisión anterior queda en el historial). Las que llevan más de 30 días se marcan.',
-    despues: 'Cuando llega una orden que se esperaba, pasa a ④ Emitir oficio (oficio de pena). Si cancelas una orden, va a ④ en el oficio de cancelación del pedido.'
+    queEs: 'Se decidió esperarla hasta una fecha. La pena ya no crece.',
+    queHaces: 'Dar seguimiento con el proveedor. Se puede cambiar la fecha o cancelarla. Si la fecha pasa sin que llegue completa, vuelve a decidirse.'
   },
   {
-    clave: 'POR_REPORTAR', titulo: 'Emitir oficio', cuando: 'Farmacia', icono: 'bi-file-earmark-text',
+    clave: 'POR_EMITIR', bloque: 'OFICIOS', titulo: 'Oficios por emitir', cuando: 'de pena o de deductiva',
     unidad: ['oficio', 'oficios'],
-    queHay: 'Oficios listos para emitir: de pena, uno por orden de suministro (llegó completa con atraso, o llegó en parte y amerita sanción por lo que falta), y de cancelación, uno por pedido (sus órdenes canceladas). El oficio reporta los días reales de atraso; se cobran como máximo los del contrato.',
-    queHaces: 'Con «Oficio», descarga el Word y revísalo; ya firmado, regístralo con «Emitir oficio» (número y fecha).',
-    despues: 'Al emitirlo se crea su expediente y pasa a ⑤ Con Recursos Materiales.'
+    queEs: 'De pena: uno por orden que llegó tarde o ya se decidió. De deductiva: uno por pedido, con el 10% de lo que no llegó de sus órdenes canceladas.',
+    queHaces: 'Descargar el Word, revisarlo y, ya firmado, registrarlo con «Emitir oficio».'
   },
   {
-    clave: 'RM', titulo: 'Con Recursos Materiales', cuando: '6 pasos', icono: 'bi-folder2-open',
-    unidad: ['en curso', 'en curso'],
-    queHay: 'Expedientes de los oficios emitidos, con su avance en los 6 pasos: oficio emitido, enviado a RM, recibido por RM, oficio de RM con el monto final, notificado al proveedor y pago.',
-    queHaces: 'Abre el expediente para registrar el envío a RM; Recursos Materiales confirma sus pasos desde su pantalla. Los estancados (sin avance en muchos días) se resaltan.',
-    despues: 'Termina cuando el proveedor paga o no paga (ver «Concluidas»).'
+    clave: 'RM', bloque: 'EXPEDIENTES', titulo: 'En Recursos Materiales', cuando: 'oficios ya emitidos',
+    unidad: ['expediente en curso', 'expedientes en curso'],
+    queEs: 'Cada oficio emitido avanza en 6 pasos: Recursos Materiales lo hace llegar al proveedor y Recursos Financieros confirma el pago.',
+    queHaces: 'Registrar el envío a RM; RM y RF confirman lo demás. Se resaltan los estancados.'
   }
 ];
 
+/** Los caminos que puede seguir una orden, en nombres de etapa (para la ayuda). */
+const CAMINOS: { cuando: string; pasos: string[] }[] = [
+  { cuando: 'Llega completa con atraso', pasos: ['Acumulando pena', 'Oficios por emitir'] },
+  { cuando: 'No llega completa y se cancela', pasos: ['Acumulando pena', '¿Cancelar o esperar?', 'Oficios por emitir (pena y deductiva)'] },
+  { cuando: 'No llega completa y se espera', pasos: ['Acumulando pena', '¿Cancelar o esperar?', 'Con prórroga', 'Oficios por emitir (pena)'] },
+  { cuando: 'Vence la prórroga sin llegar', pasos: ['Con prórroga', '¿Cancelar o esperar?'] },
+  { cuando: 'Ya emitido el oficio', pasos: ['Oficios por emitir', 'En Recursos Materiales', 'Recursos Financieros: pagó o no'] }
+];
+
+/** Nombre completo de una etapa, con su bloque: «Órdenes atrasadas · Con prórroga». */
+export function nombreEtapa(paso: PasoSancion): string {
+  const p = PASOS.find(x => x.clave === paso)!;
+  return p.bloque === 'ORDENES' ? `${BLOQUES[0].titulo} · ${p.titulo}` : p.titulo;
+}
+
 /**
- * Barra de pasos de Seguimiento de sanciones: los cinco pasos en el orden del proceso, con cuántos hay en cada uno, y la
- * guía del paso elegido (qué hay, qué hacer y a dónde pasa después). Un pedido puede saltarse pasos: si llega completo
- * antes del día de decisión va directo de ① a ④.
+ * Barra de etapas de Seguimiento de sanciones, en tres bloques (órdenes atrasadas, oficios y expedientes), con cuántos
+ * hay en cada etapa. Sin números ni flechas: una orden no recorre todas las etapas. El botón «?» abre la ayuda: los
+ * caminos de una sanción y qué es cada etapa.
  */
 @Component({
   selector: 'app-pasos-sancion',
@@ -70,23 +91,21 @@ export const PASOS: DefinicionPaso[] = [
 })
 export class PasosSancionComponent {
   @Input({ required: true }) activo!: PasoSancion;
-  /** Cuántos hay en cada paso; sin dato = todavía no se carga. */
+  /** Cuántos hay en cada etapa; sin dato = todavía no se carga. */
   @Input() conteos: Partial<Record<PasoSancion, number>> = {};
   @Output() elegir = new EventEmitter<PasoSancion>();
 
-  readonly pasos = PASOS;
-
-  get guia(): DefinicionPaso {
-    return PASOS.find(p => p.clave === this.activo) ?? PASOS[0];
-  }
-
-  /** Los pasos anteriores al elegido se ven como ya recorridos. */
-  antes(i: number): boolean {
-    return i < PASOS.findIndex(p => p.clave === this.activo);
-  }
+  readonly bloques = BLOQUES.map(b => ({ ...b, pasos: PASOS.filter(p => p.bloque === b.clave) }));
+  readonly caminos = CAMINOS;
+  ayudaAbierta = false;
 
   conteo(p: DefinicionPaso): string | null {
     const n = this.conteos[p.clave];
     return n == null ? null : `${n.toLocaleString('es-MX')} ${n === 1 ? p.unidad[0] : p.unidad[1]}`;
+  }
+
+  @HostListener('document:keydown.escape')
+  cerrarAyuda(): void {
+    this.ayudaAbierta = false;
   }
 }

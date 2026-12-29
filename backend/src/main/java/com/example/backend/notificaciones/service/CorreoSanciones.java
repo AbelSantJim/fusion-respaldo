@@ -23,11 +23,10 @@ import com.example.backend.sanciones.model.TipoOficio;
  * <ul>
  *   <li>Atrasadas: hoy es su día de decisión (llegaron tarde o todavía no llegan).</li>
  *   <li>Sin atender: ya pasó su día de decisión y nadie ha decidido ni reportado la sanción.</li>
- *   <li>Listos para oficio (paso ④): órdenes que llegaron completas tarde (oficio de pena, uno por orden) y pedidos con
- *       órdenes canceladas (oficio de cancelación) cuyo oficio todavía no se emite. Se listan los más recientes.</li>
- *   <li>Llegaron incompletas: órdenes que llegaron en parte y ya pasaron los días que se cobran; ameritan el oficio de
- *       pena por lo que falta. Se vuelven a señalar cada DIAS_RECORDATORIO días, desde su día de decisión, mientras no
- *       se emita su oficio.</li>
+ *   <li>Sin atender: también las que se decidió esperar y se les venció la prórroga sin llegar completas (28/12/2026).</li>
+ *   <li>Listos para oficio («Oficios por emitir»): oficios de pena (uno por orden que llegó completa con atraso o ya se
+ *       decidió) y de deductiva (uno por pedido con órdenes canceladas) que todavía no se emiten. Se listan los más
+ *       recientes.</li>
  * </ul>
  * El botón y el número de cada pedido llevan a Seguimiento de sanciones: con un solo pedido, la tabla ya buscada por su
  * folio (?pedido=); con varios, filtrada a esos pedidos (?pedidos=). HTML con
@@ -44,8 +43,6 @@ final class CorreoSanciones {
     private static final String BORDE = "#e6e1d6";
     /** Oficios por emitir que se listan en el correo; los demás se cuentan y se ven en la plataforma. */
     static final int MAXIMO_LISTOS = 30;
-    /** Cada cuántos días se vuelven a señalar las órdenes que llegaron incompletas. */
-    static final int DIAS_RECORDATORIO = 3;
 
     private CorreoSanciones() {}
 
@@ -54,10 +51,6 @@ final class CorreoSanciones {
     }
 
     static String asunto(LocalDate fecha, int atrasadas, int sinAtender, int listos) {
-        return asunto(fecha, atrasadas, sinAtender, listos, 0);
-    }
-
-    static String asunto(LocalDate fecha, int atrasadas, int sinAtender, int listos, int incompletas) {
         List<String> partes = new ArrayList<>();
         if (atrasadas > 0) {
             partes.add(atrasadas + (atrasadas == 1 ? " orden atrasada" : " órdenes atrasadas"));
@@ -68,9 +61,6 @@ final class CorreoSanciones {
         if (listos > 0) {
             partes.add(listos + (listos == 1 ? " oficio por emitir" : " oficios por emitir"));
         }
-        if (incompletas > 0) {
-            partes.add(incompletas + (incompletas == 1 ? " incompleta por sancionar" : " incompletas por sancionar"));
-        }
         String texto = partes.size() <= 1 ? String.join("", partes)
                 : String.join(", ", partes.subList(0, partes.size() - 1)) + " y " + partes.getLast();
         return "HRAEO · Sanciones al " + fecha.format(FECHA) + ": " + texto;
@@ -78,28 +68,11 @@ final class CorreoSanciones {
 
     static String html(LocalDate fecha, List<OrdenSancion> atrasadas, List<OrdenSancion> sinAtender, String nombre,
                        String urlPlataforma) {
-        return html(fecha, atrasadas, sinAtender, List.of(), List.of(), nombre, urlPlataforma);
+        return html(fecha, atrasadas, sinAtender, List.of(), nombre, urlPlataforma);
     }
 
     static String html(LocalDate fecha, List<OrdenSancion> atrasadas, List<OrdenSancion> sinAtender,
                        List<SancionVigente> listos, String nombre, String urlPlataforma) {
-        return html(fecha, atrasadas, sinAtender, listos, List.of(), nombre, urlPlataforma);
-    }
-
-    /** La orden llegó en parte y ya pasó los días que se cobran: amerita el oficio de pena por lo que falta. */
-    static boolean incompleta(SancionVigente v) {
-        return v.tipo() == TipoOficio.ATRASO && OrdenSancion.ENTREGA_INCOMPLETA.equals(v.estado());
-    }
-
-    /** Hoy toca señalarla: su día de decisión y luego cada DIAS_RECORDATORIO días. */
-    static boolean tocaRecordar(SancionVigente v) {
-        int desdeDecision = v.diasRetraso() - (v.diasMaximos() + 1);
-        return desdeDecision >= 0 && desdeDecision % DIAS_RECORDATORIO == 0;
-    }
-
-    static String html(LocalDate fecha, List<OrdenSancion> atrasadas, List<OrdenSancion> sinAtender,
-                       List<SancionVigente> listos, List<SancionVigente> incompletas, String nombre,
-                       String urlPlataforma) {
         List<OrdenSancion> todas = Stream.concat(atrasadas.stream(), sinAtender.stream()).toList();
         BigDecimal pena = todas.stream().map(OrdenSancion::pena).reduce(BigDecimal.ZERO, BigDecimal::add);
         long porDecidir = todas.stream().filter(OrdenSancion::porDecidir).count();
@@ -121,29 +94,22 @@ final class CorreoSanciones {
                 .append("<ul style=\"margin:0 0 16px;padding-left:20px\">")
                 .append("<li><b>").append(atrasadas.size()).append(atrasadas.size() == 1 ? " orden atrasada" : " órdenes atrasadas")
                 .append("</b>: hoy es su día de decisión, el siguiente al último día que se cobra (llegaron tarde o todavía no llegan).</li>")
-                .append("<li><b>").append(sinAtender.size()).append(" sin atender</b>: ya pasó su día de decisión y todavía no ")
-                .append("se decide ni se reporta su sanción.</li>");
+                .append("<li><b>").append(sinAtender.size()).append(" sin atender</b>: ya pasó su día de decisión (o venció ")
+                .append("la prórroga) y todavía no se decide.</li>");
         if (porDecidir > 0) {
             h.append("<li><b>").append(porDecidir).append(porDecidir == 1 ? " orden necesita" : " órdenes necesitan")
-                    .append("</b> la decisión de Farmacia: cancelarla o seguir esperándola (no ha llegado nada).</li>");
+                    .append("</b> la decisión de Farmacia: cancelarla o esperarla hasta una fecha (no llegó completa).</li>");
         }
         if (!listos.isEmpty()) {
             h.append("<li><b>").append(listos.size()).append(listos.size() == 1 ? " oficio listo" : " oficios listos")
-                    .append(" para emitir</b>: la orden llegó completa (oficio de pena) o el pedido tiene órdenes canceladas ")
-                    .append("(oficio de cancelación), y el oficio todavía no se emite.</li>");
-        }
-        if (!incompletas.isEmpty()) {
-            h.append("<li><b>").append(incompletas.size())
-                    .append(incompletas.size() == 1 ? " orden llegó incompleta</b> y amerita"
-                            : " órdenes llegaron incompletas</b> y ameritan")
-                    .append(" sanción por lo que falta: emite su oficio de pena (se recuerda cada ")
-                    .append(DIAS_RECORDATORIO).append(" días).</li>");
+                    .append(" para emitir</b>: de pena (la orden llegó completa con atraso o ya se decidió) o de deductiva ")
+                    .append("(el pedido tiene órdenes canceladas), y el oficio todavía no se emite.</li>");
         }
         h.append("</ul><p style=\"margin:0 0 16px;font-size:12px;color:#6b6259\">El proveedor tiene hasta la fecha ")
                 .append("requerida + 15 días naturales. La sanción corre desde el día 16 y se cobran como máximo los días ")
                 .append("del contrato (4 si no tiene otro valor; el día en que llega cuenta); el día siguiente es el de ")
-                .append("decisión y se avisa ese día. Una orden deja de aparecer en cuanto se decide, se emite su oficio ")
-                .append("o pasa a ③ Esperando entrega en Seguimiento de sanciones.</p>");
+                .append("decisión y se avisa ese día. Una orden deja de aparecer en cuanto se decide (cancelarla o darle ")
+                .append("prórroga); si la prórroga vence sin que llegue completa, vuelve a aparecer.</p>");
 
         h.append("<table role=\"presentation\" style=\"border-collapse:collapse;margin:0 0 20px\"><tr>");
         if (!todas.isEmpty()) {
@@ -151,8 +117,8 @@ final class CorreoSanciones {
                     .append(tarjeta("Pedidos con órdenes por atender",
                             String.valueOf(todas.stream().map(OrdenSancion::pedidoId).distinct().count())));
         }
-        if (!listos.isEmpty() || !incompletas.isEmpty()) {
-            h.append(tarjeta("Oficios por emitir", String.valueOf(listos.size() + incompletas.size())));
+        if (!listos.isEmpty()) {
+            h.append(tarjeta("Oficios por emitir", String.valueOf(listos.size())));
         }
         h.append("</tr></table>");
 
@@ -160,7 +126,6 @@ final class CorreoSanciones {
         h.append(boton(base, todas));
         seccion(h, "Atrasadas · hoy es su día de decisión", atrasadas, base);
         seccion(h, "Sin atender · ya pasó su día de decisión", sinAtender, base);
-        incompletas(h, incompletas, base);
         listos(h, listos, base);
 
         h.append("<p style=\"margin:20px 0 0;font-size:12px;color:#6b6259\">Pena convencional: % diario del contrato (2.5% si no tiene otro; días ")
@@ -212,18 +177,18 @@ final class CorreoSanciones {
     }
 
     /**
-     * Oficios listos para emitir (paso ④): los MAXIMO_LISTOS primeros y, si hay más, cuántos faltan, con una liga al paso
-     * ④ de Seguimiento de sanciones.
+     * Oficios listos para emitir: los MAXIMO_LISTOS primeros y, si hay más, cuántos faltan, con una liga a «Oficios por
+     * emitir» de Seguimiento de sanciones.
      */
     private static void listos(StringBuilder h, List<SancionVigente> listos, String base) {
         if (listos.isEmpty()) {
             return;
         }
         h.append("<h2 style=\"margin:20px 0 8px;font-size:15px;color:").append(VINO)
-                .append("\">Listos para oficio · paso ④ Emitir oficio (").append(listos.size()).append(")</h2>")
+                .append("\">Listos para oficio · Oficios por emitir (").append(listos.size()).append(")</h2>")
                 .append("<p style=\"margin:0 0 8px;font-size:12px;color:#6b6259\">Ya se puede emitir su oficio en ")
-                .append("Seguimiento de sanciones: el de pena, uno por orden de suministro que llegó completa con atraso; ")
-                .append("el de cancelación, uno por pedido con sus órdenes canceladas.</p>");
+                .append("Seguimiento de sanciones: el de pena, uno por orden de suministro; el de deductiva, uno por ")
+                .append("pedido con sus órdenes canceladas.</p>");
         h.append("<table style=\"border-collapse:collapse;width:100%;font-size:12px\"><thead><tr>");
         for (String t : new String[] {"Pedido", "Oficio", "Orden de<br>suministro", "Proveedor", "Contrato",
                 "Límite<br>(req. + 15)", "Situación", "Días de<br>atraso"}) {
@@ -234,23 +199,23 @@ final class CorreoSanciones {
         h.append("</tr></thead><tbody>");
         boolean par = false;
         for (SancionVigente v : listos.subList(0, Math.min(listos.size(), MAXIMO_LISTOS))) {
-            boolean cancelacion = v.tipo() == TipoOficio.CANCELACION;
+            boolean deductiva = v.tipo() == TipoOficio.DEDUCTIVA;
             String pedido = base == null ? e(v.folio())
-                    : "<a href=\"" + e(base + "/supervision/seguimiento?pedido=" + v.id()) + "\" style=\"color:" + VINO
+                    : "<a href=\"" + e(base + "/contabilidad/seguimiento?pedido=" + v.id()) + "\" style=\"color:" + VINO
                             + ";text-decoration:underline\">" + e(v.folio()) + "</a>";
             String oficio = "<span style=\"display:inline-block;padding:1px 6px;border-radius:8px;font-size:11px;"
-                    + "font-weight:700;white-space:nowrap;" + (cancelacion ? "background:#efe4f7;color:#5b2a86"
-                    : "background:#e3edf9;color:#1f4e8c") + "\">" + (cancelacion ? "Cancelación" : "Pena") + "</span>";
+                    + "font-weight:700;white-space:nowrap;" + (deductiva ? "background:#efe4f7;color:#5b2a86"
+                    : "background:#e3edf9;color:#1f4e8c") + "\">" + (deductiva ? "Deductiva" : "Pena") + "</span>";
             h.append("<tr style=\"background:").append(par ? "#fcfbf8" : "#ffffff").append("\">")
                     .append(celda(pedido, true, false))
                     .append(celda(oficio, false, false))
-                    .append(celda(cancelacion ? "<span style=\"color:#8a7f72\">Las canceladas</span>"
+                    .append(celda(deductiva ? "<span style=\"color:#8a7f72\">Las canceladas</span>"
                             : orden(v), false, false))
                     .append(celda(e(v.proveedor()), false, false))
                     .append(celda(e(v.contrato()), false, false))
                     .append(celda(fecha(v.limiteNatural()), false, false))
                     .append(celda(e(situacionOficio(v)), false, false))
-                    .append(celda(cancelacion ? "<span style=\"color:#8a7f72\">—</span>" : diasAtraso(v), true, true))
+                    .append(celda(deductiva ? "<span style=\"color:#8a7f72\">—</span>" : diasAtraso(v), true, true))
                     .append("</tr>");
             par = !par;
         }
@@ -263,48 +228,11 @@ final class CorreoSanciones {
         if (base != null) {
             h.append("<table role=\"presentation\" style=\"border-collapse:separate;margin:12px 0 0\"><tr>")
                     .append("<td style=\"background:").append(VINO).append(";border-radius:6px;text-align:center\">")
-                    .append("<a href=\"").append(e(base + "/supervision/seguimiento?paso=POR_REPORTAR"))
+                    .append("<a href=\"").append(e(base + "/contabilidad/seguimiento?paso=POR_EMITIR"))
                     .append("\" style=\"display:inline-block;padding:10px 22px;color:#ffffff;font-size:14px;")
-                    .append("font-weight:700;text-decoration:none;border-radius:6px\">Ver los oficios por emitir (paso ④)")
+                    .append("font-weight:700;text-decoration:none;border-radius:6px\">Ver los oficios por emitir")
                     .append(" &rarr;</a></td></tr></table>");
         }
-    }
-
-    /** Órdenes que llegaron incompletas y ya ameritan su oficio de pena por lo que falta. */
-    private static void incompletas(StringBuilder h, List<SancionVigente> incompletas, String base) {
-        if (incompletas.isEmpty()) {
-            return;
-        }
-        h.append("<h2 style=\"margin:20px 0 8px;font-size:15px;color:").append(VINO)
-                .append("\">Llegaron incompletas · ameritan sanción por lo que falta (").append(incompletas.size())
-                .append(")</h2><p style=\"margin:0 0 8px;font-size:12px;color:#6b6259\">Llegó solo una parte y ya pasaron ")
-                .append("los días que se cobran. Emite su oficio de pena en ④ Emitir oficio: reporta los días reales de ")
-                .append("atraso y la pena se calcula por los días que se cobran. Se vuelven a señalar cada ")
-                .append(DIAS_RECORDATORIO).append(" días mientras no se emita.</p>");
-        h.append("<table style=\"border-collapse:collapse;width:100%;font-size:12px\"><thead><tr>");
-        for (String t : new String[] {"Pedido", "Orden de<br>suministro", "Proveedor", "Límite<br>(req. + 15)",
-                "Días de<br>atraso", "Pena<br>calculada"}) {
-            h.append("<th style=\"background:").append(VINO).append(";color:#fff;text-align:left;padding:6px 8px;")
-                    .append("border:1px solid ").append(VINO).append(";vertical-align:bottom;line-height:1.25\">")
-                    .append(t).append("</th>");
-        }
-        h.append("</tr></thead><tbody>");
-        boolean par = false;
-        for (SancionVigente v : incompletas) {
-            String pedido = base == null ? e(v.folio())
-                    : "<a href=\"" + e(base + "/supervision/seguimiento?pedido=" + v.id()) + "\" style=\"color:" + VINO
-                            + ";text-decoration:underline\">" + e(v.folio()) + "</a>";
-            h.append("<tr style=\"background:").append(par ? "#fcfbf8" : "#ffffff").append("\">")
-                    .append(celda(pedido, true, false))
-                    .append(celda(orden(v), false, false))
-                    .append(celda(e(v.proveedor()), false, false))
-                    .append(celda(fecha(v.limiteNatural()), false, false))
-                    .append(celda(diasAtraso(v), true, true))
-                    .append(celda(dinero(v.pena()), false, true))
-                    .append("</tr>");
-            par = !par;
-        }
-        h.append("</tbody></table>");
     }
 
     private static String orden(SancionVigente v) {
@@ -322,14 +250,16 @@ final class CorreoSanciones {
 
     /** Situación del pedido en el renglón de su oficio. */
     static String situacionOficio(SancionVigente v) {
-        if (v.tipo() == TipoOficio.CANCELACION) {
+        if (v.tipo() == TipoOficio.DEDUCTIVA) {
             return "Órdenes canceladas";
         }
         return switch (v.estado() == null ? "" : v.estado()) {
             case "ENTREGADO_CON_ATRASO" -> "Llegó completa con atraso";
-            case "ENTREGA_INCOMPLETA" -> "Llegó incompleta";
+            case "ORDEN_CANCELADA" -> "Se canceló";
+            case "EN_PRORROGA" -> "Con prórroga";
+            case "PRORROGA_VENCIDA" -> "Prórroga vencida";
             case "CERRADO_INCOMPLETO" -> "El ERP lo cerró incompleto";
-            default -> "Llegó lo que no se canceló";
+            default -> "Sigue atrasada";
         };
     }
 
@@ -337,16 +267,18 @@ final class CorreoSanciones {
     static String situacion(OrdenSancion o) {
         String texto = switch (o.situacion()) {
             case OrdenSancion.ENTREGADA_TARDE -> "Entregada tarde";
-            case "SIN_ENTREGAR" -> o.pedidoSinEntregas() ? "Sin entregar" : "Sin entregar (llegó otra orden del pedido)";
+            case "SIN_ENTREGAR" -> "Sin entregar";
             default -> "Entrega incompleta";
         };
         if (o.porDecidir()) {
             return e(texto) + "<br><span style=\"display:inline-block;margin-top:2px;padding:1px 6px;border-radius:8px;"
                     + "background:#fde2e2;color:#a01818;font-size:11px;font-weight:700;white-space:nowrap\">"
-                    + "Decidir: ¿cancelar?</span>";
+                    + (o.prorrogaVencida() ? "Venció la prórroga: ¿cancelar o esperar?" : "Decidir: ¿cancelar o esperar?")
+                    + "</span>";
         }
-        if ("SANCIONAR".equals(o.decision())) {
-            return e(texto) + "<br><span style=\"font-size:11px;color:#6b6259\">Se decidió no cancelar; falta su oficio</span>";
+        if (o.enProrroga()) {
+            return e(texto) + "<br><span style=\"font-size:11px;color:#6b6259\">Con prórroga hasta "
+                    + fecha(o.esperarHasta()) + "</span>";
         }
         return e(texto);
     }
@@ -378,7 +310,7 @@ final class CorreoSanciones {
         if (base == null) {
             return e(o.folio());
         }
-        return "<a href=\"" + e(base + "/supervision/seguimiento?pedido=" + o.pedidoId()) + "\""
+        return "<a href=\"" + e(base + "/contabilidad/seguimiento?pedido=" + o.pedidoId()) + "\""
                 + " title=\"Ver la sanción de este pedido en Seguimiento de sanciones\""
                 + " style=\"color:" + VINO + ";text-decoration:underline\">" + e(o.folio()) + "</a>";
     }
@@ -390,16 +322,16 @@ final class CorreoSanciones {
     private static String ligaSeguimiento(String base, List<OrdenSancion> ordenes) {
         List<String> ids = ordenes.stream().map(o -> String.valueOf(o.pedidoId())).distinct().toList();
         if (ids.size() == 1) {
-            return base + "/supervision/seguimiento?pedido=" + ids.get(0);
+            return base + "/contabilidad/seguimiento?pedido=" + ids.get(0);
         }
         if (ids.size() > MAX_IDS) {
-            return base + "/supervision/seguimiento";
+            return base + "/contabilidad/seguimiento";
         }
-        return base + "/supervision/seguimiento?pedidos=" + ids.stream().collect(Collectors.joining(","));
+        return base + "/contabilidad/seguimiento?pedidos=" + ids.stream().collect(Collectors.joining(","));
     }
 
     /**
-     * URL base de la plataforma sin "/" ni una pantalla (/supervision/seguimiento, /supervision/rescisiones…) al final;
+     * URL base de la plataforma sin "/" ni una pantalla (/contabilidad/seguimiento, /contabilidad/rescisiones…) al final;
      * null si no está configurada. También la usa CorreoConsumoContratos.
      */
     static String base(String urlPlataforma) {
@@ -407,7 +339,9 @@ final class CorreoSanciones {
             return null;
         }
         String u = urlPlataforma.trim().replaceAll("/+$", "");
-        for (String pantalla : new String[] {"/supervision/pedidos", "/supervision/seguimiento",
+        // Las pantallas pasaron a Contabilidad (28/12/2026); se aceptan también las rutas anteriores.
+        for (String pantalla : new String[] {"/contabilidad/pedidos", "/contabilidad/seguimiento", "/contabilidad/contratos/consumo",
+                "/contabilidad/rescisiones", "/contabilidad", "/supervision/pedidos", "/supervision/seguimiento",
                 "/supervision/contratos/consumo", "/supervision/rescisiones", "/supervision"}) {
             if (u.endsWith(pantalla)) {
                 return u.substring(0, u.length() - pantalla.length());

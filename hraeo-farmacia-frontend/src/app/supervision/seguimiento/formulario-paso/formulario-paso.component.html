@@ -11,7 +11,7 @@
       Recursos Materiales recibió el oficio <strong>{{ expediente.oficioFarmacia }}</strong> de Farmacia
       ({{ fechaTexto(expediente.fechaOficioFarmacia) }}), para sancionar al proveedor <strong>{{ expediente.proveedor || 'sin nombre' }}</strong>,
       contrato <strong>{{ expediente.contrato || '—' }}</strong>, pedido <strong>{{ expediente.pedidoFolio }}</strong>,
-      con un cálculo de <strong>{{ dinero(expediente.penaCalculada) }}</strong> (desglose por clave arriba).
+      con un cálculo de <strong>{{ dinero(calculo) }}</strong> (desglose por clave arriba).
     </div>
 
     <label>{{ form.etapa === 'RECIBIDO_RM' ? 'Fecha en que se recibió' : form.etapa === 'PAGADA' ? 'Fecha del pago (depósito o descuento)' : 'Fecha en que ocurrió' }}
@@ -43,7 +43,7 @@
         <input class="campo" type="number" name="monto" min="0" step="0.01" [(ngModel)]="form.montoFinal"
                (ngModelChange)="montoCambiado()" required /></label>
       <div class="ancho nota">
-        <button type="button" class="btn-toolbar btn-chico" (click)="form.montoFinal = expediente.penaCalculada; montoCambiado()">Usar el cálculo de Farmacia ({{ dinero(expediente.penaCalculada) }})</button>
+        <button type="button" class="btn-toolbar btn-chico" (click)="form.montoFinal = calculo; montoCambiado()">Usar el cálculo de Farmacia ({{ dinero(calculo) }})</button>
         <span>Captura el monto que dice el oficio de Recursos Materiales.</span>
       </div>
     </ng-container>
@@ -96,7 +96,7 @@
   </div>
 
   <div *ngIf="!esRm && pideConfirmacion" class="aviso-seg">
-        <span>Este paso le toca a Recursos Materiales: si lo registras aquí, quedará anotado que lo registró Farmacia.</span>
+        <span>Este paso le toca a {{ form.etapa === 'PAGADA' || form.etapa === 'NO_PAGADA' ? 'Recursos Financieros' : 'Recursos Materiales' }}: si lo registras aquí, quedará anotado que lo registró Farmacia.</span>
   </div>
   <div *ngIf="error" class="aviso-seg aviso-error">{{ error }}</div>
 
@@ -104,7 +104,7 @@
   <div *ngIf="confirmandoMonto" class="confirmar-monto" role="alertdialog" aria-labelledby="monto-menor-titulo">
     <div id="monto-menor-titulo" class="confirmar-titulo">El monto final es menor que el cálculo de Farmacia</div>
     <div class="cifras">
-      <span>Cálculo de Farmacia</span><strong>{{ dinero(expediente.penaCalculada) }}</strong>
+      <span>Cálculo de Farmacia</span><strong>{{ dinero(calculo) }}</strong>
       <span>Monto final que capturaste</span><strong>{{ dinero(form.montoFinal) }}</strong>
       <span>Diferencia</span><strong>{{ dinero(diferencia.pesos) }} ({{ diferencia.porcentaje }}% menos)</strong>
     </div>

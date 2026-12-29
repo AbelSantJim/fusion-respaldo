@@ -21,9 +21,12 @@ import com.example.backend.notificaciones.model.Notificaciones.UsuarioNotificaci
 import com.example.backend.notificaciones.service.NotificacionService;
 import com.example.backend.seguimiento.model.Pagina;
 
-/** Pantalla Correos (Supervisión): qué correos recibe cada usuario, envíos a demanda, vista previa y bitácora. */
+/**
+ * Pantalla Correos (Administración, 28/12/2026; antes en Supervisión): qué correos recibe cada usuario, envíos a demanda,
+ * vista previa y bitácora. Va bajo /api/usuarios, que SecurityConfig ya deja solo al rol ADMIN.
+ */
 @RestController
-@RequestMapping("/api/supervision/notificaciones")
+@RequestMapping("/api/usuarios/notificaciones")
 public class NotificacionController {
 
     private final NotificacionService servicio;

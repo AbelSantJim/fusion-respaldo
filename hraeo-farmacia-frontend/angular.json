@@ -49,6 +49,27 @@
               "optimization": false,
               "extractLicenses": false,
               "sourceMap": true
+            },
+            "sigepa": {
+              "budgets": [
+                {
+                  "type": "initial",
+                  "maximumWarning": "500kB",
+                  "maximumError": "1MB"
+                },
+                {
+                  "type": "anyComponentStyle",
+                  "maximumWarning": "8kB",
+                  "maximumError": "64kB"
+                }
+              ],
+              "outputHashing": "all",
+              "fileReplacements": [
+                {
+                  "replace": "src/app/shared/despliegue.ts",
+                  "with": "src/app/shared/despliegue.sigepa.ts"
+                }
+              ]
             }
           },
           "defaultConfiguration": "production"
@@ -64,6 +85,9 @@
             },
             "development": {
               "buildTarget": "hraeo-farmacia-frontend:build:development"
+            },
+            "sigepa": {
+              "buildTarget": "hraeo-farmacia-frontend:build:sigepa"
             }
           },
           "defaultConfiguration": "development"

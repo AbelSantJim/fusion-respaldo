@@ -13,7 +13,7 @@ import { dinero, fechaTexto, hoyIso, mensajeError } from '../seguimiento-utilida
 
 /**
  * Paso 1: Farmacia emite un oficio (número y fecha): el de pena, uno por orden de suministro (cuando llegó completa, o
- * cuando llegó en parte y ya pasó los días que se cobran), o el de cancelación del pedido (órdenes canceladas el día de
+ * cuando llegó en parte y ya pasó los días que se cobran), o el de deductiva del pedido (órdenes canceladas el día de
  * decisión). Crea el expediente de ese tipo y congela el cálculo por
  * clave, que es lo que verá Recursos Materiales; el monto final lo decide RM después. El envío a RM es el paso 2.
  */
@@ -28,7 +28,7 @@ export class ReportarSancionComponent implements OnChanges, OnDestroy {
   @Input({ required: true }) pedidoId!: number;
   @Input() folio: string | null = null;
   @Input() tipo: TipoOficio = 'ATRASO';
-  /** Orden de suministro del oficio de pena; no aplica en el de cancelación. */
+  /** Orden de suministro del oficio de pena; no aplica en el de deductiva. */
   @Input() orden: string | null = null;
   @Output() cerrar = new EventEmitter<void>();
   @Output() reportado = new EventEmitter<Expediente>();

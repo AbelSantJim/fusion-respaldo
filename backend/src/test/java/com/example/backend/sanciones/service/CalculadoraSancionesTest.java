@@ -61,6 +61,16 @@ class CalculadoraSancionesTest {
     }
 
     @Test
+    void ordenCanceladaQueLlegoEnParteDeduceLoQueYaNoSeRecibe() {
+        // Farmacia canceló la orden: llegaron 30 de 100; la deductiva es el 10% de las 70 que faltan × $10 (28/12/2026)
+        var cancelada = new CalculadoraSanciones.Clave("010.000.0001", null, "OS-1", new BigDecimal("100"),
+                new BigDecimal("1000"), null, List.of(llego(10, "30")), true, false);
+        var r = calcular(pedido("PENDIENTE", null, 4, cancelada));
+        igual("70", r.totalDeduccion());
+        igual("100", r.totalPena());                   // los 4 días se cobran completos: llegó después del tope
+    }
+
+    @Test
     void concluidoConRetrasoTerminaElDiaQueLlegoTodo() {
         var r = calcular(pedido("CONCLUIDO", LocalDate.of(2026, 11, 6), 5, clave(llego(6, "100"))));
         assertEquals(2, r.diasAtraso());

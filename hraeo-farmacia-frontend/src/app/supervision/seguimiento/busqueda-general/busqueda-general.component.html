@@ -1,18 +1,5 @@
 <section class="content-card busqueda-general" aria-labelledby="bg-titulo">
-  <div class="bg-cabecera">
-    <h2 id="bg-titulo" class="bg-etiqueta">Buscar</h2>
-    <!-- Dónde busca: en los cinco pasos (resultados aquí) o en la tabla del paso abierto (para su reporte) -->
-    <div class="bg-modos" role="radiogroup" aria-label="Dónde buscar">
-      <label class="bg-modo">
-        <input type="radio" name="bg-modo" [checked]="modo === 'GENERAL'" (change)="cambiarModo('GENERAL')" />
-        Búsqueda general
-      </label>
-      <label class="bg-modo" title="Filtra la tabla del paso abierto; el Excel y el PDF salen con este filtro">
-        <input type="radio" name="bg-modo" [checked]="modo === 'ETAPA'" (change)="cambiarModo('ETAPA')" />
-        Búsqueda por etapa activa
-      </label>
-    </div>
-  </div>
+  <h2 id="bg-titulo" class="bg-etiqueta">Buscar en todas las etapas</h2>
   <!-- Texto y fecha límite; no busca hasta pulsar Buscar (o Enter) -->
   <form class="bg-form" (ngSubmit)="buscar()" autocomplete="off" role="search">
     <div class="filter-field">
@@ -25,7 +12,7 @@
       </div>
     </div>
     <fieldset class="bg-fechas">
-      <legend class="grupo-titulo">{{ etiquetaFecha }}</legend>
+      <legend class="grupo-titulo"><span class="ayuda-hover" [title]="ayudaFechaLimite">Fecha límite</span></legend>
       <div class="filter-field">
         <label for="bg-desde">Desde</label>
         <app-campo-fecha idEntrada="bg-desde" name="desde" [max]="hasta || null" [(ngModel)]="desde" (confirmar)="buscar()" />
@@ -39,7 +26,7 @@
       <button type="button" class="btn-toolbar" (click)="cerrar()"><span>Limpiar</span></button>
       <button type="submit" class="btn-primary-wine" [disabled]="buscando || !hayCriterio">
         <span *ngIf="buscando" class="spinner-border spinner-border-sm me-1"></span>
-        {{ modo === 'ETAPA' ? 'Filtrar etapa' : 'Buscar' }}
+        Buscar
       </button>
     </div>
   </form>
@@ -53,7 +40,7 @@
         de {{ pedidos }} {{ pedidos === 1 ? 'pedido' : 'pedidos' }}: <strong>{{ buscado }}</strong>
       </span>
       <span *ngIf="!resultados.length">
-        Nada coincide con <strong>{{ buscado }}</strong> en ningún paso. Un pedido solo aparece aquí si tiene sanción
+        Nada coincide con <strong>{{ buscado }}</strong> en ninguna etapa. Un pedido solo aparece aquí si tiene sanción
         (pasó su fecha límite sin llegar completo) o un oficio emitido.
       </span>
       <button type="button" class="btn-toolbar" (click)="limpiarResultados()"><span>Cerrar</span></button>
@@ -63,7 +50,7 @@
       <table class="data-table">
         <thead>
           <tr>
-            <th>Paso</th>
+            <th>Etapa</th>
             <th>Pedido</th>
             <th>Oficio</th>
             <th>Orden de suministro</th>
@@ -74,7 +61,7 @@
         </thead>
         <tbody>
           <tr *ngFor="let r of resultados; trackBy: fila">
-            <td class="text-nowrap"><span class="bg-paso">{{ numero(r.paso) }}</span> {{ titulo(r.paso) }}</td>
+            <td class="text-nowrap">{{ titulo(r.paso) }}</td>
             <td class="fw-semibold">{{ r.folio }}</td>
             <td>{{ r.oficio }}</td>
             <td class="text-nowrap">{{ r.orden }}</td>
@@ -88,8 +75,8 @@
                       title="Ver el detalle del pedido" [attr.aria-label]="'Ver el detalle del pedido ' + r.folio">
                               </button>
               <button type="button" class="btn-toolbar bg-boton" (click)="irA(r)"
-                      [title]="'Abrir ' + numero(r.paso) + ' ' + titulo(r.paso) + ' con este pedido'">
-                <span>Ir a {{ numero(r.paso) }}</span>              </button>
+                      [title]="'Abrir «' + titulo(r.paso) + '» con este pedido'">
+                <span>Ir a la etapa</span>              </button>
             </td>
           </tr>
         </tbody>

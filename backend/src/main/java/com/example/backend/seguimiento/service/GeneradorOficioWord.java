@@ -27,16 +27,26 @@ import com.example.backend.seguimiento.model.EncabezadoOficio;
 import com.example.backend.seguimiento.model.RenglonOficio;
 
 /**
- * Arma el .docx de los oficios de Farmacia (atraso y cancelación) sobre plantillas/oficio-sancion.docx, que trae el
- * membrete, el pie, los estilos y los márgenes del oficio que usa Farmacia. De la plantilla se reemplaza solo
- * word/document.xml; para cambiar el membrete basta con editar la plantilla en Word (sin tocar el cuerpo). Cada tipo
- * tiene su tabla, como en los oficios que usa Farmacia.
+ * Arma el .docx de los oficios de Farmacia (pena y deductiva) sobre plantillas/oficio-sancion.docx, que trae los
+ * estilos y ajustes del oficio que usa Farmacia. De la plantilla se reemplaza solo word/document.xml. Cada tipo tiene su
+ * tabla, como en los oficios que usa Farmacia.
+ * <p>
+ * Sin membrete (29/12/2026): el membrete y el pie cambian cada año, así que el Word sale limpio para que Farmacia pegue
+ * el vigente. Los márgenes dejan el espacio que ocupaban.
  */
 @Component
 public class GeneradorOficioWord {
 
     private static final String PLANTILLA = "plantillas/oficio-sancion.docx";
     private static final String DOCUMENTO = "word/document.xml";
+
+    /**
+     * Hoja carta sin encabezado ni pie. Los márgenes superior e inferior dejan el espacio del membrete y del pie que
+     * Farmacia pega en Word (los del oficio con membrete).
+     */
+    public static final String SECCION_SIN_MEMBRETE = "<w:sectPr><w:pgSz w:w=\"12240\" w:h=\"15840\"/>"
+            + "<w:pgMar w:top=\"2552\" w:right=\"1701\" w:bottom=\"1850\" w:left=\"1701\" w:header=\"708\""
+            + " w:footer=\"708\" w:gutter=\"0\"/><w:cols w:space=\"708\"/><w:docGrid w:linePitch=\"360\"/></w:sectPr>";
     private static final Locale ES_MX = Locale.of("es", "MX");
     private static final DateTimeFormatter FECHA_LARGA = DateTimeFormatter.ofPattern("d 'de' MMMM 'de' yyyy", ES_MX);
     private static final DateTimeFormatter FECHA_CORTA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
@@ -51,7 +61,7 @@ public class GeneradorOficioWord {
     private static final int ANCHO_TEXTO = 12240 - 2 * 1701;
     /** Columnas de la tabla: título y ancho en twips (suman ANCHO_TEXTO). */
     private static final Map<String, Integer> COLUMNAS = columnas();
-    private static final Map<String, Integer> COLUMNAS_CANCELACION = columnasCancelacion();
+    private static final Map<String, Integer> COLUMNAS_DEDUCTIVA = columnasDeductiva();
 
     /** Letra de la tabla y de sus títulos, en medios puntos. */
     private static final int LETRA_TABLA = 11;
@@ -64,17 +74,25 @@ public class GeneradorOficioWord {
     }
 
     public byte[] generar(EncabezadoOficio encabezado, DatosOficio datos) {
+        return empaquetar(documento(encabezado, datos));
+    }
+
+    /**
+     * El .docx con la plantilla (estilos y ajustes) y este word/document.xml. Lo usan también los documentos de la
+     * rescisión de contratos.
+     */
+    public byte[] empaquetar(String documentoXml) {
         ByteArrayOutputStream salida = new ByteArrayOutputStream();
         try (ZipOutputStream zip = new ZipOutputStream(salida)) {
             for (Map.Entry<String, byte[]> parte : plantilla.entrySet()) {
                 zip.putNextEntry(new ZipEntry(parte.getKey()));
                 zip.write(DOCUMENTO.equals(parte.getKey())
-                        ? documento(encabezado, datos).getBytes(StandardCharsets.UTF_8)
+                        ? documentoXml.getBytes(StandardCharsets.UTF_8)
                         : parte.getValue());
                 zip.closeEntry();
             }
         } catch (IOException e) {
-            throw new UncheckedIOException("No se pudo armar el oficio en Word.", e);
+            throw new UncheckedIOException("No se pudo armar el documento en Word.", e);
         }
         return salida.toByteArray();
     }
@@ -103,21 +121,21 @@ public class GeneradorOficioWord {
 
         String contrato = d.contrato() == null ? "S/N" : d.contrato();
         String solicitud = nulo(e.solicitud()).isBlank() ? "pena convencional" : e.solicitud().strip();
-        boolean cancelacion = d.tipo() == TipoOficio.CANCELACION;
+        boolean deductiva = d.tipo() == TipoOficio.DEDUCTIVA;
         x.append(parrafo("<w:jc w:val=\"both\"/>",
                 corrida("Por medio del presente y en base al contrato Num. ", false)
                         + corrida(contrato, true)
                         + corrida(", celebrado entre este el Hospital Regional de Alta Especialidad de Oaxaca y el proveedor ", false)
                         + corrida(nulo(d.proveedor()).toUpperCase(ES_MX) + ",", true)
-                        + corrida(cancelacion ? " del " : " ", false)
-                        + corrida(cancelacion ? "pedido " + nulo(d.pedido()) : "pedido " + nulo(d.pedido()) + ",", true)
+                        + corrida(deductiva ? " del " : " ", false)
+                        + corrida(deductiva ? "pedido " + nulo(d.pedido()) : "pedido " + nulo(d.pedido()) + ",", true)
                         + corrida(" solicito la ", false)
-                        + corrida(solicitud, cancelacion)
-                        + corrida((cancelacion ? "," : "")
+                        + corrida(solicitud, deductiva)
+                        + corrida((deductiva ? "," : "")
                                 + " por incumplimiento en la entrega de los bienes, de acuerdo a la siguiente información:", false)));
 
         // como en el oficio original, sin renglón en blanco después de la tabla
-        x.append(cancelacion ? tablaCancelacion(d) : tabla(d));
+        x.append(deductiva ? tablaDeductiva(d) : tabla(d));
         if (!nulo(e.parrafo()).isBlank()) {
             x.append(parrafo("<w:spacing w:before=\"160\" w:line=\"276\" w:lineRule=\"auto\"/><w:jc w:val=\"both\"/>",
                     corrida(e.parrafo().strip(), false)));
@@ -147,14 +165,7 @@ public class GeneradorOficioWord {
             x.append(parrafo(copias, corridaCopia("Elaboró: " + e.elaboro(), false)));
         }
 
-        x.append("<w:sectPr><w:headerReference w:type=\"default\" r:id=\"rIdEncabezado\"/>")
-                .append("<w:footerReference w:type=\"default\" r:id=\"rIdPie\"/>")
-                // Margen inferior mayor que el del oficio original: el pie de la plantilla (imagen) sube más allá de
-                // 1417 y el texto se le encimaba; así Word pasa a otra hoja antes de llegar a él.
-                .append("<w:pgSz w:w=\"12240\" w:h=\"15840\"/>")
-                .append("<w:pgMar w:top=\"2552\" w:right=\"1701\" w:bottom=\"1850\" w:left=\"1701\" w:header=\"708\" w:footer=\"708\" w:gutter=\"0\"/>")
-                .append("<w:cols w:space=\"708\"/><w:docGrid w:linePitch=\"360\"/></w:sectPr>")
-                .append("</w:body></w:document>");
+        x.append(SECCION_SIN_MEMBRETE).append("</w:body></w:document>");
         return x.toString();
     }
 
@@ -195,10 +206,13 @@ public class GeneradorOficioWord {
         return t.append("</w:tbl>").toString();
     }
 
-    /** Tabla del oficio de cancelación: lo que se pidió de las órdenes canceladas y lo que llegó (nada). */
-    private static String tablaCancelacion(DatosOficio d) {
-        StringBuilder t = encabezadoTabla(COLUMNAS_CANCELACION);
-        Integer[] anchos = COLUMNAS_CANCELACION.values().toArray(Integer[]::new);
+    /**
+     * Tabla del oficio de deductiva: lo que se pidió de las órdenes canceladas, lo que llegó y el importe de lo que ya no
+     * se recibirá (la base de la deductiva).
+     */
+    private static String tablaDeductiva(DatosOficio d) {
+        StringBuilder t = encabezadoTabla(COLUMNAS_DEDUCTIVA);
+        Integer[] anchos = COLUMNAS_DEDUCTIVA.values().toArray(Integer[]::new);
         for (RenglonOficio r : d.renglones()) {
             t.append("<w:tr><w:trPr><w:cantSplit/></w:trPr>")
                     .append(celda(r.clave(), anchos[0], "left", false, null))
@@ -230,17 +244,17 @@ public class GeneradorOficioWord {
         return t.append("</w:tr>");
     }
 
-    private static Map<String, Integer> columnasCancelacion() {
+    private static Map<String, Integer> columnasDeductiva() {
         Map<String, Integer> c = new LinkedHashMap<>();
         c.put("CLAVE", 1300);
         c.put("DESCRIPCIÓN", 2400);
         c.put("CANTIDAD SOLICITADA", 900);
         c.put("FECHA LÍMITE DE ENTREGA", 1000);
-        c.put("IMPORTE", 1150);
+        c.put("IMPORTE NO ENTREGADO", 1150);
         c.put("ORDEN DE SUMINISTRO", 1288);
         c.put("CANTIDAD RECIBIDA", 800);
         if (c.values().stream().mapToInt(Integer::intValue).sum() != ANCHO_TEXTO) {
-            throw new IllegalStateException("Las columnas del oficio de cancelación deben sumar el ancho del texto.");
+            throw new IllegalStateException("Las columnas del oficio de deductiva deben sumar el ancho del texto.");
         }
         return c;
     }
@@ -329,7 +343,7 @@ public class GeneradorOficioWord {
     }
 
     /** Escapa el texto para XML y quita caracteres de control que Word no acepta. */
-    static String xml(String texto) {
+    public static String xml(String texto) {
         StringBuilder s = new StringBuilder(texto.length());
         for (char c : texto.toCharArray()) {
             switch (c) {

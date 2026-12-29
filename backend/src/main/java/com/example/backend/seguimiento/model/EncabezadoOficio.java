@@ -4,7 +4,7 @@ import java.time.LocalDate;
 
 /**
  * Los datos del oficio que no salen del pedido. La plataforma los sugiere (parámetros oficio.* y, en el de cancelación,
- * oficio_cancelacion.*) y Farmacia los ajusta antes de descargar. destinatarioCargo, firmanteCargo y ccp pueden traer
+ * oficio_deductiva.*) y Farmacia los ajusta antes de descargar. destinatarioCargo, firmanteCargo y ccp pueden traer
  * varios renglones separados por salto de línea.
  *
  * @param solicitud lo que se solicita («pena convencional»; en cancelación, p. ej. «PENA CONVENCIONAL Y RESCISIÓN DE

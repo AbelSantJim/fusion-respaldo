@@ -4,10 +4,14 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 /**
- * Una orden de suministro de un pedido con sanción (flujo de Farmacia, 15/12/2026): el proveedor tiene hasta la fecha
- * requerida + 15 días naturales; se cobran como máximo los días máximos de su contrato (4 si no tiene) y el día
- * siguiente, el de decisión, Farmacia decide si cancela la orden cuando no llegó nada de ninguna orden de su pedido
- * (16/12/2026). Si llegó algo del pedido, lo que falta no se cancela: amerita su oficio de pena.
+ * Una orden de suministro de un pedido con sanción (flujo de Farmacia, revisado el 28/12/2026): el proveedor tiene hasta
+ * la fecha requerida + 15 días naturales; se cobran como máximo los días máximos de su contrato (4 si no tiene). El día
+ * siguiente, el de decisión, Farmacia decide por cada orden que no llegó completa (no llegó nada o llegó una parte):
+ * <ul>
+ *   <li>cancelarla: lo que no llegó ya no se recibe. Se emiten su oficio de pena y el de deductiva del pedido;</li>
+ *   <li>esperarla hasta una fecha (prórroga): se emite su oficio de pena. Si no llega completa para esa fecha, vuelve a
+ *       decidirse.</li>
+ * </ul>
  *
  * @param ordenSuministro '' si los renglones no la tienen capturada
  * @param limiteNatural   fecha requerida + 15 días (la que cuenta)
@@ -18,8 +22,8 @@ import java.time.LocalDate;
  * @param situacion       con lo recibido hasta hoy: ENTREGADA_TARDE (llegó completa), SIN_ENTREGAR (no ha llegado nada)
  *                        o ENTREGA_INCOMPLETA (llegó una parte)
  * @param pena            pena convencional calculada de la orden (sugerencia; solo la consulta Recursos Materiales)
- * @param decision        CANCELAR o SANCIONAR («no cancelar»: se espera la entrega); null si nadie ha decidido
- * @param pedidoSinEntregas no ha llegado nada de ninguna orden del pedido: solo así se puede cancelar
+ * @param decision        CANCELAR o SANCIONAR (esperar hasta esperarHasta); null si nadie ha decidido
+ * @param esperarHasta    con SANCIONAR, hasta qué fecha se espera la orden (prórroga); null en las demás
  */
 public record OrdenSancion(
         long pedidoId,
@@ -36,7 +40,7 @@ public record OrdenSancion(
         String situacion,
         BigDecimal pena,
         String decision,
-        boolean pedidoSinEntregas
+        LocalDate esperarHasta
 ) {
     public static final String ENTREGADA_TARDE = "ENTREGADA_TARDE";
     public static final String SIN_ENTREGAR = "SIN_ENTREGAR";
@@ -44,12 +48,17 @@ public record OrdenSancion(
     public static final String CANCELAR = "CANCELAR";
     public static final String SANCIONAR = "SANCIONAR";
 
-    /** Orden de un pedido del que no ha llegado nada (para pruebas y cálculos que no lo distinguen). */
+    /** Orden sin prórroga (para pruebas y cálculos que no la usan). */
     public OrdenSancion(long pedidoId, String folio, String ordenSuministro, String proveedor, String contrato,
                         LocalDate fechaRequerida, LocalDate limiteNatural, LocalDate limiteErp, int dia, int diasSancion,
                         int diasMaximos, String situacion, BigDecimal pena, String decision) {
         this(pedidoId, folio, ordenSuministro, proveedor, contrato, fechaRequerida, limiteNatural, limiteErp, dia,
-                diasSancion, diasMaximos, situacion, pena, decision, true);
+                diasSancion, diasMaximos, situacion, pena, decision, null);
+    }
+
+    /** La fecha con la que se calculó (limiteNatural + dia). */
+    public LocalDate hoy() {
+        return limiteNatural.plusDays(dia);
     }
 
     /** Día de decisión: el siguiente al último día que se cobra (el 5º con el tope de 4). */
@@ -62,49 +71,52 @@ public record OrdenSancion(
         return dia > diasMaximos;
     }
 
-    /**
-     * Se puede cancelar: no ha llegado nada de ninguna orden del pedido (16/12/2026). Si llegó algo, solo queda esperar lo
-     * que falta y emitir su oficio de pena.
-     */
-    public boolean cancelable() {
-        return SIN_ENTREGAR.equals(situacion) && pedidoSinEntregas;
+    /** Ya llegó todo lo que se pidió (aunque haya sido tarde). */
+    public boolean completa() {
+        return ENTREGADA_TARDE.equals(situacion);
     }
 
-    /**
-     * Falta algo y el pedido ya recibió una parte (de esta orden o de otra): no se cancela; pasado el tope amerita su
-     * oficio de pena por lo que falta.
-     */
-    public boolean faltante() {
-        return ENTREGA_INCOMPLETA.equals(situacion) || (SIN_ENTREGAR.equals(situacion) && !pedidoSinEntregas);
-    }
-
-    /** Ya se puede emitir su oficio de pena: llegó completa, o llegó una parte del pedido y ya pasó el tope. */
-    public boolean ameritaOficioDePena() {
-        return !cancelada() && (ENTREGADA_TARDE.equals(situacion) || (faltante() && pasoElTope()));
+    /** Llegó una parte y falta el resto. */
+    public boolean incompleta() {
+        return ENTREGA_INCOMPLETA.equals(situacion);
     }
 
     public boolean cancelada() {
         return CANCELAR.equals(decision);
     }
 
-    /**
-     * Se decidió esperarla («no cancelar») y sigue sin llegar nada: Farmacia todavía puede cancelarla. La decisión anterior
-     * se da de baja y queda en el historial.
-     */
-    public boolean cancelableDespues() {
-        return SANCIONAR.equals(decision) && cancelable() && pasoElTope();
+    /** Se decidió esperarla hasta esperarHasta. */
+    public boolean esperando() {
+        return SANCIONAR.equals(decision);
     }
 
-    /** Necesita la decisión de Farmacia: llegó al día de decisión sin que llegara nada y nadie ha decidido. */
+    /** Se esperaba y ya pasó la fecha de la prórroga sin que llegara completa: vuelve a decidirse. */
+    public boolean prorrogaVencida() {
+        return esperando() && !completa() && esperarHasta != null && hoy().isAfter(esperarHasta);
+    }
+
+    /** Se está esperando dentro de su prórroga (etapa «Con prórroga»). */
+    public boolean enProrroga() {
+        return pasoElTope() && esperando() && !completa() && !prorrogaVencida();
+    }
+
+    /**
+     * Necesita la decisión de Farmacia: pasó el tope sin llegar completa y nadie ha decidido, o se le venció la prórroga.
+     */
     public boolean porDecidir() {
-        return pasoElTope() && cancelable() && decision == null;
+        return pasoElTope() && !completa() && (decision == null || prorrogaVencida());
+    }
+
+    /** Se puede cancelar: pasó el tope, no llegó completa y no se ha cancelado (también desde la prórroga). */
+    public boolean cancelable() {
+        return pasoElTope() && !completa() && !cancelada();
     }
 
     /**
-     * Sin avances: pasó el tope sin llegar completa y no se canceló (se decidió esperarla, o llegó una parte). El oficio de
-     * atraso de su pedido no sale hasta que llegue.
+     * Ya se puede emitir su oficio de pena: llegó completa con atraso, o pasó el tope y ya se decidió (cancelar o esperar):
+     * el oficio sale el día de la decisión (28/12/2026).
      */
-    public boolean sinAvance() {
-        return pasoElTope() && !ENTREGADA_TARDE.equals(situacion) && !cancelada() && !porDecidir();
+    public boolean ameritaOficioDePena() {
+        return completa() || (pasoElTope() && decision != null);
     }
 }

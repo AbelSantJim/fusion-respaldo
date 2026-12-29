@@ -1,9 +1,9 @@
 <div class="page-container page-animated">
-  <a class="volver" [routerLink]="['/supervision/recursos-materiales']">Volver a las sanciones</a>
+  <a class="volver" [routerLink]="[bandeja.ruta]">Volver a las sanciones</a>
 
   <header class="module-header">
     <div class="header-left">
-      <span class="badge-tag">Recursos Materiales · Sanción {{ expediente?.folio }}</span>
+      <span class="badge-tag">{{ nombreArea }} · Sanción {{ expediente?.folio }}</span>
       <h1 class="page-title">{{ expediente?.proveedor || 'Sanción a proveedor' }}</h1>
     </div>
   </header>
@@ -25,7 +25,7 @@
                 <span>Paso {{ etapaInfo(e.etapa).paso + 1 }} de 6: {{ toca[e.etapa] }}</span>
       </div>
       <div class="toca" *ngIf="concluido">
-        <span>Sanción concluida: {{ etapaInfo(e.etapa).etiqueta }}</span>
+        <span>{{ etapaInfo(e.etapa).paso === 6 ? 'Sanción concluida' : 'Ya no te toca nada: sigue Recursos Financieros' }}: {{ etapaInfo(e.etapa).etiqueta }}</span>
       </div>
 
       <div class="datos">
@@ -35,17 +35,17 @@
         <div><span>Oficio</span><strong>{{ tiposOficio[e.tipo] }}</strong></div>
         <div *ngIf="e.tipo === 'ATRASO' && e.ordenSuministro"><span>Orden de suministro</span><strong>{{ e.ordenSuministro }}</strong></div>
         <div><span>Oficio de Farmacia</span><strong>{{ e.oficioFarmacia }}</strong><span>{{ fechaTexto(e.fechaOficioFarmacia) }}</span></div>
-        <div><span>Cálculo de Farmacia</span><strong>{{ dinero(e.penaCalculada) }}</strong><span>{{ e.diasAtraso }} días de sanción</span></div>
+        <div><span>Cálculo de Farmacia</span><strong>{{ dinero(montoCalculado(e)) }}</strong><span>{{ e.tipo === 'DEDUCTIVA' ? 'Deductiva de lo no entregado' : e.diasAtraso + ' días de sanción' }}</span></div>
         <div *ngIf="e.montoFinal != null"><span>Monto final (RM)</span><strong>{{ dinero(e.montoFinal) }}</strong></div>
       </div>
 
       <app-desglose-claves [expediente]="e" />
 
       <h2 class="seccion-titulo" *ngIf="!concluido">Confirmar el paso</h2>
-      <app-formulario-paso *ngIf="!concluido || corrigiendo" [expediente]="e" area="RECURSOS_MATERIALES" [enviar]="enviar"
+      <app-formulario-paso *ngIf="!concluido || corrigiendo" [expediente]="e" [area]="area" [enviar]="enviar"
                            [cancelable]="corrigiendo" (guardado)="guardado($event)" (cancelar)="corrigiendo = false" />
       <button *ngIf="concluido && !corrigiendo" type="button" class="btn-toolbar" (click)="corrigiendo = true">
-        <span>Corregir el resultado</span>
+        <span>{{ area === 'RECURSOS_FINANCIEROS' ? 'Corregir el resultado' : 'Corregir el último paso' }}</span>
       </button>
 
       <h2 class="seccion-titulo">Seguimiento</h2>

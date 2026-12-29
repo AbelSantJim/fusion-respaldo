@@ -64,7 +64,33 @@ public class ServicioPermisos {
 
     public static boolean escrituraPropia(String puesto, String uri) {
         return ("AUXILIAR_TRANSPARENCIA".equals(puesto) && (uri.startsWith(RUTA_CARTA_CANJE) || uri.equals(RUTA_FABRICANTE)))
-                || ("AUXILIAR_AUDITORIA".equals(puesto) && uri.equals(RUTA_REVISION_ALERTAS));
+                || ("AUXILIAR_AUDITORIA".equals(puesto) && uri.equals(RUTA_REVISION_ALERTAS))
+                || ("AUXILIAR_CONTABILIDAD".equals(puesto) && esRutaContabilidad(uri));
+    }
+
+    /**
+     * Módulos de SIGEPA que lleva Contabilidad (28/12/2026): proveedores, contratos, pedidos, seguimiento de sanciones y
+     * rescisión de contratos, con sus altas y cambios (gestión). Solo los ven los roles FARMACIA y ALMACEN con puesto
+     * AUXILIAR_CONTABILIDAD; Supervisión ya no. Recursos Materiales, Jurídico y Correos siguen en Supervisión.
+     * Las rutas conservan /api/supervision para no mover los controladores.
+     */
+    public static final String[] RUTAS_CONTABILIDAD = {
+            "/api/supervision/proveedores/**", "/api/supervision/contratos/**", "/api/supervision/pedidos/**",
+            "/api/supervision/seguimiento/**", "/api/supervision/rescisiones/**", "/api/supervision/gestion/**"};
+
+    /** Autoridad que el filtro da a Farmacia y Almacén con puesto AUXILIAR_CONTABILIDAD. */
+    public static final String CONTABILIDAD = "CONTABILIDAD";
+
+    public static boolean contabilidad(String rol, String puesto) {
+        return ("FARMACIA".equals(rol) || "ALMACEN".equals(rol)) && "AUXILIAR_CONTABILIDAD".equals(puesto);
+    }
+
+    static boolean esRutaContabilidad(String uri) {
+        for (String ruta : RUTAS_CONTABILIDAD) {
+            String base = ruta.substring(0, ruta.length() - 3);
+            if (uri.equals(base) || uri.startsWith(base + "/")) return true;
+        }
+        return false;
     }
 
     /** Consultas con nombres de pacientes: Transparencia y Contabilidad no las ven (HU57, HU64). */

@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Subscription } from 'rxjs';
 import { SeguimientoService } from '../seguimiento.service';
-import { Expediente, FORMAS_PAGO, SancionPendiente, TIPOS_OFICIO, etapaInfo } from '../seguimiento.models';
+import { Expediente, FORMAS_PAGO, SancionPendiente, TIPOS_OFICIO, etapaInfo, montoCalculado } from '../seguimiento.models';
 import { dinero, fechaTexto, mensajeError } from '../seguimiento-utilidades';
 import { etiquetaPlazoSancion } from '../plazos';
 
@@ -121,7 +121,7 @@ export class EstadoSancionComponent implements OnChanges, OnDestroy {
     return [
       {
         titulo: 'Califica para sanción', estado: 'hecha', fecha: null,
-        lineas: [`Límite ${fechaTexto(e.fechaEntrega)} · ${dias(e.diasAtraso)} de atraso · ${dinero(e.penaCalculada)}`]
+        lineas: [`Límite ${fechaTexto(e.fechaEntrega)} · ${dias(e.diasAtraso)} de atraso · ${dinero(montoCalculado(e))}`]
       },
       ...this.siguientes(e)
     ];

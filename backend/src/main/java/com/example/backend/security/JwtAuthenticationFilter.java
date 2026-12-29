@@ -149,8 +149,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         // El rol sale de la base de datos y no del token: si el administrador lo cambia,
         // los permisos nuevos aplican desde la siguiente petición (HU07 CA3).
         String rol = usuario.getRol().getNombre();
-        var authentication = new UsernamePasswordAuthenticationToken(
-                nombreUsuario, null, List.of(new SimpleGrantedAuthority("ROLE_" + rol)));
+        // Contabilidad (Farmacia o Almacén) lleva los módulos de SIGEPA (ServicioPermisos.RUTAS_CONTABILIDAD).
+        var autoridades = ServicioPermisos.contabilidad(rol, usuario.getPuesto())
+                ? List.of(new SimpleGrantedAuthority("ROLE_" + rol), new SimpleGrantedAuthority(ServicioPermisos.CONTABILIDAD))
+                : List.of(new SimpleGrantedAuthority("ROLE_" + rol));
+        var authentication = new UsernamePasswordAuthenticationToken(nombreUsuario, null, autoridades);
 
         SecurityContextHolder.getContext().setAuthentication(authentication);
         return usuario;

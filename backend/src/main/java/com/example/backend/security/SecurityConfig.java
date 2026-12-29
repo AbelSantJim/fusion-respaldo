@@ -15,6 +15,7 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import com.example.backend.usuarios.service.ServicioPermisos;
 import java.io.IOException;
 import java.util.List;
 
@@ -85,6 +86,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/farmacia/responsables/conteos").hasRole("SUPERVISION")
                         .requestMatchers(HttpMethod.GET, "/api/farmacia/**").hasAnyRole("FARMACIA", "SUPERVISION")
                         .requestMatchers("/api/farmacia/**").hasRole("FARMACIA")
+                        // Módulos de SIGEPA (proveedores, contratos, pedidos, sanciones y rescisión): solo Contabilidad
+                        // (puesto AUXILIAR_CONTABILIDAD de Farmacia o Almacén).
+                        .requestMatchers(ServicioPermisos.RUTAS_CONTABILIDAD).hasAuthority(ServicioPermisos.CONTABILIDAD)
                         // Reportes de auditoría y transparencia (HU62–HU72): solo Supervisión.
                         .requestMatchers("/api/supervision/**").hasRole("SUPERVISION")
                         .anyRequest().authenticated()

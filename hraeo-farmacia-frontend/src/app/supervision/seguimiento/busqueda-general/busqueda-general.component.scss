@@ -36,9 +36,5 @@
   font-size: 13px;
 }
 
-.bg-paso { font-size: 16px; font-weight: 700; color: var(--g-guinda-medio); }
 .bg-boton { padding: 4px 10px; font-size: 12px; & + & { margin-left: 6px; } }
 
-.bg-cabecera { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; margin-bottom: 10px; .bg-etiqueta { margin: 0; } }
-.bg-modos { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; }
-.bg-modo { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; input { accent-color: var(--g-guinda-medio); } }

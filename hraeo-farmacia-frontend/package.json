@@ -11,6 +11,7 @@
     "start:iphone-https": "ng serve --host 0.0.0.0 --port 4201 --ssl --ssl-cert certs/haero.pem --ssl-key certs/haero-key.pem",
     "start:ambos": "concurrently -n PC-HTTP,IPHONE-HTTPS -c cyan,magenta \"npm:start:pc-http\" \"npm:start:iphone-https\"",
     "build": "ng build",
+    "build:sigepa": "ng build --configuration sigepa",
     "watch": "ng build --watch --configuration development",
     "test": "ng test"
   },

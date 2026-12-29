@@ -44,7 +44,7 @@ public class OficioRepository {
         this.db = db;
     }
 
-    /** Parámetros de un prefijo (oficio.* u oficio_cancelacion.*), con la clave sin el prefijo → valor. */
+    /** Parámetros de un prefijo (oficio.* u oficio_deductiva.*), con la clave sin el prefijo → valor. */
     public Map<String, String> parametros(String prefijo) {
         Map<String, String> valores = new HashMap<>();
         db.sql("SELECT clave, valor FROM sancion_parametro WHERE clave LIKE :prefijo")
@@ -73,10 +73,11 @@ public class OficioRepository {
     }
 
     /**
-     * Renglones del pedido en el orden de Intelisis, cada uno con sus entradas en orden de llegada. ATRASO: sin los de
-     * órdenes de suministro que Farmacia canceló; CANCELACION: solo esos, los del oficio de ese expediente o, sin
-     * expediente, los que todavía no salen en un oficio de cancelación. ordenSuministro: en el de pena, solo los renglones
-     * de esa orden ('' = sin orden capturada); null = todos.
+     * Renglones del pedido en el orden de Intelisis, cada uno con sus entradas en orden de llegada. ATRASO: todos (la
+     * pena también se cobra de las órdenes que Farmacia canceló); DEDUCTIVA: solo los de órdenes canceladas, los del
+     * oficio de ese expediente o, sin expediente, los que todavía no salen en un oficio de deductiva. ordenSuministro: en
+     * el de pena, solo los renglones de esa orden ('' = sin orden capturada); null = todos. En las órdenes canceladas
+     * cuenta lo que se pidió, aunque Intelisis cancele después las cantidades.
      */
     public List<RenglonPedido> renglones(long pedidoId, TipoOficio tipo, Long expedienteId, String ordenSuministro) {
         // Entradas por clave; van al primer renglón del pedido con esa clave
@@ -104,25 +105,23 @@ public class OficioRepository {
                 });
 
         String orden = "ISNULL(LTRIM(RTRIM(pr.orden_suministro)), '')";
+        String cancelada = """
+                EXISTS (SELECT 1 FROM decision_orden_suministro dc
+                        WHERE dc.pedido_compra_id = pr.compra_id AND dc.orden_suministro = %s
+                          AND dc.decision = 'CANCELAR' AND dc.baja_en IS NULL%s)""";
+        String deductiva = expedienteId != null ? " AND dc.expediente_id = :expediente"
+                : " AND NOT EXISTS (SELECT 1 FROM sancion_expediente sx WHERE sx.id = dc.expediente_id"
+                        + " AND sx.baja_en IS NULL)";
         Map<Long, RenglonPedido> renglones = new LinkedHashMap<>();
         db.sql("""
                         SELECT pr.renglon, pr.clave, pr.descripcion, pr.orden_suministro,
-                               %s AS cantidad, ISNULL(pr.costo, 0) AS costo
+                               CASE WHEN %s THEN pr.cantidad ELSE pr.cantidad - pr.cancelada END AS cantidad,
+                               ISNULL(pr.costo, 0) AS costo
                         FROM v_pedido_partida pr
-                        WHERE pr.compra_id = :pedidoId
-                          AND %s EXISTS (SELECT 1 FROM decision_orden_suministro dc
-                                         WHERE dc.pedido_compra_id = pr.compra_id
-                                           AND dc.orden_suministro = %s
-                                           AND dc.decision = 'CANCELAR' AND dc.baja_en IS NULL%s)%s
+                        WHERE pr.compra_id = :pedidoId%s%s
                         ORDER BY pr.renglon""".formatted(
-                        // Órdenes canceladas en la plataforma: lo que se pidió, aunque Intelisis cancele después las cantidades
-                        tipo == TipoOficio.CANCELACION ? "pr.cantidad" : "pr.cantidad - pr.cancelada",
-                        tipo == TipoOficio.CANCELACION ? "" : "NOT",
-                        orden,
-                        tipo != TipoOficio.CANCELACION ? ""
-                                : expedienteId != null ? " AND dc.expediente_id = :expediente"
-                                : " AND NOT EXISTS (SELECT 1 FROM sancion_expediente sx WHERE sx.id = dc.expediente_id"
-                                        + " AND sx.baja_en IS NULL)",
+                        cancelada.formatted(orden, ""),
+                        tipo == TipoOficio.DEDUCTIVA ? " AND " + cancelada.formatted(orden, deductiva) : "",
                         ordenSuministro == null ? "" : " AND " + orden + " = :orden"))
                 .param("pedidoId", pedidoId)
                 .param("orden", ordenSuministro)

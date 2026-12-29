@@ -20,7 +20,7 @@ import {
         </div>
         <div>
           <!-- Pedido propio (capturado en la plataforma, id desde 1,000,000,000): se puede editar. -->
-          @if (p.id >= 1000000000) { <a class="link-button" [routerLink]="['/supervision/pedidos', p.id, 'editar']">Editar</a> }
+          @if (p.id >= 1000000000) { <a class="link-button" [routerLink]="['/contabilidad/pedidos', p.id, 'editar']">Editar</a> }
           <button type="button" class="link-button" (click)="cerrar.emit()">Cerrar</button>
         </div>
       </div>

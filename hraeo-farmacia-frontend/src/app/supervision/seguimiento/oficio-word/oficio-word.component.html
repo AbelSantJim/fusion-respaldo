@@ -61,14 +61,14 @@
           Información del oficio · contrato {{ datos.contrato || 'S/N' }} · {{ datos.proveedor }}
         </div>
         <div class="table-responsive">
-          <table *ngIf="tipo === 'CANCELACION'" class="data-table tabla-oficio">
+          <table *ngIf="tipo === 'DEDUCTIVA'" class="data-table tabla-oficio">
             <thead>
               <tr>
                 <th>Clave</th>
                 <th>Descripción</th>
                 <th class="text-end">Solicitada</th>
                 <th>Fecha límite</th>
-                <th class="text-end">Importe</th>
+                <th class="text-end" title="Importe de lo que ya no se recibirá (lo pedido menos lo que llegó)">Importe no entregado</th>
                 <th>Orden de suministro</th>
                 <th class="text-end">Recibida</th>
               </tr>
@@ -92,7 +92,7 @@
               </tr>
             </tfoot>
           </table>
-          <table *ngIf="tipo !== 'CANCELACION'" class="data-table tabla-oficio">
+          <table *ngIf="tipo !== 'DEDUCTIVA'" class="data-table tabla-oficio">
             <thead>
               <tr>
                 <th>Clave</th>
@@ -137,8 +137,8 @@
             </tfoot>
           </table>
         </div>
-        <div class="nota" *ngIf="tipo === 'CANCELACION'">Solo van las órdenes de suministro canceladas el día de decisión. El importe es el de lo solicitado; el oficio no lleva el cálculo de la sanción.</div>
-        <div class="nota" *ngIf="tipo !== 'CANCELACION'">Fecha límite de entrega: {{ fechaTexto(datos.renglones[0]?.fechaLimite) }}. Solo van las entradas de esta orden que llegaron tarde y lo que quedó sin entregar. Los días son los reales de
+        <div class="nota" *ngIf="tipo === 'DEDUCTIVA'">Solo van las órdenes de suministro canceladas. El importe es el de lo que ya no se recibirá (lo pedido menos lo que llegó): es la base de la deductiva.</div>
+        <div class="nota" *ngIf="tipo !== 'DEDUCTIVA'">Fecha límite de entrega: {{ fechaTexto(datos.renglones[0]?.fechaLimite) }}. Solo van las entradas de esta orden que llegaron tarde y lo que quedó sin entregar. Los días son los reales de
           atraso (se cobran como máximo los del contrato, pero eso no va en el oficio). Puedes corregir la fecha de entrega
           con la que capturó Farmacia.</div>
 

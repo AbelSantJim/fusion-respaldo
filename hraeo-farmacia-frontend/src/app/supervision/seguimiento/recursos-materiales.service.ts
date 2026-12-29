@@ -6,21 +6,24 @@ import { EMPTY, Observable, expand, reduce } from 'rxjs';
 import { Pagina } from './seguimiento.models';
 import { AvanceSancion, Expediente, ExpedienteResumen } from './seguimiento.models';
 
-/** Llamadas a /api/supervision/recursos-materiales (pantallas de Recursos Materiales, módulo de SIGEPA integrado a SICOMED). */
+/**
+ * Llamadas a /api/supervision/recursos-materiales (pantallas de Recursos Materiales, módulo de SIGEPA integrado a
+ * SICOMED). RecursosFinancierosService hace lo mismo en /api/supervision/recursos-financieros (28/12/2026).
+ */
 @Injectable({
   providedIn: 'root'
 })
 export class RecursosMaterialesService {
   private readonly http = inject(HttpClient);
   private readonly session = inject(Session);
-  private readonly apiUrl = `${API_BASE_URL}/supervision/recursos-materiales`;
+  protected readonly apiUrl: string = `${API_BASE_URL}/supervision/recursos-materiales`;
 
   /** SICOMED no agrega el token solo: cada llamada lleva el de la sesión. */
   private get headers(): HttpHeaders {
     return new HttpHeaders({ Authorization: `Bearer ${this.session.obtenerToken()}` });
   }
 
-  /** concluidas = false: por confirmar; true: pagadas o no pagadas. pagina empieza en 0. */
+  /** concluidas = false: por confirmar; true: ya atendidas (RM) o pagadas / no pagadas (RF). pagina empieza en 0. */
   getExpedientes(concluidas: boolean, busqueda: string, pagina: number, tamanio: number): Observable<Pagina<ExpedienteResumen>> {
     const params: Record<string, string | number | boolean> = { concluidas, pagina, tamanio };
     if (busqueda.trim()) params['busqueda'] = busqueda.trim();
@@ -44,4 +47,12 @@ export class RecursosMaterialesService {
   avanzar(id: number, avance: AvanceSancion): Observable<Expediente> {
     return this.http.post<Expediente>(`${this.apiUrl}/expedientes/${id}/avances`, avance, { headers: this.headers });
   }
+}
+
+/** Pantallas de Recursos Financieros: solo el paso 6 (datos del pago y si el proveedor pagó). */
+@Injectable({
+  providedIn: 'root'
+})
+export class RecursosFinancierosService extends RecursosMaterialesService {
+  protected override readonly apiUrl: string = `${API_BASE_URL}/supervision/recursos-financieros`;
 }

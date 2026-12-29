@@ -41,11 +41,12 @@ import java.util.Set;
  * de Intelisis (intelisis_*), las condiciones por contrato (V97), los parámetros y los días inhábiles (V96) y las
  * decisiones de Farmacia sobre cada orden de suministro (V100). Lo usan Proveedores, Pedidos y Seguimiento de sanciones.
  * <p>
- * Flujo de Farmacia (15/12/2026): la sanción corre desde el día siguiente a la fecha límite natural (fecha requerida
+ * Flujo de Farmacia (28/12/2026): la sanción corre desde el día siguiente a la fecha límite natural (fecha requerida
  * + 15) y se cobran como máximo los días del contrato (4 si no tiene). El día siguiente es el de decisión: de cada orden
- * de suministro de la que no llegó nada, Farmacia decide si la cancela (oficio de cancelación) o la sigue esperando. Si
- * canceló alguna orden, la sanción se conserva aunque después se cancele el pedido en Intelisis; de ese pedido solo
- * cuentan las órdenes canceladas.
+ * de suministro que no llegó completa, Farmacia decide si la cancela o la espera hasta una fecha (prórroga). Ese día se
+ * emite el oficio de pena de la orden y, de las canceladas, el oficio de deductiva del pedido. Si la prórroga vence sin
+ * que llegue completa, vuelve a decidirse. Si canceló alguna orden, la sanción se conserva aunque después se cancele el
+ * pedido en Intelisis; de ese pedido solo cuentan las órdenes canceladas.
  */
 @Service
 public class ServicioSanciones {
@@ -69,7 +70,7 @@ public class ServicioSanciones {
     private static final String ORDEN = "ISNULL(LTRIM(RTRIM(pr.orden_suministro)), '')";
 
     /**
-     * Decisión vigente de cancelar la orden del renglón pr (dc) y, si ya salió en un oficio de cancelación, ese expediente
+     * Decisión vigente de cancelar la orden del renglón pr (dc) y, si ya salió en un oficio de deductiva, ese expediente
      * (sx). Hay a lo más una decisión vigente por pedido y orden (índice único): el LEFT JOIN no repite renglones.
      */
     private static final String JOIN_CANCELADA = " LEFT JOIN decision_orden_suministro dc"
@@ -95,6 +96,12 @@ public class ServicioSanciones {
     private static final String ESTADO_SIGUE = "SIGUE_ATRASADO";
     private static final String ESTADO_CANCELADO = "ORDENES_CANCELADAS";
     private static final String ESTADO_COMPLETO = "ENTREGADO_CON_ATRASO";
+    private static final String ESTADO_ORDEN_CANCELADA = "ORDEN_CANCELADA";
+    private static final String ESTADO_EN_PRORROGA = "EN_PRORROGA";
+    private static final String ESTADO_PRORROGA_VENCIDA = "PRORROGA_VENCIDA";
+
+    /** Decisión vigente de Farmacia sobre una orden de suministro: CANCELAR o SANCIONAR (esperar hasta esperarHasta). */
+    private record Decision(String decision, LocalDate esperarHasta) {}
 
     public record Parametros(LocalDate desde, BigDecimal pena, BigDecimal deduccion, int diasMaximos,
                              BigDecimal porcentajeGarantia) {}
@@ -176,9 +183,10 @@ public class ServicioSanciones {
     }
 
     /**
-     * Detalle de las claves de un oficio: tipo ATRASO, sin las órdenes canceladas; CANCELACION, solo las canceladas que
-     * todavía no salen en un oficio; null, todas. ordenSuministro: en el de pena, solo las claves de esa orden ('' =
-     * renglones sin orden capturada); null = todas las del tipo.
+     * Detalle de las claves de un oficio: tipo ATRASO, todas (también las de órdenes canceladas) y solo la pena;
+     * DEDUCTIVA, solo las canceladas que todavía no salen en un oficio y solo la deducción; null, todas con ambos montos.
+     * ordenSuministro: en el de pena, solo las claves de esa orden ('' = renglones sin orden capturada); null = todas las
+     * del tipo.
      */
     public SancionPedido detalle(int id, TipoOficio tipo, String ordenSuministro) {
         Parametros par = parametros();
@@ -199,9 +207,17 @@ public class ServicioSanciones {
                     List.of(), e.fechaEntrega(), e.diasMaximos());
         }
         CalculadoraSanciones.Calculo c = calculo.get();
+        // Cada oficio cobra lo suyo: el de pena, solo la pena; el de deductiva, solo la deducción
+        BigDecimal pena = tipo == TipoOficio.DEDUCTIVA ? BigDecimal.ZERO : c.totalPena();
+        BigDecimal deduccion = tipo == TipoOficio.ATRASO ? BigDecimal.ZERO : c.totalDeduccion();
+        List<SancionClave> deLasClaves = tipo == null ? c.claves() : c.claves().stream().map(k -> new SancionClave(
+                k.clave(), k.descripcion(), k.cantidad(), k.costo(), k.recibida(), k.pendienteAlCorte(),
+                k.ultimaRecepcion(), k.montoMaximoAdjudicado(), k.deduccionDiaria(), k.diasConPena(),
+                k.diasConDeduccion(), tipo == TipoOficio.DEDUCTIVA ? BigDecimal.ZERO : k.totalPena(),
+                tipo == TipoOficio.ATRASO ? BigDecimal.ZERO : k.totalDeduccion())).toList();
         return new SancionPedido(id, e.folio(), true, null, e.limite(), c.fechaCorte(), c.enCurso(), c.diasAtraso(),
-                c.diasHabiles(), e.porcentajePena(), par.deduccion(), c.totalPena(), c.totalDeduccion(), null, garantia,
-                c.claves(), c.dias(), e.fechaEntrega(), e.diasMaximos());
+                c.diasHabiles(), e.porcentajePena(), par.deduccion(), pena, deduccion, null, garantia,
+                deLasClaves, c.dias(), e.fechaEntrega(), e.diasMaximos());
     }
 
     // ------------------------------------------------------------------ Seguimiento de sanciones
@@ -213,9 +229,9 @@ public class ServicioSanciones {
 
     /**
      * Oficios con sanción de pedidos de medicinas con fecha límite desde 'limiteDesde': uno de pena por orden de
-     * suministro no cancelada y uno de cancelación por pedido (con las órdenes canceladas que todavía no salen en un
-     * oficio). Primero los que siguen atrasados y, dentro de cada grupo, del más atrasado al menos. La pena del contrato
-     * suma todos los pedidos de su garantía con sanción, de cualquier fecha.
+     * suministro (canceladas incluidas; solo la pena) y uno de deductiva por pedido (con las órdenes canceladas que
+     * todavía no salen en un oficio; solo la deducción). Primero los que siguen atrasados y, dentro de cada grupo, del más
+     * atrasado al menos. La pena del contrato suma todos los pedidos de su garantía con sanción, de cualquier fecha.
      */
     public List<SancionVigente> vigentes(LocalDate hoy, LocalDate limiteDesde) {
         Parametros par = parametros();
@@ -240,7 +256,7 @@ public class ServicioSanciones {
 
         List<Integer> ids = incluidos.keySet().stream().map(Encabezado::id).toList();
         Map<Integer, DatosAviso> datos = new HashMap<>();
-        Map<Integer, Map<String, String>> decisiones = new HashMap<>();
+        Map<Integer, Map<String, Decision>> decisiones = new HashMap<>();
         for (List<Integer> lote : lotes(ids)) {
             datos.putAll(datosAviso(lote));
             decisiones.putAll(decisiones(lote));
@@ -256,36 +272,40 @@ public class ServicioSanciones {
             List<OrdenSancion> ords = ordenes(pedido, claves, d, decisiones.getOrDefault(pedido.id(), Map.of()), par,
                     inhabiles, hoy);
             int porDecidir = (int) ords.stream().filter(OrdenSancion::porDecidir).count();
-            int sinAvance = (int) ords.stream().filter(OrdenSancion::sinAvance).count();
+            int enProrroga = (int) ords.stream().filter(OrdenSancion::enProrroga).count();
             int canceladas = (int) ords.stream().filter(OrdenSancion::cancelada).count();
-            // Cancelación: un renglón por pedido con las órdenes canceladas que todavía no salen en un oficio
-            List<CalculadoraSanciones.Clave> canc = delTipo(claves, TipoOficio.CANCELACION);
+            // Deductiva: un renglón por pedido con las órdenes canceladas que todavía no salen en un oficio
+            List<CalculadoraSanciones.Clave> canc = delTipo(claves, TipoOficio.DEDUCTIVA);
             Optional<CalculadoraSanciones.Calculo> cc = canc.isEmpty() ? Optional.empty()
                     : calcular(pedido, canc, par, inhabiles, hoy);
-            cc.ifPresent(x -> vigentes.add(new SancionVigente(pedido.id(), pedido.folio(), ESTADO_CANCELADO,
-                    x.fechaCorte(), d.ordenesSuministro(), d.proveedor(), d.contrato(), pedido.fechaEntrega(),
-                    x.diasAtraso(), x.totalPena(), x.totalDeduccion(), g == null ? null : g.folio(),
-                    g == null ? null : g.montoGarantia(), penaContrato, excede, pedido.limite(), porDecidir,
-                    pedido.diasMaximos(), TipoOficio.CANCELACION, porDecidir == 0, sinAvance, canceladas, null,
-                    diaSancion(pedido.limite(), x.fechaCorte()))));
-            // Pena: un renglón por orden de suministro no cancelada
+            cc.filter(x -> x.totalDeduccion().signum() > 0).ifPresent(x -> vigentes.add(new SancionVigente(pedido.id(),
+                    pedido.folio(), ESTADO_CANCELADO, x.fechaCorte(), d.ordenesSuministro(), d.proveedor(), d.contrato(),
+                    pedido.fechaEntrega(), x.diasAtraso(), BigDecimal.ZERO, x.totalDeduccion(),
+                    g == null ? null : g.folio(), g == null ? null : g.montoGarantia(), penaContrato, excede,
+                    pedido.limite(), porDecidir, pedido.diasMaximos(), TipoOficio.DEDUCTIVA, porDecidir == 0,
+                    enProrroga, canceladas, null, diaSancion(pedido.limite(), x.fechaCorte()))));
+            // Pena: un renglón por orden de suministro (también las canceladas)
             Map<String, List<CalculadoraSanciones.Clave>> porOrden = new LinkedHashMap<>();
             for (CalculadoraSanciones.Clave k : delTipo(claves, TipoOficio.ATRASO)) {
                 porOrden.computeIfAbsent(k.ordenSuministro(), z -> new ArrayList<>()).add(k);
             }
             porOrden.forEach((orden, deLaOrden) -> calcular(pedido, deLaOrden, par, inhabiles, hoy).ifPresent(x -> {
                 OrdenSancion o = ords.stream().filter(z -> z.ordenSuministro().equals(orden)).findFirst().orElse(null);
-                // Llegó una parte (de la orden o del pedido) y ya pasó el tope: amerita su oficio por lo que falta
-                boolean incompleta = o != null && o.pasoElTope() && o.faltante() && !o.cancelada();
                 boolean completa = llegoTodo(x);
                 String estado = completa ? ESTADO_COMPLETO
-                        : incompleta ? OrdenSancion.ENTREGA_INCOMPLETA : estado(pedido, x);
+                        : o == null ? estado(pedido, x)
+                        : o.cancelada() ? ESTADO_ORDEN_CANCELADA
+                        : o.prorrogaVencida() ? ESTADO_PRORROGA_VENCIDA
+                        : o.enProrroga() ? ESTADO_EN_PRORROGA
+                        : estado(pedido, x);
+                // Se emite el día de la decisión (cancelar o esperar) o cuando llegó completa con atraso
+                boolean listo = completa || (o != null && o.ameritaOficioDePena());
                 vigentes.add(new SancionVigente(pedido.id(), pedido.folio(), estado, x.fechaCorte(),
                         orden.isEmpty() ? null : orden, d.proveedor(), d.contrato(), pedido.fechaEntrega(),
-                        x.diasAtraso(), x.totalPena(), x.totalDeduccion(), g == null ? null : g.folio(),
+                        x.diasAtraso(), x.totalPena(), BigDecimal.ZERO, g == null ? null : g.folio(),
                         g == null ? null : g.montoGarantia(), penaContrato, excede, pedido.limite(),
                         o != null && o.porDecidir() ? 1 : 0, pedido.diasMaximos(), TipoOficio.ATRASO,
-                        completa || incompleta, o != null && o.sinAvance() ? 1 : 0, 0, orden,
+                        listo, o != null && o.enProrroga() ? 1 : 0, o != null && o.cancelada() ? 1 : 0, orden,
                         diasRetraso(pedido.limite(), x, hoy)));
             }));
         });
@@ -317,7 +337,7 @@ public class ServicioSanciones {
             });
             List<Integer> ids = pedidos.keySet().stream().map(Encabezado::id).toList();
             Map<Integer, DatosAviso> datos = datosAviso(ids);
-            Map<Integer, Map<String, String>> decisiones = decisiones(ids);
+            Map<Integer, Map<String, Decision>> decisiones = decisiones(ids);
             pedidos.forEach((enc, claves) -> ordenes.addAll(ordenes(enc, claves,
                     datos.getOrDefault(enc.id(), new DatosAviso(null, null, null)),
                     decisiones.getOrDefault(enc.id(), Map.of()), par, inhabiles, hoy)));
@@ -341,7 +361,7 @@ public class ServicioSanciones {
 
     /** Las órdenes de suministro de un pedido que tienen sanción, cada una calculada por separado. */
     private static List<OrdenSancion> ordenes(Encabezado pedido, List<CalculadoraSanciones.Clave> claves, DatosAviso d,
-                                              Map<String, String> decisiones, Parametros par, Set<LocalDate> inhabiles,
+                                              Map<String, Decision> decisiones, Parametros par, Set<LocalDate> inhabiles,
                                               LocalDate hoy) {
         Map<String, List<CalculadoraSanciones.Clave>> porOrden = new LinkedHashMap<>();
         for (CalculadoraSanciones.Clave c : claves) {
@@ -349,20 +369,19 @@ public class ServicioSanciones {
         }
         List<OrdenSancion> ordenes = new ArrayList<>();
         int dia = diaSancion(pedido.limite(), hoy);
-        // Solo se cancela si no ha llegado nada de ninguna orden del pedido
-        boolean sinEntregas = claves.stream().allMatch(c -> c.recepciones().stream()
-                .allMatch(r -> r.cantidad() == null || r.cantidad().signum() <= 0));
-        porOrden.forEach((orden, deLaOrden) -> calcular(pedido, deLaOrden, par, inhabiles, hoy)
-                .ifPresent(c -> ordenes.add(new OrdenSancion(pedido.id(), pedido.folio(), orden, d.proveedor(),
-                        d.contrato(), pedido.fechaRequerida(), pedido.limite(), pedido.fechaEntrega(), dia,
-                        c.diasAtraso(), pedido.diasMaximos(), situacion(c), c.totalPena(), decisiones.get(orden),
-                        sinEntregas))));
+        porOrden.forEach((orden, deLaOrden) -> calcular(pedido, deLaOrden, par, inhabiles, hoy).ifPresent(c -> {
+            Decision dec = decisiones.get(orden);
+            ordenes.add(new OrdenSancion(pedido.id(), pedido.folio(), orden, d.proveedor(), d.contrato(),
+                    pedido.fechaRequerida(), pedido.limite(), pedido.fechaEntrega(), dia, c.diasAtraso(),
+                    pedido.diasMaximos(), situacion(c), c.totalPena(), dec == null ? null : dec.decision(),
+                    dec == null ? null : dec.esperarHasta()));
+        }));
         return ordenes;
     }
 
     /**
-     * Cómo va la orden con todo lo recibido hasta hoy (no solo hasta el tope): si llegó algo después del último día que se
-     * cobra, ya no se puede cancelar; si llegó todo, solo falta su oficio de atraso.
+     * Cómo va la orden con todo lo recibido hasta hoy (no solo hasta el tope): si llegó todo, ya no hay nada que decidir y
+     * solo falta su oficio de pena.
      */
     private static String situacion(CalculadoraSanciones.Calculo c) {
         if (llegoTodo(c)) {
@@ -402,12 +421,13 @@ public class ServicioSanciones {
     }
 
     /**
-     * Solo las claves del oficio de ese tipo: ATRASO, las no canceladas; CANCELACION, las canceladas que todavía no salen
-     * en un oficio de cancelación (las que ya salieron están en su expediente).
+     * Solo las claves del oficio de ese tipo: ATRASO, todas (la pena se cobra también de las órdenes canceladas);
+     * DEDUCTIVA, las canceladas que todavía no salen en un oficio de deductiva (las que ya salieron están en su
+     * expediente).
      */
     private static List<CalculadoraSanciones.Clave> delTipo(List<CalculadoraSanciones.Clave> claves, TipoOficio tipo) {
-        return claves.stream().filter(c -> tipo == TipoOficio.CANCELACION ? c.cancelada() && !c.enOficio()
-                : !c.cancelada()).toList();
+        return tipo == TipoOficio.ATRASO ? claves
+                : claves.stream().filter(c -> c.cancelada() && !c.enOficio()).toList();
     }
 
     private static Optional<CalculadoraSanciones.Calculo> calcular(Encabezado e, List<CalculadoraSanciones.Clave> claves,
@@ -518,14 +538,15 @@ public class ServicioSanciones {
         return datos;
     }
 
-    /** Decisiones vigentes del día de decisión por pedido: orden de suministro → SANCIONAR / CANCELAR. */
-    private Map<Integer, Map<String, String>> decisiones(List<Integer> ids) {
-        Map<Integer, Map<String, String>> decisiones = new HashMap<>();
+    /** Decisiones vigentes por pedido: orden de suministro → CANCELAR o SANCIONAR (esperar hasta una fecha). */
+    private Map<Integer, Map<String, Decision>> decisiones(List<Integer> ids) {
+        Map<Integer, Map<String, Decision>> decisiones = new HashMap<>();
         for (List<Integer> lote : lotes(ids)) {
             jdbc.query("""
-                    SELECT pedido_compra_id, orden_suministro, decision FROM decision_orden_suministro
+                    SELECT pedido_compra_id, orden_suministro, decision, esperar_hasta FROM decision_orden_suministro
                     WHERE pedido_compra_id IN (%s) AND baja_en IS NULL""".formatted(marcadores(lote.size())),
-                    rs -> { decisiones.computeIfAbsent(rs.getInt(1), k -> new HashMap<>()).put(rs.getString(2), rs.getString(3)); },
+                    rs -> { decisiones.computeIfAbsent(rs.getInt(1), k -> new HashMap<>())
+                            .put(rs.getString(2), new Decision(rs.getString(3), fecha(rs, 4))); },
                     lote.toArray());
         }
         return decisiones;

@@ -19,7 +19,7 @@
   .exportar { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
 }
 
-/* Paso ⑤: en curso / estancados / concluidas / todos */
+/* En Recursos Materiales: en curso / estancados / concluidas / todos */
 .sub-vistas { display: inline-flex; border: 1px solid var(--g-normal); border-radius: 8px; overflow: hidden; }
 .sub-vista {
   padding: 6px 14px;
@@ -38,9 +38,9 @@
 /* Botón del aviso: lleva al paso a donde se fue el pedido */
 .aviso-ir { border: none; background: none; padding: 0; font-weight: 600; color: inherit; text-decoration: underline; cursor: pointer; }
 
-/* Oficio de pena (atraso) u oficio de cancelación: mismo color que su etiqueta */
+/* Oficio de pena (atraso) u oficio de deductiva: mismo color que su etiqueta */
 .btn-oficio { border-color: #b9cde3; background: #e7eef7; color: #1f4e79; }
-.btn-oficio.cancelacion { border-color: #d6bfe0; background: #efe3f3; color: #6a2c7f; }
+.btn-oficio.deductiva { border-color: #d6bfe0; background: #efe3f3; color: #6a2c7f; }
 
 .filtro-etapa { color: var(--g-secundario); }
 
@@ -81,5 +81,6 @@
 
 /* Orden que llegó incompleta: amerita su oficio de pena por lo que falta */
 .marca-incompleta { color: #9a3412; font-weight: 600; }
+.marca-prorroga { color: #1f4e79; font-weight: 600; }
 /* La orden de suministro es larga: se parte en sus guiones para que la tabla no se salga de la tarjeta */
 .celda-orden { max-width: 130px; font-size: 12px; overflow-wrap: anywhere; }

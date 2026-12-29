@@ -3,24 +3,28 @@ import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Subscription } from 'rxjs';
 import { SeguimientoService } from '../seguimiento.service';
-import { DIAS_AVISO_SIN_AVANCE, OrdenSancion, situacionOrden } from '../seguimiento.models';
+import { OrdenSancion, diasParaVencer, prorrogaVencida, situacionOrden } from '../seguimiento.models';
 import { PaginacionComponent } from '../comun/paginacion/paginacion.component';
 import { ExportacionService, FiltroExportacion, OpcionesExportacion } from '../exportacion.service';
-import { dinero, fechaTexto, mensajeError } from '../seguimiento-utilidades';
-import { DecidirOrdenesComponent } from '../decidir-ordenes/decidir-ordenes.component';
+import { AYUDA_FECHA_LIMITE, dinero, fechaTexto, mensajeError } from '../seguimiento-utilidades';
+import { AccionDecision, DecidirOrdenesComponent } from '../decidir-ordenes/decidir-ordenes.component';
 import { diferenciaLimites, etiquetaPlazoSancion } from '../plazos';
 
 /** Columnas que se pueden ordenar. dias: días que se cobran y, a igualdad, días desde el límite. */
-type OrdenOrdenes = 'limiteNatural' | 'limiteErp' | 'dias' | 'pena';
+type OrdenOrdenes = 'limiteNatural' | 'limiteErp' | 'dias' | 'pena' | 'esperarHasta';
+
+/** Una prórroga que vence en tantos días o menos se resalta. */
+const DIAS_POR_VENCER = 3;
 
 /**
- * Pasos de órdenes de suministro de Seguimiento de sanciones:
- * - ② Decidir cancelación: órdenes de las que no llegó nada en su día de decisión (el siguiente a los días que se cobran). Farmacia
- *   decide si la cancela (va al oficio de cancelación con la pena del tope) o no (se sigue esperando la entrega). Es
- *   discreción del personal: la plataforma siempre pregunta. La cancelación en el ERP la hace quien corresponda.
- * - ③ Esperando entrega: órdenes que pasaron el tope sin llegar completas y no se cancelaron. Su oficio de pena se emite
- *   cuando llegue el pedido. Las que se decidió esperar y siguen sin llegar nada se pueden cancelar después (la decisión
- *   anterior queda en el historial); las que llevan más de DIAS_AVISO_SIN_AVANCE días se marcan para revisarlas.
+ * Etapas de órdenes de suministro de Seguimiento de sanciones (28/12/2026):
+ * - «¿Cancelar o esperar?» (POR_DECIDIR): órdenes que no llegaron completas en su día de decisión (el siguiente a los
+ *   días que se cobran) o a las que se les venció la prórroga. Farmacia decide si la cancela (oficio de pena y de
+ *   deductiva) o la espera hasta una fecha (prórroga; su oficio de pena sale ese día). La cancelación en el ERP la hace
+ *   quien corresponda.
+ * - «Con prórroga» (PRORROGA): órdenes que se decidió esperar hasta una fecha que todavía no pasa. Se puede cambiar la
+ *   fecha o cancelarlas (la decisión anterior queda en el historial). Si la fecha pasa sin que lleguen completas, vuelven
+ *   a «¿Cancelar o esperar?».
  */
 @Component({
   selector: 'app-ordenes-por-decidir',
@@ -30,17 +34,12 @@ type OrdenOrdenes = 'limiteNatural' | 'limiteErp' | 'dias' | 'pena';
   styleUrl: './ordenes-por-decidir.component.scss'
 })
 export class OrdenesPorDecidirComponent implements OnInit, OnDestroy {
-  /**
-   * Filtros de la pantalla: el texto (folio de un «Ir a…» o la búsqueda por etapa activa), la fecha límite natural
-   * desde / hasta ('' = sin límite) y los pedidos de la liga del correo.
-   */
+  /** Filtros de la pantalla: el folio de un «Ir a…» y los pedidos de la liga del correo. */
   @Input() busqueda = '';
-  @Input() desde = '';
-  @Input() hasta = '';
   @Input() pedidos: number[] = [];
   /** Qué lista muestra. */
-  @Input() modo: 'POR_DECIDIR' | 'SIN_AVANCES' = 'POR_DECIDIR';
-  /** Se registró una decisión: la pantalla actualiza los conteos de los pasos y ④ Emitir oficio. */
+  @Input() modo: 'POR_DECIDIR' | 'PRORROGA' = 'POR_DECIDIR';
+  /** Se registró una decisión: la pantalla actualiza los conteos de las etapas y «Oficios por emitir». */
   @Output() decidido = new EventEmitter<OrdenSancion>();
   @Output() verPedido = new EventEmitter<number>();
 
@@ -51,26 +50,32 @@ export class OrdenesPorDecidirComponent implements OnInit, OnDestroy {
 
   readonly dinero = dinero;
   readonly fechaTexto = fechaTexto;
+  readonly ayudaFechaLimite = AYUDA_FECHA_LIMITE;
   readonly situacion = situacionOrden;
   readonly plazo = etiquetaPlazoSancion;
   readonly diferencia = diferenciaLimites;
-  readonly diasAviso = DIAS_AVISO_SIN_AVANCE;
+  readonly vencida = prorrogaVencida;
+  readonly paraVencer = diasParaVencer;
+  readonly diasPorVencer = DIAS_POR_VENCER;
 
   ordenes: OrdenSancion[] = [];
   cargando = true;
   error: string | null = null;
   pagina = 1;
   porPagina = 25;
-  /** Por omisión, la fecha límite más reciente primero. */
+  /** Por omisión, la fecha límite más reciente primero; con prórroga, la que vence antes. */
   orden: OrdenOrdenes = 'limiteNatural';
   direccion: 'asc' | 'desc' = 'desc';
 
   /** Órdenes en el modal «Decidir órdenes». El aviso de lo decidido lo da la pantalla. */
   decidiendo: OrdenSancion[] | null = null;
-  /** El modal es «Cancelar orden» (una que se decidió esperar). */
-  cancelandoDespues = false;
+  accion: AccionDecision = 'DECIDIR';
 
   ngOnInit(): void {
+    if (this.modo === 'PRORROGA') {
+      this.orden = 'esperarHasta';
+      this.direccion = 'asc';
+    }
     this.cargar();
   }
 
@@ -82,7 +87,7 @@ export class OrdenesPorDecidirComponent implements OnInit, OnDestroy {
     this.sub?.unsubscribe();
     this.cargando = true;
     this.error = null;
-    const lista$ = this.modo === 'SIN_AVANCES' ? this.servicio.getOrdenesSinAvance() : this.servicio.getOrdenesPorDecidir();
+    const lista$ = this.modo === 'PRORROGA' ? this.servicio.getOrdenesEnProrroga() : this.servicio.getOrdenesPorDecidir();
     this.sub = lista$.subscribe({
       next: lista => {
         this.ordenes = lista;
@@ -90,7 +95,7 @@ export class OrdenesPorDecidirComponent implements OnInit, OnDestroy {
         this.cdr.markForCheck();
       },
       error: (e: HttpErrorResponse) => {
-        this.error = mensajeError(e, this.modo === 'SIN_AVANCES' ? 'No fue posible cargar las órdenes que se esperan.'
+        this.error = mensajeError(e, this.modo === 'PRORROGA' ? 'No fue posible cargar las órdenes con prórroga.'
           : 'No fue posible cargar las órdenes por decidir.');
         this.cargando = false;
         this.cdr.markForCheck();
@@ -98,14 +103,12 @@ export class OrdenesPorDecidirComponent implements OnInit, OnDestroy {
     });
   }
 
-  /** Filtradas por la liga del correo, el texto y la fecha límite natural (en el navegador: ya vienen todas). */
+  /** Filtradas por la liga del correo y el folio (en el navegador: ya vienen todas). */
   get filtradas(): OrdenSancion[] {
     const q = this.busqueda.trim().toLowerCase();
     return this.ordenes.filter(o =>
       (!this.pedidos.length || this.pedidos.includes(o.pedidoId))
-      && (!q || [o.folio, o.ordenSuministro, o.proveedor, o.contrato].some(v => (v ?? '').toLowerCase().includes(q)))
-      && (!this.desde || o.limiteNatural >= this.desde)
-      && (!this.hasta || o.limiteNatural <= this.hasta));
+      && (!q || [o.folio, o.ordenSuministro, o.proveedor, o.contrato].some(v => (v ?? '').toLowerCase().includes(q))));
   }
 
   get pagina_(): OrdenSancion[] {
@@ -122,6 +125,7 @@ export class OrdenesPorDecidirComponent implements OnInit, OnDestroy {
         case 'limiteErp': return [o.limiteErp];
         case 'dias': return [o.diasSancion, o.dia];
         case 'pena': return [o.pena];
+        case 'esperarHasta': return [o.esperarHasta];
       }
     };
     return [...this.filtradas].sort((a, b) => {
@@ -165,30 +169,26 @@ export class OrdenesPorDecidirComponent implements OnInit, OnDestroy {
     this.pagina = 1;
   }
 
-  abrir(orden: OrdenSancion): void {
-    this.cancelandoDespues = false;
+  /** Abre el modal: decidir (cancelar o esperar), cambiar la fecha de la prórroga o cancelar una con prórroga. */
+  abrir(orden: OrdenSancion, accion: AccionDecision = 'DECIDIR'): void {
+    this.accion = accion;
     this.decidiendo = [orden];
   }
 
-  /** Se decidió esperarla y sigue sin llegar nada: todavía se puede cancelar. */
-  cancelableDespues(o: OrdenSancion): boolean {
-    return o.decision === 'SANCIONAR' && o.situacion === 'SIN_ENTREGAR' && o.pedidoSinEntregas;
+  /** Su prórroga vence en DIAS_POR_VENCER días o menos. */
+  porVencer(o: OrdenSancion): boolean {
+    const d = diasParaVencer(o);
+    return this.modo === 'PRORROGA' && d != null && d <= DIAS_POR_VENCER;
   }
 
-  cancelarDespues(orden: OrdenSancion): void {
-    this.cancelandoDespues = true;
-    this.decidiendo = [orden];
+  textoVence(o: OrdenSancion): string {
+    const d = diasParaVencer(o);
+    return d == null ? '' : d <= 0 ? 'Vence hoy' : d === 1 ? 'Vence mañana' : `Faltan ${d} días`;
   }
 
-  /** Lleva más de DIAS_AVISO_SIN_AVANCE días después de su fecha límite sin llegar completa. */
-  antigua(o: OrdenSancion): boolean {
-    return this.modo === 'SIN_AVANCES' && o.dia > DIAS_AVISO_SIN_AVANCE;
-  }
-
-  /** Cuántas de las consultadas llevan más de DIAS_AVISO_SIN_AVANCE días y cuántas de ellas se pueden cancelar. */
-  get antiguas(): { total: number; cancelables: number } {
-    const lista = this.filtradas.filter(o => this.antigua(o));
-    return { total: lista.length, cancelables: lista.filter(o => this.cancelableDespues(o)).length };
+  /** Cuántas de las consultadas tienen la prórroga vencida (por decidir) o por vencer (con prórroga). */
+  get resaltadas(): number {
+    return this.filtradas.filter(o => this.modo === 'PRORROGA' ? this.porVencer(o) : prorrogaVencida(o)).length;
   }
 
   exportarExcel(): void {
@@ -214,14 +214,13 @@ export class OrdenesPorDecidirComponent implements OnInit, OnDestroy {
         Pedido: o.folio ?? '—',
         'Orden de suministro': o.ordenSuministro || 'Sin orden',
         Proveedor: o.proveedor ?? '—',
-        'Límite (15 días naturales)': fechaTexto(o.limiteNatural),
+        'Fecha límite': fechaTexto(o.limiteNatural),
         'Límite ERP': fechaTexto(o.limiteErp),
-        Situación: situacionOrden(o)
+        Situación: situacionOrden(o) + (prorrogaVencida(o) ? ` (prórroga vencida el ${fechaTexto(o.esperarHasta)})` : '')
       };
-      if (this.modo === 'SIN_AVANCES') {
-        fila['Decisión'] = this.cancelableDespues(o)
-          ? 'No cancelar (esperar)'
-          : 'Llegó una parte del pedido; su oficio de pena ya se emitió';
+      if (this.modo === 'PRORROGA') {
+        fila['Esperar hasta'] = fechaTexto(o.esperarHasta);
+        fila['Vence'] = this.textoVence(o);
       }
       fila['Días desde el límite'] = o.dia;
       fila['Días que se cobran'] = o.diasSancion;
@@ -231,18 +230,16 @@ export class OrdenesPorDecidirComponent implements OnInit, OnDestroy {
   }
 
   private tituloExportacion(): string {
-    return this.modo === 'POR_DECIDIR' ? 'Órdenes por decidir' : 'Órdenes esperando entrega';
+    return this.modo === 'POR_DECIDIR' ? 'Órdenes por decidir' : 'Órdenes con prórroga';
   }
 
   private nombreArchivo(): string {
-    return this.modo === 'POR_DECIDIR' ? 'Ordenes_por_decidir' : 'Ordenes_esperando_entrega';
+    return this.modo === 'POR_DECIDIR' ? 'Ordenes_por_decidir' : 'Ordenes_con_prorroga';
   }
 
   private opcionesExportacion(): OpcionesExportacion {
     const filtros: FiltroExportacion[] = [];
     if (this.busqueda.trim()) filtros.push({ etiqueta: 'Búsqueda', valor: this.busqueda.trim() });
-    if (this.desde) filtros.push({ etiqueta: 'Límite desde', valor: fechaTexto(this.desde) });
-    if (this.hasta) filtros.push({ etiqueta: 'Límite hasta', valor: fechaTexto(this.hasta) });
     if (this.pedidos.length) {
       filtros.push({ etiqueta: 'Pedidos del correo', valor: `${this.pedidos.length} pedido(s)` });
     }
@@ -250,8 +247,8 @@ export class OrdenesPorDecidirComponent implements OnInit, OnDestroy {
     return {
       titulo,
       descripcion: this.modo === 'POR_DECIDIR'
-        ? 'Órdenes de suministro que requieren decidir si se cancelan o se siguen esperando.'
-        : 'Órdenes de suministro que siguen esperando entrega después de vencer el plazo de sanción.',
+        ? 'Órdenes de suministro que requieren decidir si se cancelan o se esperan hasta una fecha.'
+        : 'Órdenes de suministro que se decidió esperar hasta una fecha (prórroga) y todavía no llegan completas.',
       filtros,
       nota: 'La pena calculada es informativa; la plataforma no aplica ni descuenta sanciones.',
       registrosTotales: this.filtradas.length

@@ -43,14 +43,14 @@ export class SeguimientoService {
     return this.http.get<SancionPendiente[]>(`${this.apiUrl}/pendientes`, { headers: this.headers });
   }
 
-  /** Órdenes de suministro en su día de decisión de las que no llegó nada: Farmacia decide si las cancela. */
+  /** Órdenes en su día de decisión sin llegar completas (o con la prórroga vencida): Farmacia decide. */
   getOrdenesPorDecidir(): Observable<OrdenSancion[]> {
     return this.http.get<OrdenSancion[]>(`${this.apiUrl}/ordenes-por-decidir`, { headers: this.headers });
   }
 
-  /** Órdenes que pasaron los días que se cobran sin llegar completas y no se cancelaron. */
-  getOrdenesSinAvance(): Observable<OrdenSancion[]> {
-    return this.http.get<OrdenSancion[]>(`${this.apiUrl}/ordenes-sin-avance`, { headers: this.headers });
+  /** Órdenes que se decidió esperar hasta una fecha que todavía no pasa (etapa «Con prórroga»). */
+  getOrdenesEnProrroga(): Observable<OrdenSancion[]> {
+    return this.http.get<OrdenSancion[]>(`${this.apiUrl}/ordenes-en-prorroga`, { headers: this.headers });
   }
 
   /** Historial de decisiones de las órdenes del pedido (vigentes y dadas de baja). */
@@ -100,15 +100,15 @@ export class SeguimientoService {
     return this.http.get<Expediente>(`${this.apiUrl}/expedientes/${id}`, { headers: this.headers });
   }
 
-  /** null si todavía no se emite el oficio. Sin tipo: el de atraso o, si no tiene, el de cancelación. */
+  /** null si todavía no se emite el oficio. Sin tipo: el de pena o, si no tiene, el de deductiva. */
   getExpedienteDelPedido(pedidoId: number, tipo?: TipoOficio): Observable<Expediente | null> {
     const params: Record<string, string> = tipo ? { tipo } : {};
     return this.http.get<Expediente | null>(`${this.apiUrl}/pedidos/${pedidoId}`, { params, headers: this.headers });
   }
 
   /**
-   * La sanción del oficio por emitir (lo que se congela al emitirlo): ATRASO solo de la orden indicada, sin las
-   * canceladas; CANCELACION, las canceladas que todavía no salen en un oficio.
+   * La sanción del oficio por emitir (lo que se congela al emitirlo): ATRASO, la pena de la orden indicada; DEDUCTIVA,
+   * la deducción de las canceladas que todavía no salen en un oficio.
    */
   getSancion(pedidoId: number, tipo: TipoOficio = 'ATRASO', orden: string | null = null): Observable<SancionPedido> {
     const params: Record<string, string> = { tipo };
@@ -125,8 +125,8 @@ export class SeguimientoService {
   }
 
   /**
-   * Datos que la plataforma propone para el oficio del pedido (de atraso o de cancelación). expedienteId: el oficio ya
-   * emitido que se vuelve a descargar (un pedido puede tener varios de cancelación).
+   * Datos que la plataforma propone para el oficio del pedido (de pena o de deductiva). expedienteId: el oficio ya
+   * emitido que se vuelve a descargar (un pedido puede tener varios de deductiva).
    */
   getDatosOficio(pedidoId: number, tipo: TipoOficio = 'ATRASO', expedienteId?: number | null,
                  orden?: string | null): Observable<DatosOficio> {

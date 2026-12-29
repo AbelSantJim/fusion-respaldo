@@ -5,8 +5,9 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Observable, Subscription } from 'rxjs';
 import { CampoFechaComponent } from '../comun/campo-fecha/campo-fecha.component';
 import {
-  AreaSancion, AvanceSancion, EtapaSancion, Expediente, FormaPago, MedioReporte, PRIMER_PASO_RM, etapaInfo
+  AreaSancion, AvanceSancion, EtapaSancion, Expediente, FormaPago, MedioReporte, PRIMER_PASO_RM, ULTIMO_PASO, etapaInfo
 } from '../seguimiento.models';
+import { montoCalculado } from '../seguimiento.models';
 import { dinero, fechaTexto, hoyIso, mensajeError } from '../seguimiento-utilidades';
 import { Session } from '../../../auth/session';
 import { guardarFirma, leerFirma } from '../firma';
@@ -39,6 +40,11 @@ export class FormularioPasoComponent implements OnChanges, OnDestroy {
   private sub?: Subscription;
 
   readonly dinero = dinero;
+
+  /** Cálculo de Farmacia: la pena o la deducción, según el tipo de oficio. */
+  get calculo(): number {
+    return montoCalculado(this.expediente);
+  }
   readonly fechaTexto = fechaTexto;
   readonly hoy = hoyIso();
 
@@ -59,11 +65,15 @@ export class FormularioPasoComponent implements OnChanges, OnDestroy {
     this.sub?.unsubscribe();
   }
 
+  /** Lo registra un área distinta de Farmacia (RM o RF): pide oficina. */
   get esRm(): boolean {
-    return this.area === 'RECURSOS_MATERIALES';
+    return this.area !== 'FARMACIA';
   }
 
-  /** Lo que se puede registrar ahora: el paso siguiente y la corrección del actual (RM, solo del paso 3 en adelante). */
+  /**
+   * Lo que se puede registrar ahora: el paso siguiente y la corrección del actual. RM, solo los pasos 3 a 5; RF, solo
+   * el 6 (el pago).
+   */
   get opciones(): { codigo: EtapaSancion; texto: string }[] {
     const e = this.expediente;
     if (!e) return [];
@@ -80,7 +90,11 @@ export class FormularioPasoComponent implements OnChanges, OnDestroy {
         case 'NO_PAGADA': return [corregir, { codigo: 'PAGADA' as EtapaSancion, texto: 'Corregir: Pagada' }];
       }
     })();
-    return this.esRm ? lista.filter(o => etapaInfo(o.codigo).paso >= PRIMER_PASO_RM) : lista;
+    if (this.area === 'RECURSOS_MATERIALES') {
+      return lista.filter(o => etapaInfo(o.codigo).paso >= PRIMER_PASO_RM && etapaInfo(o.codigo).paso < ULTIMO_PASO);
+    }
+    if (this.area === 'RECURSOS_FINANCIEROS') return lista.filter(o => etapaInfo(o.codigo).paso === ULTIMO_PASO);
+    return lista;
   }
 
   get pideConfirmacion(): boolean {
@@ -96,6 +110,8 @@ export class FormularioPasoComponent implements OnChanges, OnDestroy {
     switch (this.form.etapa) {
       case 'RECIBIDO_RM': return 'Confirmo que Recursos Materiales recibió el oficio y que esta información es correcta.';
       case 'NOTIFICADA': return 'Confirmo que se le hizo llegar al proveedor el oficio de sanción.';
+      case 'PAGADA': return 'Confirmo que Recursos Financieros verificó el pago con estos datos.';
+      case 'NO_PAGADA': return 'Confirmo que el proveedor no pagó.';
       default: return 'Confirmo que esta información es correcta.';
     }
   }
@@ -103,12 +119,12 @@ export class FormularioPasoComponent implements OnChanges, OnDestroy {
   /** Paso 4 con un monto final menor que el cálculo de Farmacia. */
   get montoMenor(): boolean {
     const f = this.form;
-    return f.etapa === 'OFICIO_RM' && f.montoFinal != null && f.montoFinal < this.expediente.penaCalculada;
+    return f.etapa === 'OFICIO_RM' && f.montoFinal != null && f.montoFinal < this.calculo;
   }
 
   /** Diferencia entre el cálculo de Farmacia y el monto final capturado, en pesos y en %. */
   get diferencia(): { pesos: number; porcentaje: number } {
-    const sugerido = this.expediente.penaCalculada;
+    const sugerido = this.calculo;
     const pesos = sugerido - (this.form.montoFinal ?? 0);
     return { pesos, porcentaje: sugerido > 0 ? Math.round((pesos / sugerido) * 100) : 0 };
   }

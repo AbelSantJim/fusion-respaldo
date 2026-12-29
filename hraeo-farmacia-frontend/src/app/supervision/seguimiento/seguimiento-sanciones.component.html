@@ -13,16 +13,15 @@
   </div>
   <div class="aviso-seg aviso-error" *ngIf="error">{{ error }}</div>
 
-  <!-- Búsqueda en todos los pasos a la vez: dice dónde está cada oficio del pedido y lleva ahí -->
-  <app-busqueda-general [paso]="paso" (ir)="irAResultado($event)" (verPedido)="verPedido($event)"
-                        (filtrarPaso)="filtrarPaso($event)" />
+  <!-- Búsqueda en todas las etapas a la vez: dice dónde está cada oficio del pedido y lleva ahí -->
+  <app-busqueda-general (ir)="irAResultado($event)" (verPedido)="verPedido($event)" />
 
   <section class="content-card" id="lista-seguimiento">
-    <!-- Los cinco pasos de la sanción en orden, con la guía del paso elegido -->
+    <!-- Las etapas de la sanción en tres bloques, con la guía de la etapa elegida -->
     <app-pasos-sancion [activo]="paso" [conteos]="conteos" (elegir)="elegirPaso($event)" />
 
     <div class="barra-paso" *ngIf="enExpedientes || !enOrdenes">
-      <!-- Paso ⑤: qué expedientes se ven -->
+      <!-- En Recursos Materiales: qué expedientes se ven -->
       <div class="sub-vistas" *ngIf="enExpedientes" role="group" aria-label="Expedientes">
         <button type="button" class="sub-vista" [class.activa]="vista === 'EN_CURSO'" [attr.aria-pressed]="vista === 'EN_CURSO'"
                 (click)="elegir('EN_CURSO')">En curso</button>
@@ -48,7 +47,7 @@
     <!-- Llegada desde el correo de sanciones (?pedidos=): aplica en todas las vistas hasta quitarlo -->
     <div class="filtro-activo filtro-etapa" *ngIf="pedidosLiga.length">
             Mostrando solo {{ pedidosLiga.length === 1 ? 'el pedido' : 'los ' + pedidosLiga.length + ' pedidos' }} del correo de sanciones.
-      <ng-container *ngIf="vista === 'POR_REPORTAR' && !cargando && reportadosDeLiga > 0">
+      <ng-container *ngIf="vista === 'POR_EMITIR' && !cargando && reportadosDeLiga > 0">
         {{ reportadosDeLiga === 1 ? '1 ya se reportó:' : reportadosDeLiga + ' ya se reportaron:' }}
         <button type="button" class="btn-link" (click)="elegir('TODOS')">ver su expediente{{ reportadosDeLiga === 1 ? '' : 's' }}</button> ·
       </ng-container>
@@ -60,47 +59,43 @@
       <button type="button" class="btn-link" (click)="elegir('EN_CURSO')">Ver los en curso</button>
     </div>
     <!-- Llegada desde la búsqueda general («Ir a…»), el correo o un aviso: la tabla muestra solo ese pedido -->
-    <div class="filtro-activo filtro-etapa" *ngIf="hayFiltro && filtroEtapa">
-            Búsqueda por etapa activa: <strong>{{ textoFiltro }}</strong>. El Excel y el PDF salen con este filtro.
-      <button type="button" class="btn-link" (click)="quitarBusqueda()">Quitar filtro</button>
-    </div>
-    <div class="filtro-activo filtro-etapa" *ngIf="busqueda && !filtroEtapa">
-            Mostrando solo <strong>"{{ busqueda }}"</strong> en este paso.
-      <button type="button" class="btn-link" (click)="quitarBusqueda()">Ver todo el paso</button>
+    <div class="filtro-activo filtro-etapa" *ngIf="busqueda">
+            Mostrando solo <strong>"{{ busqueda }}"</strong> en esta etapa.
+      <button type="button" class="btn-link" (click)="quitarBusqueda()">Ver toda la etapa</button>
     </div>
 
     <div class="text-muted py-4" *ngIf="cargando"><span class="spinner-border spinner-border-sm me-2"></span> Cargando…</div>
 
-    <!-- ① Sanción corriendo y ④ Emitir oficio: pedidos con sanción sin oficio -->
+    <!-- Acumulando pena y Oficios por emitir: pedidos con sanción sin oficio -->
     <div class="table-responsive tabla-compacta" *ngIf="!cargando && enPendientes">
       <table class="data-table">
         <thead>
           <tr>
             <th *ngIf="columnasPendientes.incluida('pedido')">Pedido</th>
-            <th *ngIf="columnasPendientes.incluida('tipo')" title="Oficio de pena (uno por orden de suministro) u oficio de cancelación (uno por pedido, con sus órdenes canceladas)">Oficio</th>
+            <th *ngIf="columnasPendientes.incluida('tipo')" title="Oficio de pena (uno por orden de suministro) u oficio de deductiva (uno por pedido, con sus órdenes canceladas)">Oficio</th>
             <th *ngIf="columnasPendientes.incluida('orden')">Orden de suministro</th>
             <th *ngIf="columnasPendientes.incluida('proveedor')">Proveedor</th>
             <th *ngIf="columnasPendientes.incluida('contrato')">Contrato</th>
             <!-- Ordenables: clic para ordenar, otro clic invierte -->
             <th *ngIf="columnasPendientes.incluida('fechaEntrega')" class="sortable" (click)="ordenarPendientes('limiteNatural')" [attr.aria-sort]="ariaOrden('limiteNatural')"
-                title="Ordenar por fecha límite">
-              Límite (15 días naturales)             </th>
+                [title]="ayudaFechaLimite + ' Clic para ordenar.'">
+              <span class="ayuda-hover">Fecha límite</span>             </th>
             <th *ngIf="columnasPendientes.incluida('limiteErp')" title="Fecha límite capturada en el ERP (a veces recorrida al lunes)">Límite ERP</th>
             <th *ngIf="columnasPendientes.incluida('situacion')">Situación</th>
             <th *ngIf="columnasPendientes.incluida('dias')" class="sortable text-end" (click)="ordenarPendientes('diasRetraso')" [attr.aria-sort]="ariaOrden('diasRetraso')"
                 title="Días reales de atraso (los que reporta el oficio) y, debajo, los que se cobran. Ordenar por días de atraso">
               Días de atraso             </th>
             <th *ngIf="columnasPendientes.incluida('pena')" class="sortable text-end" (click)="ordenarPendientes('pena')" [attr.aria-sort]="ariaOrden('pena')"
-                title="Ordenar por pena calculada">
-              Pena calculada             </th>
+                title="Pena convencional (oficio de pena) o deductiva (oficio de deductiva). Ordenar por monto">
+              Monto calculado             </th>
             <th></th>
           </tr>
         </thead>
         <tbody>
           <tr *ngIf="pendientesFiltrados.length === 0">
             <td colspan="10" class="text-center text-muted py-4">
-              {{ filtroEtapa ? 'Nada de este paso coincide con el filtro.' : busqueda ? 'Ese pedido no está en este paso.'
-                 : vista === 'CORRIENDO' ? 'No hay pedidos con la sanción corriendo.' : 'No hay oficios por emitir.' }}
+              {{ busqueda ? 'Ese pedido no está en esta etapa.'
+                 : vista === 'ACUMULANDO' ? 'No hay órdenes acumulando pena.' : 'No hay oficios por emitir.' }}
             </td>
           </tr>
           <tr *ngFor="let p of paginaPendientes; trackBy: filaPendiente" class="fila-clic" (click)="verEstado(p, null)" title="Ver el estado de la sanción por etapas">
@@ -108,11 +103,11 @@
               <button type="button" class="link-pedido" (click)="verEstado(p, null, $event)">{{ p.folio }}</button>
             </td>
             <td *ngIf="columnasPendientes.incluida('tipo')">
-              <span class="tipo-oficio" [class.cancelacion]="p.tipo === 'CANCELACION'">{{ tiposOficio[p.tipo] }}</span>
+              <span class="tipo-oficio" [class.deductiva]="p.tipo === 'DEDUCTIVA'">{{ tiposOficio[p.tipo] }}</span>
             </td>
             <td *ngIf="columnasPendientes.incluida('orden')" class="celda-orden">
-              <span *ngIf="p.tipo === 'CANCELACION'" class="text-muted">Las canceladas</span>
-              <ng-container *ngIf="p.tipo !== 'CANCELACION'">{{ p.ordenSuministro || 'Sin orden' }}</ng-container>
+              <span *ngIf="p.tipo === 'DEDUCTIVA'" class="text-muted">Las canceladas</span>
+              <ng-container *ngIf="p.tipo !== 'DEDUCTIVA'">{{ p.ordenSuministro || 'Sin orden' }}</ng-container>
             </td>
             <td *ngIf="columnasPendientes.incluida('proveedor')">{{ p.proveedor }}</td>
             <td *ngIf="columnasPendientes.incluida('contrato')" class="contrato">{{ p.contrato }}</td>
@@ -123,37 +118,37 @@
             <td *ngIf="columnasPendientes.incluida('limiteErp')" class="text-nowrap">
               {{ fechaTexto(p.fechaEntrega) }}
               <div *ngIf="diferenciaLimites(p.limiteNatural, p.fechaEntrega) as dif" class="difiere"
-                   [title]="'El ERP da ' + (dif > 0 ? dif + ' días más' : (-dif) + ' días menos') + ' que la fecha requerida + 15'">
+                   [title]="'El ERP da ' + (dif > 0 ? dif + ' días más' : (-dif) + ' días menos') + ' que la fecha límite'">
                 {{ dif > 0 ? '+' : '' }}{{ dif }} días
               </div>
             </td>
             <td *ngIf="columnasPendientes.incluida('situacion')">
-              <span [class.marca-incompleta]="p.estado === 'ENTREGA_INCOMPLETA'">
+              <span [class.marca-incompleta]="p.estado === 'PRORROGA_VENCIDA'" [class.marca-prorroga]="p.estado === 'EN_PRORROGA'">
                 {{ estadoPedido[p.estado] }}</span>
-              <div *ngIf="p.estado === 'ENTREGA_INCOMPLETA'" class="mt-1 text-muted small">
-                Amerita sanción por lo que falta
-              </div>
-              <div *ngIf="p.tipo === 'CANCELACION'" class="mt-1 text-muted small">
+              <div *ngIf="p.tipo === 'DEDUCTIVA'" class="mt-1 text-muted small">
                 {{ p.ordenesCanceladas }} {{ p.ordenesCanceladas === 1 ? 'orden cancelada' : 'órdenes canceladas' }}
               </div>
             </td>
             <td *ngIf="columnasPendientes.incluida('dias')" class="text-end text-nowrap">
-              <ng-container *ngIf="p.tipo === 'CANCELACION'">—</ng-container>
-              <ng-container *ngIf="p.tipo !== 'CANCELACION'">
+              <ng-container *ngIf="p.tipo === 'DEDUCTIVA'">—</ng-container>
+              <ng-container *ngIf="p.tipo !== 'DEDUCTIVA'">
                 <span class="fw-semibold">{{ p.diasRetraso }}</span>
                 <div class="hace">se cobra{{ p.diasAtraso === 1 ? '' : 'n' }} {{ p.diasAtraso }}</div>
               </ng-container>
             </td>
-            <td *ngIf="columnasPendientes.incluida('pena')" class="text-end text-nowrap">{{ dinero(p.pena) }}</td>
+            <td *ngIf="columnasPendientes.incluida('pena')" class="text-end text-nowrap">
+              {{ dinero(montoPendiente(p)) }}
+              <div class="hace">{{ p.tipo === 'DEDUCTIVA' ? 'deductiva' : 'pena' }}</div>
+            </td>
             <td class="acciones-pendiente" (click)="$event.stopPropagation()">
               <button type="button" class="btn-toolbar btn-chico btn-ojo" (click)="verPedido(p.id)"
                       title="Ver el detalle del pedido" [attr.aria-label]="'Ver el detalle del pedido ' + p.folio">
                               </button>
-              <!-- Solo en ④: en ① la sanción sigue corriendo y todavía no hay oficio -->
-              <ng-container *ngIf="vista === 'POR_REPORTAR'">
-                <button type="button" class="btn-toolbar btn-chico btn-oficio" [class.cancelacion]="p.tipo === 'CANCELACION'" (click)="abrirOficio(p)"
-                        [title]="'1. Descarga el oficio ' + (p.tipo === 'CANCELACION' ? 'de cancelación (órdenes canceladas)' : 'de pena por atraso') + ' en Word y revísalo'">
-                  <span>{{ p.tipo === 'CANCELACION' ? 'Oficio de cancelación' : 'Oficio de pena' }}</span>
+              <!-- Solo en Oficios por emitir: en Acumulando pena todavía no hay oficio -->
+              <ng-container *ngIf="vista === 'POR_EMITIR'">
+                <button type="button" class="btn-toolbar btn-chico btn-oficio" [class.deductiva]="p.tipo === 'DEDUCTIVA'" (click)="abrirOficio(p)"
+                        [title]="'1. Descarga el oficio ' + (p.tipo === 'DEDUCTIVA' ? 'de deductiva (10% de lo que no llegó de las órdenes canceladas)' : 'de pena convencional por atraso') + ' en Word y revísalo'">
+                  <span>{{ p.tipo === 'DEDUCTIVA' ? 'Oficio de deductiva' : 'Oficio de pena' }}</span>
                 </button>
                 <button type="button" class="btn-toolbar btn-chico" (click)="abrirReporte(p)" title="2. Ya firmado, registra su número y fecha">
                   <span>Emitir oficio</span>
@@ -167,10 +162,11 @@
                       [porPagina]="porPagina" (paginaChange)="cambiarPagina($event)" (porPaginaChange)="cambiarPorPagina($event)" />
     </div>
 
-    <!-- Órdenes de suministro por decidir (día de decisión) o sin avances (pasaron el tope sin llegar completas) -->
-    <app-ordenes-por-decidir *ngIf="vista === 'POR_DECIDIR'" modo="POR_DECIDIR" [busqueda]="busqueda" [desde]="desde" [hasta]="hasta" [pedidos]="pedidosLiga" (decidido)="ordenDecidida($event)"
+    <!-- Órdenes de suministro por decidir (día de decisión o prórroga vencida) o con prórroga -->
+    <app-ordenes-por-decidir *ngIf="vista === 'POR_DECIDIR'" modo="POR_DECIDIR" [busqueda]="busqueda" [pedidos]="pedidosLiga" (decidido)="ordenDecidida($event)"
                              (verPedido)="verPedido($event)" />
-    <app-ordenes-por-decidir *ngIf="vista === 'SIN_AVANCES'" modo="SIN_AVANCES" [busqueda]="busqueda" [desde]="desde" [hasta]="hasta" [pedidos]="pedidosLiga" (verPedido)="verPedido($event)" />
+    <app-ordenes-por-decidir *ngIf="vista === 'PRORROGA'" modo="PRORROGA" [busqueda]="busqueda" [pedidos]="pedidosLiga" (decidido)="ordenDecidida($event)"
+                             (verPedido)="verPedido($event)" />
 
     <!-- Expedientes -->
     <div class="table-responsive" *ngIf="!cargando && enExpedientes">
@@ -188,14 +184,14 @@
                 [attr.aria-sort]="ariaOrdenExp('fechaOficio')" title="Ordenar por fecha del oficio de Farmacia">
               Fecha del oficio             </th>
             <th *ngIf="columnasExpedientes.incluida('limiteNatural')" class="sortable" (click)="ordenarExpedientes('limiteNatural')"
-                [attr.aria-sort]="ariaOrdenExp('limiteNatural')" title="Ordenar por fecha límite (requerida + 15)">
-              Límite (15 días naturales)             </th>
+                [attr.aria-sort]="ariaOrdenExp('limiteNatural')" [title]="ayudaFechaLimite + ' Clic para ordenar.'">
+              <span class="ayuda-hover">Fecha límite</span>             </th>
             <th *ngIf="columnasExpedientes.incluida('limiteErp')" class="sortable" (click)="ordenarExpedientes('limiteErp')"
                 [attr.aria-sort]="ariaOrdenExp('limiteErp')" title="Ordenar por la fecha límite del ERP">
               Límite ERP             </th>
             <th *ngIf="columnasExpedientes.incluida('pena')" class="sortable text-end" (click)="ordenarExpedientes('pena')"
-                [attr.aria-sort]="ariaOrdenExp('pena')" title="Ordenar por pena calculada">
-              Pena calculada             </th>
+                [attr.aria-sort]="ariaOrdenExp('pena')" title="Ordenar por el monto calculado (pena o deductiva)">
+              Monto calculado             </th>
             <th *ngIf="columnasExpedientes.incluida('montoFinal')" class="sortable text-end" (click)="ordenarExpedientes('montoFinal')"
                 [attr.aria-sort]="ariaOrdenExp('montoFinal')" title="Ordenar por monto final">
               Monto final             </th>
@@ -208,7 +204,7 @@
         <tbody>
           <tr *ngIf="expedientes.length === 0">
             <td colspan="12" class="text-center text-muted py-4">
-              {{ hayFiltro ? 'Ningún expediente coincide con el filtro.'
+              {{ busqueda ? 'Ese pedido no tiene expedientes aquí.'
                  : vista === 'ESTANCADOS' ? 'No hay expedientes estancados.' : vista === 'CONCLUIDAS' ? 'No hay expedientes concluidos.'
                  : vista === 'EN_CURSO' ? 'No hay expedientes en curso.' : 'No hay expedientes.' }}
             </td>
@@ -220,10 +216,10 @@
               <button type="button" class="link-pedido" (click)="verEstado(null, x.id, $event)">{{ x.pedidoFolio }}</button>
             </td>
             <td *ngIf="columnasExpedientes.incluida('tipo')">
-              <span class="tipo-oficio" [class.cancelacion]="x.tipo === 'CANCELACION'">{{ tiposOficio[x.tipo] }}</span>
+              <span class="tipo-oficio" [class.deductiva]="x.tipo === 'DEDUCTIVA'">{{ tiposOficio[x.tipo] }}</span>
             </td>
             <td *ngIf="columnasExpedientes.incluida('orden')" class="text-nowrap"
-                [class.text-muted]="x.tipo === 'CANCELACION' || !x.ordenSuministro">{{ ordenDeExpediente(x) }}</td>
+                [class.text-muted]="x.tipo === 'DEDUCTIVA' || !x.ordenSuministro">{{ ordenDeExpediente(x) }}</td>
             <td *ngIf="columnasExpedientes.incluida('proveedor')">{{ x.proveedor }}</td>
             <td *ngIf="columnasExpedientes.incluida('etapa')"><span class="status-badge" [ngClass]="etapaInfo(x.etapa).badge">{{ etapaInfo(x.etapa).etiqueta }}</span></td>
             <td *ngIf="columnasExpedientes.incluida('reporte')" class="text-nowrap">{{ fechaTexto(x.fechaOficio) }}</td>
@@ -231,11 +227,11 @@
             <td *ngIf="columnasExpedientes.incluida('limiteErp')" class="text-nowrap">
               {{ fechaTexto(x.limiteErp) }}
               <div *ngIf="diferenciaLimites(x.limiteNatural, x.limiteErp) as dif" class="difiere"
-                   [title]="'El ERP da ' + (dif > 0 ? dif + ' días más' : (-dif) + ' días menos') + ' que la fecha requerida + 15'">
+                   [title]="'El ERP da ' + (dif > 0 ? dif + ' días más' : (-dif) + ' días menos') + ' que la fecha límite'">
                 {{ dif > 0 ? '+' : '' }}{{ dif }} días
               </div>
             </td>
-            <td *ngIf="columnasExpedientes.incluida('pena')" class="text-end text-nowrap">{{ dinero(x.penaCalculada) }}</td>
+            <td *ngIf="columnasExpedientes.incluida('pena')" class="text-end text-nowrap">{{ dinero(montoCalculado(x)) }}</td>
             <td *ngIf="columnasExpedientes.incluida('montoFinal')" class="text-end text-nowrap">{{ dinero(x.montoFinal) }}</td>
             <td *ngIf="columnasExpedientes.incluida('ultimoAvance')" class="text-nowrap">
               {{ fechaTexto(x.ultimaFecha) }}

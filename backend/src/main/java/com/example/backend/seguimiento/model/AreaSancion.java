@@ -1,13 +1,15 @@
 package com.example.backend.seguimiento.model;
 
 /**
- * Área de quien movió un paso del expediente. Mientras no haya inicio de sesión la da la pantalla usada (Seguimiento
- * de sanciones = Farmacia, pantallas de Recursos Materiales = RM); con el login de HAERO saldrá del rol del usuario.
+ * Área de quien movió un paso del expediente. La da la pantalla usada: Seguimiento de sanciones = Farmacia, pantallas de
+ * Recursos Materiales = RM (pasos 3 a 5) y de Recursos Financieros = RF (paso 6, el pago). RM y RF van por ahora en el
+ * rol Supervisión; cada paso queda además a nombre del usuario de la sesión.
  */
 public enum AreaSancion {
 
     FARMACIA("Farmacia"),
-    RECURSOS_MATERIALES("Recursos Materiales");
+    RECURSOS_MATERIALES("Recursos Materiales"),
+    RECURSOS_FINANCIEROS("Recursos Financieros");
 
     private final String etiqueta;
 

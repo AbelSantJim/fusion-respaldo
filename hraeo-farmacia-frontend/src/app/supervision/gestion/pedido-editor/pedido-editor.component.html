@@ -9,7 +9,7 @@
       </p>
     </div>
     <div class="header-right">
-      <a routerLink="/supervision/pedidos" class="btn-toolbar"><span>Volver a Pedidos</span></a>
+      <a routerLink="/contabilidad/pedidos" class="btn-toolbar"><span>Volver a Pedidos</span></a>
     </div>
   </header>
 
@@ -65,7 +65,7 @@
           <div class="en-curso-lista" *ngFor="let p of enCurso">
             <span class="font-monospace fw-semibold">{{ p.folio }}</span>
             <span class="text-muted">emitido {{ p.fechaEmision ? (p.fechaEmision | date:'dd/MM/yyyy') : '—' }}</span>
-            <a [routerLink]="['/supervision/pedidos', p.id, 'editar']" class="btn-toolbar"><span>Ver o editar</span></a>
+            <a [routerLink]="['/contabilidad/pedidos', p.id, 'editar']" class="btn-toolbar"><span>Ver o editar</span></a>
             <button type="button" class="btn-toolbar" (click)="cancelarEnCurso(p)" [disabled]="guardando"><span>Cancelar ese pedido</span></button>
           </div>
         </div>
@@ -131,7 +131,7 @@
 
     <p *ngIf="error" class="error-formulario" role="alert">{{ error }}</p>
     <footer class="barra-guardar">
-      <a routerLink="/supervision/pedidos" class="btn-toolbar"><span>Volver sin guardar</span></a>
+      <a routerLink="/contabilidad/pedidos" class="btn-toolbar"><span>Volver sin guardar</span></a>
       <button *ngIf="id !== null && estatusGuardado !== 'CANCELADO'" type="button" class="btn-toolbar" (click)="cancelarEste()" [disabled]="guardando"><span>Cancelar pedido</span></button>
       <button *ngIf="id !== null" type="button" class="btn-toolbar" (click)="darDeBaja()" [disabled]="guardando"><span>Dar de baja</span></button>
       <span class="spacer"></span>

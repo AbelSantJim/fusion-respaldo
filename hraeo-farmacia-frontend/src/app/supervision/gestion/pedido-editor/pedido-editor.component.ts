@@ -170,7 +170,7 @@ export class PedidoEditorComponent implements OnInit, OnDestroy {
     if (this.id === null || this.guardando || !confirm(`¿Cancelar el pedido ${this.folio}? Dejará de consumir el contrato y ya se podrá hacer otro pedido de él.`)) return;
     this.guardando = true;
     this.subs.add(this.api.cancelar(this.id).subscribe({
-      next: () => { this.guardando = false; this.router.navigate(['/supervision/pedidos'], { queryParams: { busqueda: this.folio.trim() } }); },
+      next: () => { this.guardando = false; this.router.navigate(['/contabilidad/pedidos'], { queryParams: { busqueda: this.folio.trim() } }); },
       error: e => { this.guardando = false; this.error = this.mensaje(e, 'No fue posible cancelar el pedido.'); this.cdr.markForCheck(); }
     }));
   }
@@ -306,7 +306,7 @@ export class PedidoEditorComponent implements OnInit, OnDestroy {
     this.subs.add(peticion.subscribe({
       next: res => {
         this.guardando = false;
-        this.router.navigate(['/supervision/pedidos'], { queryParams: { busqueda: (res as DetallePedidoGestion).folio ?? this.folio.trim() } });
+        this.router.navigate(['/contabilidad/pedidos'], { queryParams: { busqueda: (res as DetallePedidoGestion).folio ?? this.folio.trim() } });
       },
       error: e => { this.guardando = false; this.error = this.mensaje(e, 'No fue posible guardar el pedido.'); this.cdr.markForCheck(); }
     }));
@@ -316,7 +316,7 @@ export class PedidoEditorComponent implements OnInit, OnDestroy {
     if (this.id === null || this.guardando || !confirm(`¿Dar de baja el pedido ${this.folio}? Ya no contará en el contrato ni en las sanciones.`)) return;
     this.guardando = true;
     this.subs.add(this.api.baja(this.id).subscribe({
-      next: () => { this.guardando = false; this.router.navigate(['/supervision/pedidos']); },
+      next: () => { this.guardando = false; this.router.navigate(['/contabilidad/pedidos']); },
       error: e => { this.guardando = false; this.error = this.mensaje(e, 'No fue posible dar de baja el pedido.'); this.cdr.markForCheck(); }
     }));
   }

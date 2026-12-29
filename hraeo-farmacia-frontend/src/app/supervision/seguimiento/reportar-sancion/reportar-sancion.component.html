@@ -5,7 +5,7 @@
         <h4>Emitir oficio de {{ tiposOficio[tipo].toLowerCase() }} · Pedido {{ folio || sancion?.folio }}<ng-container
             *ngIf="tipo === 'ATRASO' && orden"> · Orden {{ orden }}</ng-container></h4>
         <div class="sub">Paso 1 de 6: Farmacia emite el oficio. Después se registra su envío a Recursos Materiales.
-          {{ tipo === 'CANCELACION' ? 'Incluye solo las órdenes de suministro que se cancelaron, con el número de pedido.'
+          {{ tipo === 'DEDUCTIVA' ? 'Incluye solo las órdenes de suministro que se cancelaron: el 10% de lo que no llegó.'
              : 'Un oficio por orden de suministro: incluye solo las claves de esta orden.' }}</div>
       </div>
       <button type="button" class="close-btn" (click)="cerrar.emit()">&times;</button>
@@ -21,8 +21,8 @@
           <div class="sugerencia-titulo">Cálculo de la plataforma (sugerencia; el monto final lo decide Recursos Materiales)</div>
           <div class="cifras">
             <div><span>Días que se cobran</span><strong>{{ sancion!.diasAtraso }}</strong></div>
-            <div><span>Pena convencional ({{ sancion!.diasAtraso }} días)</span><strong>{{ dinero(sancion!.totalPena) }}</strong></div>
-            <div><span>Deducción</span><strong>{{ dinero(sancion!.totalDeduccion) }}</strong></div>
+            <div *ngIf="tipo !== 'DEDUCTIVA'"><span>Pena convencional ({{ sancion!.diasAtraso }} días)</span><strong>{{ dinero(sancion!.totalPena) }}</strong></div>
+            <div *ngIf="tipo === 'DEDUCTIVA'"><span>Deductiva ({{ sancion!.porcentajeDeduccion }}% de lo que no llegó)</span><strong>{{ dinero(sancion!.totalDeduccion) }}</strong></div>
           </div>
           <div class="nota">
             Calculado al {{ fechaTexto(sancion!.fechaCorte) }}{{ sancion!.enCurso ? ' (la entrega sigue incompleta)' : '' }}.

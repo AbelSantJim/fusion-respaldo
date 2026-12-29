@@ -4,37 +4,51 @@ import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Subscription, concatMap, from } from 'rxjs';
 import { SeguimientoService } from '../seguimiento.service';
-import { DecisionRegistrada, OrdenSancion, situacionOrden } from '../seguimiento.models';
+import { DecisionRegistrada, OrdenSancion, prorrogaVencida, situacionOrden } from '../seguimiento.models';
 import { dinero, fechaTexto, mensajeError } from '../seguimiento-utilidades';
+import { CampoFechaComponent } from '../comun/campo-fecha/campo-fecha.component';
 
 type Decision = 'SANCIONAR' | 'CANCELAR';
+
+/**
+ * DECIDIR: órdenes en «¿Cancelar o esperar?». PRORROGA: cambiar la fecha de una orden con prórroga. CANCELAR: cancelar
+ * una orden con prórroga.
+ */
+export type AccionDecision = 'DECIDIR' | 'PRORROGA' | 'CANCELAR';
 
 /** Una orden en el modal, con lo que se eligió para ella. */
 interface Eleccion {
   orden: OrdenSancion;
   decision: Decision | null;
   comentario: string;
+  /** Con SANCIONAR: hasta qué fecha se espera ('aaaa-mm-dd'). */
+  esperarHasta: string;
 }
 
+/** Atajos de la prórroga, en días desde hoy. */
+const ATAJOS = [7, 15, 30];
+/** Lo más que se puede esperar una orden (como en el backend). */
+const DIAS_MAXIMOS_PRORROGA = 365;
+
 /**
- * Modal «Decidir órdenes»: las órdenes de suministro de un pedido de las que no llegó nada al llegar su día de decisión.
- * Por cada una se marca Cancelar (va al oficio de cancelación) o No cancelar (se sigue esperando la entrega; su oficio de
- * atraso sale cuando llegue) y se guardan juntas. Las que se dejan sin marcar siguen por decidir. En el backend, «No
- * cancelar» se guarda como SANCIONAR.
- * Con despues = true es «Cancelar orden»: una orden que se decidió esperar y sigue sin llegar. Solo se puede cancelar;
- * la decisión anterior queda en el historial, que se muestra.
+ * Modal «Decidir órdenes» (28/12/2026): las órdenes de suministro de un pedido que no llegaron completas al llegar su día
+ * de decisión (o a las que se les venció la prórroga). Por cada una se elige:
+ * - Cancelar: lo que falta ya no se recibe. Resultan dos oficios: el de pena de la orden y el de deductiva del pedido.
+ * - Esperar hasta una fecha (prórroga): su oficio de pena sale ese día; si para esa fecha no llega completa, vuelve a
+ *   decidirse. En el backend se guarda como SANCIONAR con esperarHasta.
+ * Las que se dejan sin elegir siguen por decidir. Desde «Con prórroga» se cambia la fecha o se cancela; la decisión
+ * anterior queda en el historial, que se muestra.
  */
 @Component({
   selector: 'app-decidir-ordenes',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, CampoFechaComponent],
   templateUrl: './decidir-ordenes.component.html',
   styleUrl: './decidir-ordenes.component.scss'
 })
 export class DecidirOrdenesComponent implements OnChanges, OnDestroy {
   @Input({ required: true }) ordenes: OrdenSancion[] = [];
-  /** Cancelar después una orden que se decidió esperar («no cancelar»). */
-  @Input() despues = false;
+  @Input() accion: AccionDecision = 'DECIDIR';
   /** Cada orden guardada, en cuanto se guarda. */
   @Output() decidido = new EventEmitter<OrdenSancion>();
   @Output() cerrar = new EventEmitter<void>();
@@ -45,21 +59,27 @@ export class DecidirOrdenesComponent implements OnChanges, OnDestroy {
   readonly dinero = dinero;
   readonly fechaTexto = fechaTexto;
   readonly situacion = situacionOrden;
+  readonly vencida = prorrogaVencida;
+  readonly atajos = ATAJOS;
+  /** Primer día que se puede elegir (mañana) y el último. */
+  readonly minimo = dentroDe(1);
+  readonly maximo = dentroDe(DIAS_MAXIMOS_PRORROGA);
 
   elecciones: Eleccion[] = [];
   guardando = false;
   error: string | null = null;
-  /** Decisiones anteriores de las órdenes del modal (solo al cancelar después). */
+  /** Decisiones anteriores de las órdenes del modal (las que ya tuvieron prórroga). */
   historial: DecisionRegistrada[] = [];
   private historialSub?: Subscription;
 
   ngOnChanges(): void {
-    this.elecciones = this.ordenes.map(orden => ({ orden, decision: this.despues ? 'CANCELAR' : null, comentario: '' }));
+    const inicial: Decision | null = this.accion === 'CANCELAR' ? 'CANCELAR' : this.accion === 'PRORROGA' ? 'SANCIONAR' : null;
+    this.elecciones = this.ordenes.map(orden => ({ orden, decision: inicial, comentario: '', esperarHasta: '' }));
     this.error = null;
     this.historial = [];
     this.historialSub?.unsubscribe();
     const p = this.primera;
-    if (this.despues && p) {
+    if (p && this.ordenes.some(o => o.decision)) {
       const ordenes = new Set(this.ordenes.map(o => o.ordenSuministro));
       this.historialSub = this.servicio.getDecisiones(p.pedidoId).subscribe({
         next: lista => {
@@ -75,13 +95,22 @@ export class DecidirOrdenesComponent implements OnChanges, OnDestroy {
     this.historialSub?.unsubscribe();
   }
 
+  get titulo(): string {
+    switch (this.accion) {
+      case 'PRORROGA': return 'Cambiar la fecha de la prórroga';
+      case 'CANCELAR': return 'Cancelar orden de suministro';
+      default: return 'Decidir órdenes de suministro';
+    }
+  }
+
   /** Historial de una orden, de la decisión más antigua a la más reciente. */
   historialDe(o: OrdenSancion): DecisionRegistrada[] {
     return this.historial.filter(d => d.ordenSuministro === o.ordenSuministro);
   }
 
   etiquetaDecision(d: DecisionRegistrada): string {
-    return d.decision === 'CANCELAR' ? 'Cancelar' : 'No cancelar (seguir esperando)';
+    return d.decision === 'CANCELAR' ? 'Cancelar'
+      : d.esperarHasta ? `Esperar hasta el ${fechaTexto(d.esperarHasta)}` : 'Esperar';
   }
 
   get primera(): OrdenSancion | undefined {
@@ -92,10 +121,25 @@ export class DecidirOrdenesComponent implements OnChanges, OnDestroy {
     return this.elecciones.filter(e => e.decision);
   }
 
-  /** Las dos casillas se excluyen: marcar una desmarca la otra; volver a hacer clic la desmarca. */
-  marcar(e: Eleccion, decision: Decision, marcada: boolean): void {
-    e.decision = marcada ? decision : null;
+  /** Elegir una opción; volver a hacer clic en la elegida la quita (la orden sigue por decidir). */
+  elegir(e: Eleccion, decision: Decision): void {
+    e.decision = e.decision === decision && this.accion === 'DECIDIR' ? null : decision;
     this.error = null;
+  }
+
+  /** Atajo: hoy + n días. */
+  sumar(e: Eleccion, dias: number): void {
+    e.esperarHasta = dentroDe(dias);
+    this.error = null;
+  }
+
+  esAtajo(e: Eleccion, dias: number): boolean {
+    return e.esperarHasta === dentroDe(dias);
+  }
+
+  /** Días de hoy a la fecha elegida. */
+  diasHasta(fecha: string): number {
+    return Math.round((new Date(fecha + 'T00:00:00').getTime() - new Date(dentroDe(0) + 'T00:00:00').getTime()) / 86400000);
   }
 
   nombreOrden(o: OrdenSancion): string {
@@ -105,7 +149,7 @@ export class DecidirOrdenesComponent implements OnChanges, OnDestroy {
   guardar(): void {
     const marcadas = this.marcadas;
     if (!marcadas.length) {
-      this.error = 'Marca Cancelar o No cancelar en al menos una orden.';
+      this.error = 'Elige Cancelar o Esperar en al menos una orden.';
       return;
     }
     const sinMotivo = marcadas.find(e => e.decision === 'CANCELAR' && !e.comentario.trim());
@@ -113,11 +157,21 @@ export class DecidirOrdenesComponent implements OnChanges, OnDestroy {
       this.error = `Escribe el motivo de la cancelación de ${this.nombreOrden(sinMotivo.orden).toLowerCase()}.`;
       return;
     }
+    const sinFecha = marcadas.find(e => e.decision === 'SANCIONAR'
+      && (!e.esperarHasta || e.esperarHasta < this.minimo || e.esperarHasta > this.maximo));
+    if (sinFecha) {
+      this.error = `Elige hasta qué fecha se espera ${this.nombreOrden(sinFecha.orden).toLowerCase()} `
+        + `(de mañana a un año).`;
+      return;
+    }
     this.guardando = true;
     this.error = null;
     from(marcadas).pipe(
-      concatMap(e => this.servicio.decidir({ pedidoId: e.orden.pedidoId, ordenSuministro: e.orden.ordenSuministro,
-                                             decision: e.decision!, comentario: e.comentario.trim() || null }))
+      concatMap(e => this.servicio.decidir({
+        pedidoId: e.orden.pedidoId, ordenSuministro: e.orden.ordenSuministro, decision: e.decision!,
+        comentario: e.comentario.trim() || null,
+        esperarHasta: e.decision === 'SANCIONAR' ? e.esperarHasta : null
+      }))
     ).subscribe({
       next: o => {
         // Lo guardado sale del modal: si algo falla después, se ve qué falta
@@ -137,4 +191,11 @@ export class DecidirOrdenesComponent implements OnChanges, OnDestroy {
       }
     });
   }
+}
+
+/** Hoy + n días como 'aaaa-mm-dd' (fecha local). */
+function dentroDe(dias: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + dias);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }

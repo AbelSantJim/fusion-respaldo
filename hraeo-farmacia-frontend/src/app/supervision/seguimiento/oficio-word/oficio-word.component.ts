@@ -10,7 +10,7 @@ import { dinero, fechaTexto, mensajeError } from '../seguimiento-utilidades';
 
 /**
  * Oficio en Word con el formato que Farmacia envía a Recursos Materiales: el de pena (uno por orden de suministro) o el
- * de cancelación del pedido (órdenes canceladas el día de decisión). La plataforma propone el encabezado y la tabla, sin
+ * de deductiva del pedido (órdenes canceladas). La plataforma propone el encabezado y la tabla, sin
  * montos de sanción (RM los consulta y decide). La tabla lleva los días reales de atraso; Farmacia puede corregir la
  * fecha de entrega de cada renglón (la que capturó ella) y los días se vuelven a contar desde la fecha límite. Farmacia
  * ajusta los textos, descarga el .docx y lo revisa antes de firmarlo.
@@ -110,7 +110,7 @@ export class OficioWordComponent implements OnChanges, OnDestroy {
     this.error = null;
     this.descargado = null;
     const orden = this.tipo === 'ATRASO' ? this.ordenDelOficio : null;
-    const archivo = `Oficio ${this.tipo === 'CANCELACION' ? 'cancelacion' : 'sancion'} pedido ${this.datos.pedido || this.pedidoId}`
+    const archivo = `Oficio ${this.tipo === 'DEDUCTIVA' ? 'deductiva' : 'sancion'} pedido ${this.datos.pedido || this.pedidoId}`
       + `${orden ? ' orden ' + orden : ''}.docx`;
     // Solo viajan las fechas que Farmacia cambió; null = la del ERP
     const fechasEntrega = this.fechas.map((f, i) => this.cambiada(i) ? f : null);
@@ -140,7 +140,7 @@ export class OficioWordComponent implements OnChanges, OnDestroy {
 }
 
 /** Con responseType 'blob' el detalle del error llega como Blob: se lee para mostrar el mensaje del backend. */
-async function errorDeBlob(e: HttpErrorResponse, porDefecto: string): Promise<string> {
+export async function errorDeBlob(e: HttpErrorResponse, porDefecto: string): Promise<string> {
   if (e.error instanceof Blob) {
     try {
       const cuerpo = JSON.parse(await e.error.text());

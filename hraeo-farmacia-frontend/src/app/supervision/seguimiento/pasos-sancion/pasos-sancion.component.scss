@@ -1,19 +1,58 @@
-/* Barra de pasos: cinco botones en fila, unidos por una flecha */
-.pasos {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 14px;
-  margin-bottom: 12px;
-
-  @media (max-width: 1100px) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  @media (max-width: 700px) { grid-template-columns: 1fr; }
-}
-
-.paso {
-  position: relative;
+/* Barra: los tres bloques y, a la derecha, el botón de ayuda */
+.barra {
   display: flex;
   align-items: flex-start;
   gap: 10px;
+  margin-bottom: 14px;
+}
+
+/* Tres bloques en fila: órdenes atrasadas (tres etapas), oficios y expedientes (una cada uno) */
+.bloques {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+
+  @media (max-width: 1100px) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); .bloque.varias { grid-column: 1 / -1; } }
+  @media (max-width: 700px) { grid-template-columns: 1fr; }
+}
+
+.bloque {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid #ebe5da;
+  border-radius: 12px;
+  background: #faf8f4;
+}
+
+.bloque-titulo {
+  margin: 0 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--g-secundario);
+}
+
+.etapas {
+  flex: 1;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 8px;
+
+  @media (max-width: 700px) { grid-auto-flow: row; }
+}
+
+.etapa {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
   padding: 10px 12px;
   border: 1px solid var(--g-normal);
   border-radius: 10px;
@@ -23,48 +62,17 @@
 
   &:hover { border-color: var(--g-guinda-medio); }
 
-  /* Flecha hacia el siguiente paso */
-  &:not(:last-child)::after {
-    content: '\203A';
-    position: absolute;
-    top: 50%;
-    right: -12px;
-    transform: translateY(-50%);
-    font-size: 20px;
-    line-height: 1;
-    color: var(--g-secundario);
-  }
-
-  &.antes { background: #faf8f4; }
-  &.antes .numero { background: #e9e4dc; color: var(--g-secundario); }
-
   &.activo {
     border: 2px solid var(--g-guinda-medio);
     padding: 9px 11px;
     background: #fbf3f5;
-    .numero { background: var(--g-guinda-medio); color: #fff; }
     .titulo { color: var(--g-principal); }
   }
 }
 
-.numero {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: #f2ece0;
-  color: var(--g-principal);
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.texto { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .titulo { font-size: 13px; font-weight: 700; color: var(--g-secundario); }
 .cuando { font-size: 11px; color: var(--hraeo-text-muted); }
 .conteo {
-  align-self: flex-start;
   margin-top: 4px;
   padding: 1px 8px;
   border-radius: 10px;
@@ -76,18 +84,99 @@
   &.vacio { background: #f1f1f1; color: var(--hraeo-text-muted); }
 }
 
-/* Guía del paso: qué hay, qué haces y a dónde pasa después */
-.guia {
+/* Botón «?» */
+.btn-ayuda {
+  flex: none;
   display: grid;
-  gap: 4px;
-  margin-bottom: 14px;
-  padding: 10px 14px;
-  border-left: 3px solid var(--g-guinda-medio);
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin-top: 8px;
+  border: 1px solid var(--g-guinda-medio);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--g-guinda-medio);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+
+  &:hover, &:focus-visible { background: var(--g-guinda-medio); color: #fff; }
+}
+
+/* Modal de ayuda */
+.modal-ayuda {
+  max-width: 820px;
+  .modal-body { font-size: 13px; color: var(--hraeo-text-dark); }
+}
+
+.reglas {
+  margin: 0 0 16px;
+  padding: 10px 14px 10px 30px;
+  border-radius: 8px;
+  background: #faf8f4;
+  li + li { margin-top: 2px; }
+}
+
+.seccion {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--g-principal);
+}
+
+.caminos {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 18px;
+  padding: 0;
+  list-style: none;
+
+  li { display: grid; grid-template-columns: 170px 1fr; gap: 10px; align-items: center; }
+  @media (max-width: 640px) { li { grid-template-columns: 1fr; gap: 4px; } }
+}
+
+.camino-cuando { font-weight: 600; color: var(--g-secundario); }
+.camino-pasos { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.chip {
+  padding: 2px 8px;
+  border: 1px solid var(--g-normal);
+  border-radius: 10px;
+  background: #fff;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.flecha { color: var(--g-secundario); }
+
+.ayuda-bloque + .ayuda-bloque { margin-top: 12px; }
+.ayuda-bloque-titulo {
+  margin-bottom: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--g-secundario);
+}
+
+.ayuda-etapa {
+  margin: 0 0 6px;
+  padding: 8px 12px;
+  border-left: 3px solid #ebe5da;
   border-radius: 6px;
   background: #faf8f4;
-  font-size: 13px;
-  color: var(--hraeo-text-dark);
 
-  > div { display: grid; grid-template-columns: 130px 1fr; gap: 8px; }
-  .etiqueta { font-weight: 700; color: var(--g-principal); white-space: nowrap; }
+  dt { font-weight: 700; color: var(--g-principal); }
+  dd { margin: 2px 0 0; }
+
+  &.actual { border-left-color: var(--g-guinda-medio); background: #fbf3f5; }
+}
+
+.aqui {
+  margin-left: 8px;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: var(--g-guinda-medio);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
 }

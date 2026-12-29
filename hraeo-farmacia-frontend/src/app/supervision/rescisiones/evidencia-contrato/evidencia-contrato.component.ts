@@ -5,7 +5,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Subscription } from 'rxjs';
 import { RescisionService } from '../rescision.service';
 import { ContratoFaltas, EvidenciaContrato, OrdenFalta } from '../rescision.models';
-import { fechaTexto, mensajeError } from '../../seguimiento/seguimiento-utilidades';
+import { AYUDA_FECHA_LIMITE, fechaTexto, mensajeError } from '../../seguimiento/seguimiento-utilidades';
 
 /**
  * Modal con la evidencia de un contrato: las órdenes que llegaron tarde, las que nunca llegaron y sus sanciones. Cada
@@ -32,6 +32,7 @@ export class EvidenciaContratoComponent implements OnChanges, OnDestroy {
   private sub?: Subscription;
 
   readonly fechaTexto = fechaTexto;
+  readonly ayudaFechaLimite = AYUDA_FECHA_LIMITE;
 
   evidencia: EvidenciaContrato | null = null;
   tarde: OrdenFalta[] = [];

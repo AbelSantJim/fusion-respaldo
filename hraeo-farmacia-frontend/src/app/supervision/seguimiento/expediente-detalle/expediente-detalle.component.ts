@@ -4,7 +4,7 @@ import { RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Subscription } from 'rxjs';
 import { SeguimientoService } from '../seguimiento.service';
-import { AvanceSancion, Expediente, TIPOS_OFICIO, etapaInfo } from '../seguimiento.models';
+import { AvanceSancion, Expediente, TIPOS_OFICIO, etapaInfo, montoCalculado } from '../seguimiento.models';
 import { dinero, fechaTexto, mensajeError } from '../seguimiento-utilidades';
 import { OficioWordComponent } from '../oficio-word/oficio-word.component';
 import { DesgloseClavesComponent } from '../desglose-claves/desglose-claves.component';
@@ -34,6 +34,7 @@ export class ExpedienteDetalleComponent implements OnChanges, OnDestroy {
   private subs = new Subscription();
 
   readonly dinero = dinero;
+  readonly montoCalculado = montoCalculado;
   readonly fechaTexto = fechaTexto;
   readonly etapaInfo = etapaInfo;
   readonly tiposOficio = TIPOS_OFICIO;

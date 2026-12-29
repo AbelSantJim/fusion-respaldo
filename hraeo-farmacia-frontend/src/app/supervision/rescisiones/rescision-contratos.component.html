@@ -23,7 +23,7 @@
     </div>
 
     <p class="intro" *ngIf="pestana === 'CONTRATOS'">
-      Una falta es una orden de suministro que pasó su fecha límite (requerida + 15 días) y llegó tarde o sin ninguna entrada
+      Una falta es una orden de suministro que pasó su <span class="ayuda-hover" [title]="ayudaFechaLimite">fecha límite</span> y llegó tarde o sin ninguna entrada
       confirmada. Con <strong>3 faltas</strong> el contrato amerita rescisión. Las sanciones cuelgan de esas mismas órdenes:
       son evidencia y no suman faltas. Haz clic en un contrato para ver su evidencia.
     </p>

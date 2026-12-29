@@ -20,7 +20,7 @@
         <div *ngIf="ev.contrato.amerita && ev.contrato.estado === 'SIN_RESCISION'" class="aviso-seg aviso-alerta">
           Este contrato ya amerita rescisión (3 faltas o más).
         </div>
-        <p class="sub">Una falta es una orden de suministro que pasó su fecha límite (requerida + 15 días) y llegó tarde o sin
+        <p class="sub">Una falta es una orden de suministro que pasó su <span class="ayuda-hover" [title]="ayudaFechaLimite">fecha límite</span> y llegó tarde o sin
           ninguna entrada confirmada. Las sanciones cuelgan de esas mismas órdenes: son evidencia y no suman faltas.
           Las ligas abren el pedido o la sanción en otra pestaña.</p>
 
@@ -70,16 +70,16 @@
           <tbody>
             <tr *ngFor="let s of ev.sanciones" [class.pagada]="s.etapa === 'PAGADA'">
               <td>
-                <a [routerLink]="['/supervision/seguimiento']" [queryParams]="{ expediente: s.expedienteId }" target="_blank" rel="noopener"
+                <a [routerLink]="['/contabilidad/seguimiento']" [queryParams]="{ expediente: s.expedienteId }" target="_blank" rel="noopener"
                    title="Abrir la sanción en otra pestaña">{{ s.folio }} </a>
               </td>
               <td>
-                <a [routerLink]="['/supervision/pedidos']" [queryParams]="{ busqueda: s.pedidoFolio }" target="_blank" rel="noopener"
+                <a [routerLink]="['/contabilidad/pedidos']" [queryParams]="{ busqueda: s.pedidoFolio }" target="_blank" rel="noopener"
                    title="Abrir el pedido en otra pestaña">{{ s.pedidoFolio }} </a>
               </td>
-              <td><span class="tipo-oficio" [class.cancelacion]="s.tipo === 'CANCELACION'">{{ s.tipo === 'CANCELACION' ? 'Cancelación' : 'Pena' }}</span>
+              <td><span class="tipo-oficio" [class.deductiva]="s.tipo === 'DEDUCTIVA'">{{ s.tipo === 'DEDUCTIVA' ? 'Deductiva' : 'Pena' }}</span>
                 {{ s.oficioFarmacia }}</td>
-              <td>{{ s.tipo === 'CANCELACION' ? 'Las canceladas' : (s.ordenSuministro || 'Todo el pedido') }}</td>
+              <td>{{ s.tipo === 'DEDUCTIVA' ? 'Las canceladas' : (s.ordenSuministro || 'Todo el pedido') }}</td>
               <td>
                 <span class="status-badge" [ngClass]="s.etapa === 'PAGADA' ? 'badge-green' : s.concluida ? 'badge-red' : 'badge-blue'">
                   {{ s.etapa === 'PAGADA' ? '✓ ' : '' }}{{ s.etapaEtiqueta }}</span>
@@ -105,6 +105,6 @@
 </div>
 
 <ng-template #ligaPedido let-o>
-  <a [routerLink]="['/supervision/pedidos']" [queryParams]="{ busqueda: o.pedidoFolio }" target="_blank" rel="noopener"
+  <a [routerLink]="['/contabilidad/pedidos']" [queryParams]="{ busqueda: o.pedidoFolio }" target="_blank" rel="noopener"
      title="Abrir el pedido en otra pestaña">{{ o.pedidoFolio }} </a>
 </ng-template>

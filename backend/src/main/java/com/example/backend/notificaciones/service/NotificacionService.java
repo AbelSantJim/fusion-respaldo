@@ -174,13 +174,10 @@ public class NotificacionService {
                 List<OrdenSancion> ordenes = porAtender(hoy);
                 List<OrdenSancion> atrasadas = ordenes.stream().filter(o -> o.dia() == o.diaDecision()).toList();
                 List<OrdenSancion> sinAtender = ordenes.stream().filter(o -> o.dia() > o.diaDecision()).toList();
-                List<SancionVigente> porEmitir = listosParaOficio();
-                List<SancionVigente> listos = porEmitir.stream().filter(v -> !CorreoSanciones.incompleta(v)).toList();
-                List<SancionVigente> incompletas = porEmitir.stream()
-                        .filter(v -> CorreoSanciones.incompleta(v) && CorreoSanciones.tocaRecordar(v)).toList();
-                yield new Contenido(ordenes.size() + listos.size() + incompletas.size(),
-                        CorreoSanciones.asunto(hoy, atrasadas.size(), sinAtender.size(), listos.size(), incompletas.size()),
-                        nombre -> CorreoSanciones.html(hoy, atrasadas, sinAtender, listos, incompletas, nombre, urlPlataforma),
+                List<SancionVigente> listos = listosParaOficio();
+                yield new Contenido(ordenes.size() + listos.size(),
+                        CorreoSanciones.asunto(hoy, atrasadas.size(), sinAtender.size(), listos.size()),
+                        nombre -> CorreoSanciones.html(hoy, atrasadas, sinAtender, listos, nombre, urlPlataforma),
                         "No hay órdenes atrasadas ni sin atender ni oficios por emitir: no se envió nada.");
             }
             case CONSUMO_CONTRATOS -> {

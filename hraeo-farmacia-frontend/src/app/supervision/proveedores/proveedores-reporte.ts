@@ -2,6 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AuditoriaApi } from '../reportes/auditoria-api';
 import { fechaCorta } from '../reportes/reporte';
+import { AYUDA_FECHA_LIMITE } from '../seguimiento/seguimiento-utilidades';
 import { Columna, Fila, TablaReporte } from '../reportes/tabla-reporte';
 
 interface ProveedorResumen {
@@ -28,6 +29,7 @@ const pesos = (v: number | null | undefined): number | null => (v === null || v 
   selector: 'app-proveedores-reporte',
   imports: [FormsModule, TablaReporte],
   styleUrls: ['../../almacen/recepcion-almacen/recepcion-comun.css', '../../almacen/despacho/despacho-comun.css', '../reportes/reportes.css'],
+  styles: [`.ayuda-hover { cursor: help; text-decoration: underline dotted; text-underline-offset: 3px; }`],
   template: `
     <header class="screen-heading">
       <p class="eyebrow">Abasto · Solo lectura</p>
@@ -83,8 +85,8 @@ const pesos = (v: number | null | undefined): number | null => (v === null || v 
           [vacio]="cargandoDetalle() ? 'Cargando…' : 'No hay contratos de medicinas.'" />
 
         <h3>Pedidos con sanción</h3>
-        <p class="hint">Fecha límite = fecha requerida + 15 días naturales. La pena corre por día hasta los días máximos (4 por
-          omisión); la deducción es por clave de la que no se entregó nada.</p>
+        <p class="hint">La pena corre por día desde la <span class="ayuda-hover" [title]="ayudaFechaLimite">fecha límite</span>
+          hasta los días máximos (4 por omisión); la deducción es por clave de la que no se entregó nada.</p>
         <app-tabla-reporte id="proveedor-sanciones" [titulo]="'Sanciones de ' + (elegido()!.nombre || elegido()!.clave)"
           [columnas]="columnasSanciones" [filas]="sanciones()"
           [vacio]="cargandoDetalle() ? 'Cargando…' : 'Este proveedor no tiene pedidos con sanción.'" />
@@ -95,6 +97,7 @@ const pesos = (v: number | null | undefined): number | null => (v === null || v 
 export class ProveedoresReporte {
   private readonly api = inject(AuditoriaApi);
 
+  readonly ayudaFechaLimite = AYUDA_FECHA_LIMITE;
   readonly proveedores = signal<ProveedorResumen[]>([]);
   readonly cargando = signal(false);
   readonly error = signal('');

@@ -5,6 +5,8 @@ import { filter, map } from 'rxjs';
 import { ROL_ETIQUETA, Session } from '../../auth/session';
 import { MenuMovil } from '../menu-movil';
 import { ICONOS, Icono } from './iconos';
+import { SOLO_SIGEPA } from '../despliegue';
+import { rutaVisible } from '../modulos-visibles';
 
 export interface ItemMenu {
   etiqueta: string;
@@ -17,6 +19,8 @@ export interface ItemMenu {
   hijos?: ItemMenu[];
   // Si devuelve true, la opción no se muestra (por ejemplo, el inventario inicial ya guardado).
   oculto?: () => boolean;
+  // Si se indica, solo la ven esos puestos (p. ej. AUXILIAR_CONTABILIDAD en Farmacia).
+  puestos?: string[];
 }
 
 @Component({
@@ -71,6 +75,18 @@ export class Sidebar {
     const esDeHijos = (grupo: ItemMenu) => !!grupo.hijos?.some((hijo) => bajo(hijo.routerLink));
     if (esDeHijos(item)) return true;
     return bajo(item.routerLink) && !this.items().some((otro) => otro !== item && esDeHijos(otro));
+  }
+
+  protected visible(item: ItemMenu): boolean {
+    if (item.oculto?.()) return false;
+    if (SOLO_SIGEPA && !this.deSigepa(item)) return false;
+    return !item.puestos || item.puestos.includes(this.session.usuarioActual()?.puesto ?? '');
+  }
+
+  // Despliegue de solo SIGEPA: la opción lleva a una pantalla visible o, si es un grupo, alguna de sus opciones.
+  private deSigepa(item: ItemMenu): boolean {
+    if (item.hijos?.length) return item.hijos.some((hijo) => this.deSigepa(hijo));
+    return !!item.routerLink && rutaVisible(item.routerLink);
   }
 
   protected estaAbierto(item: ItemMenu): boolean {

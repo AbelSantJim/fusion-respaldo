@@ -36,7 +36,7 @@ final class CorreoConsumoContratos {
     static String liga(String urlPlataforma, int ejercicio, int umbral) {
         String base = CorreoSanciones.base(urlPlataforma);
         return base == null ? null
-                : base + "/supervision/contratos/consumo?vista=contrato&ejercicio=" + ejercicio + "&consumoHasta=" + umbral;
+                : base + "/contabilidad/contratos/consumo?vista=contrato&ejercicio=" + ejercicio + "&consumoHasta=" + umbral;
     }
 
     static String html(LocalDate fecha, int ejercicio, int umbral, List<ResumenContrato> contratos,

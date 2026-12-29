@@ -20,21 +20,10 @@ import { Responsables } from '../farmacia/responsables/responsables';
 import { ConsumoFuenteReporte } from './reportes/consumo-fuente';
 import { EntradasSalidasReporte } from './reportes/entradas-salidas';
 import { RecetasReporte } from './reportes/recetas-reporte';
-import { ProveedoresReporte } from './proveedores/proveedores-reporte';
-import { PartidasContrato } from './contratos/partidas-contrato';
-import { ContratosLista } from './contratos/contratos-lista';
-import { ConsumoContratos } from './contratos/consumo-contratos';
-import { PedidosSupervision } from './pedidos/pedidos';
 import { ModuloSigepa } from './seguimiento/modulo-sigepa';
-import { SeguimientoSancionesComponent } from './seguimiento/seguimiento-sanciones.component';
 import { BandejaRmComponent } from './recursos-materiales/bandeja/bandeja-rm.component';
 import { ExpedienteRmComponent } from './recursos-materiales/expediente/expediente-rm.component';
-import { RescisionContratosComponent } from './rescisiones/rescision-contratos.component';
 import { BandejaRescisionesComponent } from './rescisiones/bandeja-rescisiones/bandeja-rescisiones.component';
-import { ContratosGestionComponent } from './gestion/contratos-gestion/contratos-gestion.component';
-import { PedidoEditorComponent } from './gestion/pedido-editor/pedido-editor.component';
-import { CorreosComponent } from './correos/correos.component';
-import { ProveedoresPropiosComponent } from './gestion/proveedores-propios/proveedores-propios.component';
 import { AbastoReporte } from './reportes/abasto-reporte';
 import { CaducadosReporte } from './reportes/caducados-reporte';
 import { Bitacora } from './reportes/bitacora';
@@ -124,39 +113,9 @@ export const SUPERVISION_ROUTES: Routes = [
       { path: 'carta-canje', component: CartaCanje },
     ],
   },
-  // Proveedores de medicinas con contratos y sanciones (módulo de SIGEPA).
-  {
-    path: 'proveedores',
-    component: SeccionSupervision,
-    canActivate: [roleGuard],
-    data: { roles: ['SUPERVISION'] },
-    children: [
-      { path: '', component: ProveedoresReporte },
-      // Alta, cambio y baja de proveedores propios (los que no están en el ERP).
-      { path: 'propios', component: ModuloSigepa, children: [{ path: '', component: ProveedoresPropiosComponent }] },
-    ],
-  },
-  // Pedidos a proveedor con semáforo de entrega, lotes y sanciones (módulo de SIGEPA).
-  {
-    path: 'pedidos',
-    component: SeccionSupervision,
-    canActivate: [roleGuard],
-    data: { roles: ['SUPERVISION'] },
-    children: [
-      { path: '', component: PedidosSupervision },
-      // Pedidos propios: alta y cambio (los del ERP se ven de solo lectura).
-      { path: 'nuevo', component: ModuloSigepa, children: [{ path: '', component: PedidoEditorComponent }] },
-      { path: ':id/editar', component: ModuloSigepa, children: [{ path: '', component: PedidoEditorComponent }] },
-    ],
-  },
-  // Seguimiento de sanciones (módulo de SIGEPA): oficios de Farmacia y el expediente de cada sanción hasta el pago.
-  {
-    path: 'seguimiento',
-    component: SeccionSupervision,
-    canActivate: [roleGuard],
-    data: { roles: ['SUPERVISION'] },
-    children: [{ path: '', component: ModuloSigepa, children: [{ path: '', component: SeguimientoSancionesComponent }] }],
-  },
+  // Proveedores, contratos, pedidos, seguimiento de sanciones y rescisión pasaron a Contabilidad (Farmacia y Almacén)
+  // (contabilidad.routes.ts, 28/12/2026). Aquí quedan Recursos Materiales y Jurídico;
+  // Correos pasó a Administración (admin.routes.ts).
   // Pantallas de Recursos Materiales para las sanciones (módulo de SIGEPA). Van en Supervisión mientras SICOMED no tenga
   // el rol de Recursos Materiales; lo que se confirma aquí queda a nombre de RM con el usuario de la sesión.
   {
@@ -173,13 +132,20 @@ export const SUPERVISION_ROUTES: Routes = [
       ],
     }],
   },
-  // Rescisión de contratos (módulo de SIGEPA): faltas por contrato, su evidencia y el trámite que inicia Farmacia.
+  // Pantallas de Recursos Financieros (28/12/2026): confirma los datos del pago y si el proveedor pagó (paso 6). Las
+  // mismas pantallas que RM con data.area; va en Supervisión mientras SICOMED no tenga ese rol.
   {
-    path: 'rescisiones',
+    path: 'recursos-financieros',
     component: SeccionSupervision,
     canActivate: [roleGuard],
     data: { roles: ['SUPERVISION'] },
-    children: [{ path: '', component: ModuloSigepa, children: [{ path: '', component: RescisionContratosComponent }] }],
+    children: [{
+      path: '', component: ModuloSigepa,
+      children: [
+        { path: '', component: BandejaRmComponent, data: { area: 'RECURSOS_FINANCIEROS' } },
+        { path: ':id', component: ExpedienteRmComponent, data: { area: 'RECURSOS_FINANCIEROS' } },
+      ],
+    }],
   },
   // Pantalla de Jurídico para las rescisiones de contratos formalizados. Va en Supervisión mientras SICOMED no tenga el
   // rol de Jurídico; lo que se registra aquí queda a nombre de Jurídico con el usuario de la sesión.
@@ -192,28 +158,5 @@ export const SUPERVISION_ROUTES: Routes = [
       path: '', component: ModuloSigepa,
       children: [{ path: '', component: BandejaRescisionesComponent, data: { area: 'JURIDICO' } }],
     }],
-  },
-  // Correos de SIGEPA: quién recibe los avisos de sanciones, consumo y rescisiones, y la bitácora de envíos.
-  {
-    path: 'correos',
-    component: SeccionSupervision,
-    canActivate: [roleGuard],
-    data: { roles: ['SUPERVISION'] },
-    children: [{ path: '', component: ModuloSigepa, children: [{ path: '', component: CorreosComponent }] }],
-  },
-  // Contratos (módulo de SIGEPA): partidas, contratos con sus condiciones de sanción y consumo.
-  {
-    path: 'contratos',
-    component: SeccionSupervision,
-    canActivate: [roleGuard],
-    data: { roles: ['SUPERVISION'] },
-    children: [
-      { path: '', pathMatch: 'full', redirectTo: 'partidas' },
-      { path: 'partidas', component: PartidasContrato },
-      { path: 'lista', component: ContratosLista },
-      { path: 'consumo', component: ConsumoContratos },
-      // Contratos propios: alta, cambio y baja completos (los del ERP quedan de solo lectura).
-      { path: 'gestion', component: ModuloSigepa, children: [{ path: '', component: ContratosGestionComponent }] },
-    ],
   },
 ];

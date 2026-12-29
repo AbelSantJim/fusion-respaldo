@@ -5,8 +5,8 @@
       <h1 class="page-title">{{ editor ? (editor.id === null ? 'Nuevo proveedor' : 'Editar proveedor') : 'Proveedores propios' }}</h1>
       <p class="page-subtitle" *ngIf="!editor">
         Proveedores que aún no están en el ERP. Su clave (SIS-00001) es la que se elige al capturar un
-        <a routerLink="/supervision/contratos/gestion">contrato propio</a>. Los del ERP se consultan en
-        <a routerLink="/supervision/proveedores">Proveedores</a>.
+        <a routerLink="/contabilidad/contratos/gestion">contrato propio</a>. Los del ERP se consultan en
+        <a routerLink="/contabilidad/proveedores">Proveedores</a>.
       </p>
     </div>
     <div class="header-right" *ngIf="!editor">

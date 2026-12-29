@@ -835,7 +835,10 @@
     &.aviso-alerta { border-color: var(--hraeo-gold-border); background: var(--hraeo-gold-subtle); color: var(--hraeo-text-dark); }
   }
 
-  /* Tipo de oficio de sanción: atraso (cuando llega el pedido) o cancelación (órdenes canceladas) */
+  /* Texto con explicación al pasar el mouse (title) */
+  .ayuda-hover { cursor: help; text-decoration: underline dotted; text-underline-offset: 3px; }
+
+  /* Tipo de oficio de sanción: pena (por orden) o deductiva (órdenes canceladas) */
   .tipo-oficio {
     display: inline-block;
     padding: 1px 8px;
@@ -845,7 +848,7 @@
     white-space: nowrap;
     background: #e7eef7;
     color: #1f4e79;
-    &.cancelacion { background: #efe3f3; color: #6a2c7f; }
+    &.deductiva { background: #efe3f3; color: #6a2c7f; }
   }
 
   /* Plazo de la sanción (días naturales desde la fecha límite): corriendo hasta el tope, día de decisión, luego vencido */

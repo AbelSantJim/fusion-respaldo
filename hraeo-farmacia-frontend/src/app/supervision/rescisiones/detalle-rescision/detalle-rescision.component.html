@@ -43,6 +43,11 @@
                 <span>Registrar</span>
               </button>
               <span *ngIf="p.estado === 'ACTUAL' && !meToca" class="espera">Le toca a {{ p.areaEtiqueta }}</span>
+              <button *ngIf="documentoDe(p.etapa) as doc" type="button" class="btn-toolbar btn-chico"
+                      [title]="'Descargar en Word: ' + documentos[doc].etiqueta + ' (sin membrete)'"
+                      (click)="documentoAbierto = doc">
+                <span>Word: {{ documentos[doc].etiqueta }}</span>
+              </button>
             </li>
           </ol>
 
@@ -125,7 +130,7 @@
             <tbody>
               <tr *ngFor="let o of res.ordenes">
                 <td>
-                  <a *ngIf="esFarmacia; else soloFolio" [routerLink]="['/supervision/pedidos']" [queryParams]="{ busqueda: o.pedidoFolio }"
+                  <a *ngIf="esFarmacia; else soloFolio" [routerLink]="['/contabilidad/pedidos']" [queryParams]="{ busqueda: o.pedidoFolio }"
                      target="_blank" rel="noopener" title="Abrir el pedido en otra pestaña">{{ o.pedidoFolio }} </a>
                   <ng-template #soloFolio>{{ o.pedidoFolio }}</ng-template>
                 </td>
@@ -168,3 +173,6 @@
     </div>
   </div>
 </div>
+
+<app-documento-rescision *ngIf="documentoAbierto && rescision" [rescisionId]="rescisionId" [tipo]="documentoAbierto"
+                         [folio]="rescision.resumen.folio" (cerrar)="documentoAbierto = null" />

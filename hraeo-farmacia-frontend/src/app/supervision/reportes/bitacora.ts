@@ -29,7 +29,25 @@ const TIPOS = {
     'Solicitud de pedido', 'Cita con proveedor', 'Préstamo a otra institución', 'Préstamo de otra institución', 'Transferencia a otra institución',
     'Transferencia de otra institución', 'Baja definitiva (recolección)', 'Acta de caducados recibida', 'Subió el acta firmada',
     'Subió documento de carta canje'],
+  // Lo traído de SIGEPA (BitacoraSigepa): el área es la de quien lo hizo (Contabilidad en Farmacia o Almacén; RM y Jurídico en
+  // Supervisión; correos en Administración).
+  'Sanciones': ['Sanción: oficio emitido', 'Sanción: enviada a RM', 'Sanción: recibida por RM', 'Sanción: oficio de RM elaborado',
+    'Sanción: notificada al proveedor', 'Sanción: pagada', 'Sanción: no pagada', 'Orden de suministro: sancionar', 'Orden de suministro: cancelar',
+    'Orden de suministro: decisión quitada', 'Condiciones de sanción: registradas', 'Condiciones de sanción: quitadas'],
+  'Rescisiones': ['Rescisión: iniciada', 'Rescisión: oficio de Farmacia', 'Rescisión: acta de Farmacia', 'Rescisión: enviada a RM',
+    'Rescisión: recibida por RM', 'Rescisión: enviada a Contraloría', 'Rescisión: solicitud de rescisión', 'Rescisión: acta de RM',
+    'Rescisión: correos de evidencia', 'Rescisión: enviada a Jurídico', 'Rescisión: recibida por Jurídico',
+    'Rescisión: enviada a Jurídico IMSS-Bienestar', 'Rescisión: cancelada'],
+  'Proveedores, contratos y pedidos propios': ['Proveedor propio: alta', 'Proveedor propio: cambio', 'Proveedor propio: baja',
+    'Contrato propio: alta', 'Contrato propio: cambio', 'Contrato propio: baja', 'Contrato propio: periodo agregado',
+    'Contrato propio: periodo cambiado', 'Contrato propio: periodo quitado', 'Contrato propio: partida agregada',
+    'Contrato propio: partida cambiada', 'Contrato propio: partida quitada', 'Pedido propio: alta', 'Pedido propio: cambio',
+    'Pedido propio: cancelado', 'Pedido propio: baja', 'Pedido propio: renglón agregado', 'Pedido propio: renglón cambiado',
+    'Pedido propio: renglón quitado'],
+  'Correos': ['Correo asignado', 'Correo quitado', 'Correo enviado a mano'],
 };
+
+const AREAS: Record<string, string> = { FARMACIA: 'Farmacia', ALMACEN: 'Almacén', SUPERVISION: 'Supervisión', ADMIN: 'Administración' };
 
 export const fechaHora = (f: string | null) => (f ? new Date(f).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' }) : null);
 const otroDia = (m: Movimiento) => !!m.registrado && m.registrado.slice(0, 10) !== m.fecha.slice(0, 10);
@@ -43,7 +61,7 @@ export const COLUMNAS_MOVIMIENTOS: Columna[] = [
 ];
 export const filaMovimiento = (m: Movimiento): Fila => ({
   fecha: fechaHora(m.fecha), registrado: otroDia(m) ? `${fechaHora(m.registrado)} (otro día)` : null, usuario: m.usuario,
-  area: m.area === 'ALMACEN' ? 'Almacén' : 'Farmacia', donde: m.donde, tipo: m.tipo, clave: m.clave, lote: m.lote,
+  area: AREAS[m.area] ?? m.area, donde: m.donde, tipo: m.tipo, clave: m.clave, lote: m.lote,
   cantidad: m.cantidad === null ? null : m.cantidad.toLocaleString('es-MX'), unidad: m.unidad, motivo: m.motivo, detalle: m.detalle, folio: m.folio,
 });
 
@@ -57,7 +75,8 @@ export const filaMovimiento = (m: Movimiento): Fila => ({
     <header class="screen-heading">
       <p class="eyebrow">Auditoría · Solo lectura</p>
       <h1>Bitácoras</h1>
-      <p><strong>Movimientos</strong>: todo lo que guardó cada persona en Farmacia y Almacén: qué hizo, cuándo (y cuándo lo capturó si fue
+      <p><strong>Movimientos</strong>: todo lo que guardó cada persona en Farmacia, Almacén y Supervisión
+        (sanciones, rescisiones, proveedores, contratos y pedidos propios, y correos): qué hizo, cuándo (y cuándo lo capturó si fue
         otro día), dónde, con qué clave, lote y cantidad, por qué y con qué folio. Lo que hizo el sistema solo sale a nombre de "Sistema".
         <strong>Consultas</strong>: quién buscó qué paciente, lote o carrito. <strong>Usuarios y permisos</strong>: altas, puestos, permisos,
         contraseñas y claves a cargo.</p>
@@ -86,14 +105,16 @@ export const filaMovimiento = (m: Movimiento): Fila => ({
         @if (vista() !== 'USUARIOS') {
           <select [ngModel]="persona()" (ngModelChange)="persona.set($event)" aria-label="Persona">
             <option value="">Todas las personas</option>
-            @for (p of personas(); track p.id) { <option [value]="p.id">{{ p.nombre }} · {{ p.area === 'ALMACEN' ? 'Almacén' : p.area === 'FARMACIA' ? 'Farmacia' : 'Sistema' }}</option> }
+            @for (p of personas(); track p.id) { <option [value]="p.id">{{ p.nombre }} · {{ areas[p.area] ?? 'Sistema' }}</option> }
           </select>
         }
         @if (vista() === 'MOVIMIENTOS') {
           <select [ngModel]="area()" (ngModelChange)="area.set($event)" aria-label="Área">
-            <option value="">Farmacia y Almacén</option>
+            <option value="">Todas las áreas</option>
             <option value="FARMACIA">Farmacia</option>
             <option value="ALMACEN">Almacén</option>
+            <option value="SUPERVISION">Supervisión</option>
+            <option value="ADMIN">Administración</option>
           </select>
           <select [ngModel]="tipo()" (ngModelChange)="tipo.set($event)" aria-label="Qué hizo">
             <option value="">Todos los movimientos</option>
@@ -130,6 +151,7 @@ export class Bitacora {
   private readonly api = inject(AuditoriaApi);
   readonly pacientes = veePacientes(inject(Session).usuarioActual()?.puesto);
   readonly grupos = Object.entries(TIPOS);
+  readonly areas = AREAS;
   readonly vista = signal<Vista>('MOVIMIENTOS');
   readonly desde = signal(mesActual().desde);
   readonly hasta = signal(mesActual().hasta);

@@ -41,7 +41,7 @@
   .pendiente { color: var(--g-secundario); }
 }
 
-/* Quién movió el paso: Farmacia o Recursos Materiales */
+/* Quién movió el paso: Farmacia, Recursos Materiales o Recursos Financieros */
 .area {
   display: inline-block;
   padding: 0 6px;
@@ -53,6 +53,7 @@
   color: var(--g-secundario);
 
   &.area-rm { border-color: var(--hraeo-blue-border); background: var(--hraeo-blue-bg); color: var(--hraeo-blue); }
+  &.area-rf { border-color: #b7dcc4; background: #e8f5ec; color: #1e6b3a; }
 }
 
 .titulo-historial { margin: 8px 0; padding-top: 12px; border-top: 1px solid var(--g-normal); font-size: 15px; font-weight: 600; }

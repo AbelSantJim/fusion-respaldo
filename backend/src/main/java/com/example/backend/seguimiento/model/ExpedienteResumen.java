@@ -10,6 +10,7 @@ import com.example.backend.sanciones.model.TipoOficio;
  * Fila del listado de expedientes.
  *
  * @param fechaOficio fecha del oficio de Farmacia (paso 1)
+ * @param penaCalculada monto que calculó Farmacia: la pena en el oficio de pena, la deducción en el de deductiva
  * @param ultimaFecha fecha del último evento (cuándo ocurrió el último avance)
  * @param ultimoRegistro fecha y hora en que se registró el último avance
  * @param diasEnEtapa días naturales desde ultimaFecha hasta hoy

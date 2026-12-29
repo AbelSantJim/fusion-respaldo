@@ -5,8 +5,8 @@ import { API_BASE_URL } from '../../api-config';
 import { Session } from '../../auth/session';
 import { Pagina } from '../seguimiento/seguimiento.models';
 import {
-  AreaRescision, AvanceRescision, CancelacionRescision, ContratoFaltas, EvidenciaContrato, NuevaRescision, Rescision,
-  RescisionResumen
+  AreaRescision, AvanceRescision, CancelacionRescision, ContratoFaltas, DocumentoRescision, EvidenciaContrato,
+  NuevaRescision, Rescision, RescisionResumen, TipoDocumentoRescision
 } from './rescision.models';
 
 /**
@@ -76,5 +76,16 @@ export class RescisionService {
 
   cancelar(id: number, cancelacion: CancelacionRescision): Observable<Rescision> {
     return this.http.post<Rescision>(`${this.rutas.FARMACIA}/${id}/cancelacion`, cancelacion, { headers: this.headers });
+  }
+
+  /** Datos sugeridos de un documento en Word de la rescisión (Farmacia). */
+  getDocumento(id: number, tipo: TipoDocumentoRescision): Observable<DocumentoRescision> {
+    return this.http.get<DocumentoRescision>(`${this.rutas.FARMACIA}/${id}/documentos/${tipo}`, { headers: this.headers });
+  }
+
+  /** El documento en Word con los datos revisados. */
+  descargarDocumento(id: number, documento: DocumentoRescision): Observable<Blob> {
+    return this.http.post(`${this.rutas.FARMACIA}/${id}/documentos/${documento.tipo}`, documento,
+      { responseType: 'blob', headers: this.headers });
   }
 }

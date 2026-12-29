@@ -2,17 +2,20 @@
 
 export type EtapaSancion = 'OFICIO_EMITIDO' | 'ENVIADO_RM' | 'RECIBIDO_RM' | 'OFICIO_RM' | 'NOTIFICADA' | 'PAGADA' | 'NO_PAGADA';
 export type MedioReporte = 'CORREO' | 'FISICO';
-export type AreaSancion = 'FARMACIA' | 'RECURSOS_MATERIALES';
+export type AreaSancion = 'FARMACIA' | 'RECURSOS_MATERIALES' | 'RECURSOS_FINANCIEROS';
 export type FormaPago = 'DEPOSITO' | 'DESCUENTO_FACTURA';
-/** Oficio de Farmacia: atraso (lo que llegó tarde) o cancelación (órdenes canceladas de las que no llegó nada). */
-export type TipoOficio = 'ATRASO' | 'CANCELACION';
+/**
+ * Oficio de Farmacia (28/12/2026): pena (ATRASO: la pena convencional de una orden, también si se canceló) o deductiva
+ * (el % de lo que ya no se recibirá de las órdenes canceladas del pedido).
+ */
+export type TipoOficio = 'ATRASO' | 'DEDUCTIVA';
 
 export const TIPOS_OFICIO: Record<TipoOficio, string> = {
-  ATRASO: 'Atraso',
-  CANCELACION: 'Cancelación'
+  ATRASO: 'Pena',
+  DEDUCTIVA: 'Deductiva'
 };
 
-/** Último paso: PAGADA / NO_PAGADA. Del paso 3 en adelante los confirma Recursos Materiales. */
+/** Último paso: PAGADA / NO_PAGADA, lo confirma Recursos Financieros. Del 3 al 5 los confirma Recursos Materiales. */
 export const ULTIMO_PASO = 6;
 export const PRIMER_PASO_RM = 3;
 
@@ -29,7 +32,8 @@ export const ETAPAS: { codigo: EtapaSancion; etiqueta: string; paso: number; bad
 
 export const AREAS: Record<AreaSancion, string> = {
   FARMACIA: 'Farmacia',
-  RECURSOS_MATERIALES: 'Recursos Materiales'
+  RECURSOS_MATERIALES: 'Recursos Materiales',
+  RECURSOS_FINANCIEROS: 'Recursos Financieros'
 };
 
 export const FORMAS_PAGO: Record<FormaPago, string> = {
@@ -52,10 +56,10 @@ export interface ResumenSeguimiento {
   porReportarDiasMax: number;
   /** Oficios de atraso de pedidos que todavía no llegan, dentro de los días que se cobran. */
   enMargen: number;
-  /** Órdenes de suministro en su día de decisión (o después) de las que no llegó nada, sin decisión. */
+  /** Órdenes en su día de decisión (o después) que no llegaron completas, sin decisión o con la prórroga vencida. */
   porDecidir: number;
-  /** Órdenes que pasaron los días que se cobran sin llegar completas y no se cancelaron. */
-  sinAvances: number;
+  /** Órdenes que se decidió esperar hasta una fecha que todavía no pasa. */
+  enProrroga: number;
 }
 
 /** Orden de suministro con sanción (OrdenSancion del backend). */
@@ -79,20 +83,46 @@ export interface OrdenSancion {
   diasMaximos: number;
   situacion: 'ENTREGADA_TARDE' | 'SIN_ENTREGAR' | 'ENTREGA_INCOMPLETA';
   pena: number;
+  /** SANCIONAR = esperarla hasta esperarHasta (prórroga); null = nadie ha decidido. */
   decision: 'SANCIONAR' | 'CANCELAR' | null;
-  /** No ha llegado nada de ninguna orden del pedido: solo así se puede cancelar (16/12/2026). */
-  pedidoSinEntregas: boolean;
+  /** Con SANCIONAR, hasta qué fecha se espera la orden. */
+  esperarHasta: string | null;
 }
 
-/** Texto de la situación; una orden sin entregar de un pedido que ya recibió algo no se cancela. */
 export function situacionOrden(o: OrdenSancion): string {
-  return o.situacion === 'SIN_ENTREGAR' && !o.pedidoSinEntregas
-    ? 'Sin entregar (llegó otra orden del pedido)' : SITUACION_ORDEN[o.situacion];
+  return SITUACION_ORDEN[o.situacion];
+}
+
+/** Fecha con la que se calculó la orden (límite natural + día). */
+function hoyDeLaOrden(o: OrdenSancion): string {
+  const d = new Date(o.limiteNatural + 'T00:00:00');
+  d.setDate(d.getDate() + o.dia);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Se decidió esperarla y ya pasó la fecha sin que llegara completa: vuelve a decidirse. */
+/** Monto que calculó Farmacia: la pena en el oficio de pena y la deducción en el de deductiva.
+ * En ExpedienteResumen el backend ya manda en penaCalculada el monto que corresponde al tipo. */
+export function montoCalculado(e: { tipo: TipoOficio; penaCalculada: number; deduccionCalculada?: number }): number {
+  return e.tipo === 'DEDUCTIVA' && e.deduccionCalculada != null ? e.deduccionCalculada : e.penaCalculada;
+}
+
+export function prorrogaVencida(o: OrdenSancion): boolean {
+  return o.decision === 'SANCIONAR' && o.situacion !== 'ENTREGADA_TARDE' && !!o.esperarHasta
+    && hoyDeLaOrden(o) > o.esperarHasta;
+}
+
+/** Días que faltan para que venza la prórroga (0 = vence hoy). */
+export function diasParaVencer(o: OrdenSancion): number | null {
+  if (!o.esperarHasta) return null;
+  const hoy = new Date(hoyDeLaOrden(o) + 'T00:00:00').getTime();
+  const hasta = new Date(o.esperarHasta + 'T00:00:00').getTime();
+  return Math.round((hasta - hoy) / 86400000);
 }
 
 /**
- * Una decisión registrada sobre una orden (DecisionRegistrada del backend), vigente o dada de baja. Si una orden que se
- * decidió esperar se cancela después, la de «no cancelar» queda con bajaEn y la de cancelar es la vigente.
+ * Una decisión registrada sobre una orden (DecisionRegistrada del backend), vigente o dada de baja. Si una orden con
+ * prórroga se cancela o se le cambia la fecha, la espera anterior queda con bajaEn y la nueva es la vigente.
  */
 export interface DecisionRegistrada {
   ordenSuministro: string;
@@ -105,19 +135,20 @@ export interface DecisionRegistrada {
   /** null = vigente. */
   bajaEn: string | null;
   bajaPor: string | null;
-  /** Oficio de cancelación que la incluye; null si todavía no se emite. */
+  /** Oficio de deductiva que la incluye; null si todavía no se emite. */
   expedienteId: number | null;
+  /** Con SANCIONAR, hasta qué fecha se esperaba. */
+  esperarHasta: string | null;
 }
 
-/** Días después de la fecha límite a partir de los cuales una orden sin llegar se marca para revisar si se cancela. */
-export const DIAS_AVISO_SIN_AVANCE = 30;
-
-/** SANCIONAR = «no cancelar»: se sigue esperando la entrega y va al oficio de atraso cuando llegue. */
+/** SANCIONAR = esperar la orden hasta esperarHasta (prórroga); CANCELAR = ya no se recibe lo que falta. */
 export interface DecisionOrden {
   pedidoId: number;
   ordenSuministro: string;
   decision: 'SANCIONAR' | 'CANCELAR';
   comentario: string | null;
+  /** Obligatoria con SANCIONAR: posterior a hoy, a lo más un año. */
+  esperarHasta: string | null;
 }
 
 export const SITUACION_ORDEN: Record<OrdenSancion['situacion'], string> = {
@@ -135,15 +166,14 @@ export interface PendienteEtapa {
 
 
 /**
- * Oficio por emitir (SancionVigente del backend): el de pena, uno por orden de suministro; el de cancelación, uno por
- * pedido.
+ * Oficio por emitir (SancionVigente del backend): el de pena, uno por orden de suministro (solo la pena); el de
+ * deductiva, uno por pedido con sus órdenes canceladas (solo la deducción).
  */
 export interface SancionPendiente {
   id: number;
   folio: string | null;
-  /** ENTREGA_INCOMPLETA: la orden llegó en parte y ya pasó los días que se cobran; amerita su oficio por lo que falta. */
   estado: 'SIGUE_ATRASADO' | 'ENTREGADO_CON_ATRASO' | 'CERRADO_INCOMPLETO' | 'ORDENES_CANCELADAS'
-    | 'ENTREGA_INCOMPLETA';
+    | 'ORDEN_CANCELADA' | 'EN_PRORROGA' | 'PRORROGA_VENCIDA';
   fechaCorte: string;
   ordenesSuministro: string | null;
   proveedor: string | null;
@@ -160,12 +190,15 @@ export interface SancionPendiente {
   /** Días que se cobran como máximo (4 si el contrato no tiene otro); el día de decisión es el siguiente. */
   diasMaximos: number;
   tipo: TipoOficio;
-  /** Ya se puede emitir: nada por decidir y, en el de atraso, ya llegó todo lo que no se canceló. */
+  /**
+   * Ya se puede emitir. Pena: la orden llegó completa con atraso o ya se decidió (cancelar o esperar). Deductiva: el
+   * pedido no tiene órdenes por decidir.
+   */
   listo: boolean;
-  /** Órdenes que pasaron el tope sin llegar completas y no se cancelaron. */
-  ordenesSinAvance: number;
+  /** Órdenes con prórroga vigente (en el de pena, 1 si la suya la tiene). */
+  ordenesEnProrroga: number;
   ordenesCanceladas: number;
-  /** Orden de suministro del oficio de pena; null en el de cancelación (va por pedido). */
+  /** Orden de suministro del oficio de pena; null en el de deductiva (va por pedido). */
   ordenSuministro: string | null;
   /** Días reales de atraso (los que reporta el oficio); se cobran como máximo diasMaximos. */
   diasRetraso: number;
@@ -193,7 +226,7 @@ export interface ExpedienteResumen {
   limiteNatural: string | null;
   /** Fecha límite capturada en el ERP (informativa). */
   limiteErp: string | null;
-  /** Orden de suministro del oficio de pena (null: cancelación o expediente anterior que cubre todo el pedido). */
+  /** Orden de suministro del oficio de pena (null: deductiva o expediente anterior que cubre todo el pedido). */
   ordenSuministro: string | null;
 }
 
@@ -278,7 +311,7 @@ export interface Expediente {
   desgloseCongelado: boolean;
   eventos: EventoSancion[];
   tipo: TipoOficio;
-  /** Orden de suministro del oficio de pena (null: cancelación o expediente anterior que cubre todo el pedido). */
+  /** Orden de suministro del oficio de pena (null: deductiva o expediente anterior que cubre todo el pedido). */
   ordenSuministro: string | null;
 }
 
@@ -291,7 +324,7 @@ export interface ReporteSancion {
   oficina: string | null;
   comentario: string | null;
   tipo: TipoOficio;
-  /** Orden de suministro del oficio de pena (uno por orden); no aplica en el de cancelación. */
+  /** Orden de suministro del oficio de pena (uno por orden); no aplica en el de deductiva. */
   ordenSuministro?: string | null;
 }
 
@@ -334,7 +367,7 @@ export interface EncabezadoOficio {
   elaboro: string;
   /** Lo que se solicita (p. ej. «PENA CONVENCIONAL Y RESCISIÓN DE CONTRATO»); vacío = «pena convencional». */
   solicitud: string;
-  /** Párrafo después de la tabla (en cancelación, la línea de captura); vacío = ninguno. */
+  /** Párrafo después de la tabla (en la deductiva, la línea de captura); vacío = ninguno. */
   parrafo: string;
   /** Fecha de entrega que capturó Farmacia por renglón (null = la del ERP); los días se recalculan. */
   fechasEntrega?: (string | null)[];

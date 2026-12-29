@@ -9,7 +9,7 @@ import {
   ContratoFaltas, ESTATUS_RESCISION, EstadoContrato, Rescision, RescisionResumen
 } from './rescision.models';
 import { PaginacionComponent } from '../seguimiento/comun/paginacion/paginacion.component';
-import { fechaTexto, mensajeError } from '../seguimiento/seguimiento-utilidades';
+import { AYUDA_FECHA_LIMITE, fechaTexto, mensajeError } from '../seguimiento/seguimiento-utilidades';
 import { EvidenciaContratoComponent } from './evidencia-contrato/evidencia-contrato.component';
 import { IniciarRescisionComponent } from './iniciar-rescision/iniciar-rescision.component';
 import { DetalleRescisionComponent } from './detalle-rescision/detalle-rescision.component';
@@ -34,6 +34,7 @@ type Pestana = 'CONTRATOS' | 'RESCISIONES';
   styleUrl: './rescision-contratos.component.scss'
 })
 export class RescisionContratosComponent implements OnInit, OnDestroy {
+  readonly ayudaFechaLimite = AYUDA_FECHA_LIMITE;
   private readonly servicio = inject(RescisionService);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly ruta = inject(ActivatedRoute);

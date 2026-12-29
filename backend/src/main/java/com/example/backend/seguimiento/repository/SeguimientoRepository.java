@@ -71,7 +71,9 @@ public class SeguimientoRepository {
 
     private static final String COLUMNAS_RESUMEN = """
             SELECT se.id, se.creado_en, se.pedido_compra_id, p.mov_id AS pedido_folio,
-                   ISNULL(pv.nombre, p.proveedor) AS proveedor, LTRIM(RTRIM(p.contrato)) AS contrato, se.etapa, se.pena_calculada, se.monto_final, se.oficio_farmacia,
+                   ISNULL(pv.nombre, p.proveedor) AS proveedor, LTRIM(RTRIM(p.contrato)) AS contrato, se.etapa,
+                   CASE WHEN se.tipo = 'DEDUCTIVA' THEN se.deduccion_calculada ELSE se.pena_calculada END AS pena_calculada,
+                   se.monto_final, se.oficio_farmacia,
                    se.fecha_oficio_farmacia, se.tipo, ue.fecha_evento AS ultima_fecha,
                    ue.registrado_en AS ultimo_registro,
                    ISNULL(DATEADD(day, 15, p.fecha_requerida), p.fecha_entrega) AS limite_natural,
@@ -169,7 +171,7 @@ public class SeguimientoRepository {
                 .optional();
     }
 
-    /** Pedidos que ya tienen algún expediente (de atraso o de cancelación). */
+    /** Pedidos que ya tienen algún expediente (de pena o de deductiva). */
     public Set<Long> pedidosConExpediente() {
         return Set.copyOf(db.sql("SELECT DISTINCT pedido_compra_id FROM sancion_expediente WHERE baja_en IS NULL")
                 .query(Long.class).list());
@@ -205,7 +207,7 @@ public class SeguimientoRepository {
                 .param("pedido", pedidoId).query(Long.class).list();
     }
 
-    /** El expediente del pedido de ese tipo; de cancelación puede haber varios: el más reciente. */
+    /** El expediente del pedido de ese tipo; de deductiva puede haber varios: el más reciente. */
     public Optional<Long> expedienteDelPedido(long pedidoId, TipoOficio tipo) {
         return db.sql("""
                         SELECT TOP 1 id FROM sancion_expediente
@@ -350,17 +352,20 @@ public class SeguimientoRepository {
     }
 
     /**
-     * Decisión del día de decisión de una orden de suministro, con los plazos y el cálculo congelados. El índice único filtrado
-     * impide dos decisiones vigentes para la misma orden del mismo pedido.
+     * Decisión del día de decisión de una orden de suministro, con los plazos y el cálculo congelados. esperarHasta: con
+     * SANCIONAR, hasta qué fecha se espera (prórroga, V104); null con CANCELAR. El índice único filtrado impide dos
+     * decisiones vigentes para la misma orden del mismo pedido.
      */
-    public void insertarDecision(OrdenSancion o, String decision, BigDecimal pena, String comentario, long por) {
+    public void insertarDecision(OrdenSancion o, String decision, LocalDate esperarHasta, BigDecimal pena,
+                                 String comentario, long por) {
         db.sql("""
                         INSERT INTO decision_orden_suministro (pedido_compra_id, orden_suministro, decision, fecha_decision,
                             fecha_requerida, limite_natural, limite_erp, dias_sancion, pena_calculada, comentario,
-                            registrado_por)
+                            esperar_hasta, registrado_por)
                         VALUES (:pedido, :orden, :decision, CAST(SYSDATETIME() AS date), :requerida, :natural, :erp,
-                                :dias, :pena, :comentario, :por)""")
+                                :dias, :pena, :comentario, :hasta, :por)""")
                 .param("pedido", o.pedidoId()).param("orden", o.ordenSuministro()).param("decision", decision)
+                .param("hasta", esperarHasta == null ? null : Date.valueOf(esperarHasta))
                 .param("requerida", o.fechaRequerida() == null ? Date.valueOf(o.limiteNatural().minusDays(15))
                         : Date.valueOf(o.fechaRequerida()))
                 .param("natural", Date.valueOf(o.limiteNatural()))
@@ -371,8 +376,8 @@ public class SeguimientoRepository {
     }
 
     /**
-     * Da de baja la decisión «no cancelar» vigente de la orden (para registrar después la de cancelar). Devuelve false si
-     * ya no estaba vigente (alguien más la cambió).
+     * Da de baja la decisión de esperar vigente de la orden (para registrar después la de cancelar o una nueva fecha).
+     * Devuelve false si ya no estaba vigente (alguien más la cambió).
      */
     public boolean darDeBajaEspera(long pedidoId, String ordenSuministro, long por) {
         return db.sql("""
@@ -383,8 +388,8 @@ public class SeguimientoRepository {
                 .update() == 1;
     }
 
-    /** Liga al expediente de cancelación recién creado las órdenes canceladas del pedido que no tenían oficio. */
-    public int ligarCancelaciones(long pedidoId, long expedienteId) {
+    /** Liga al expediente de deductiva recién creado las órdenes canceladas del pedido que no tenían oficio. */
+    public int ligarDeductivas(long pedidoId, long expedienteId) {
         return db.sql("""
                         UPDATE dc SET expediente_id = :expediente
                         FROM decision_orden_suministro dc
@@ -399,6 +404,7 @@ public class SeguimientoRepository {
     public List<DecisionRegistrada> decisiones(long pedidoId) {
         return db.sql("""
                         SELECT d.orden_suministro, d.decision, d.fecha_decision, d.dias_sancion, d.comentario,
+                               d.esperar_hasta,
                                ur.nombre_completo AS registrado_por, d.registrado_en, d.baja_en,
                                ub.nombre_completo AS baja_por, d.expediente_id
                         FROM decision_orden_suministro d
@@ -412,7 +418,8 @@ public class SeguimientoRepository {
                         rs.getString("comentario"), rs.getString("registrado_por"),
                         rs.getTimestamp("registrado_en").toLocalDateTime(),
                         rs.getTimestamp("baja_en") == null ? null : rs.getTimestamp("baja_en").toLocalDateTime(),
-                        rs.getString("baja_por"), rs.getObject("expediente_id", Long.class)))
+                        rs.getString("baja_por"), rs.getObject("expediente_id", Long.class),
+                        rs.getDate("esperar_hasta") == null ? null : rs.getDate("esperar_hasta").toLocalDate()))
                 .list();
     }
 

@@ -2,7 +2,8 @@
 <div class="backdrop" (click)="menu.cerrar()"></div>
 <nav class="sidebar" aria-label="Menú principal">
   @for (item of items(); track item.etiqueta) {
-    @if (item.hijos?.length) {
+    @if (!visible(item)) {
+    } @else if (item.hijos?.length) {
       <div class="group" [class.open]="estaAbierto(item)" [class.current]="contieneRutaActual(item)">
         <button type="button" class="item group-toggle" [attr.aria-expanded]="estaAbierto(item)" (click)="alternar(item)">
           @if (item.icono) { <svg class="icono" viewBox="0 0 24 24" aria-hidden="true">@for (d of iconos[item.icono]; track $index) { <path [attr.d]="d" /> }</svg> }
@@ -17,7 +18,7 @@
         @if (estaAbierto(item)) {
           <div class="submenu">
             @for (hijo of item.hijos!; track hijo.etiqueta) {
-              @if (!hijo.oculto?.()) {
+              @if (visible(hijo)) {
                 <a class="subitem" [routerLink]="hijo.routerLink" routerLinkActive="active" [routerLinkActiveOptions]="opcionesActivo">
                   <span>{{ hijo.etiqueta }}</span>
                   @if (hijo.etiquetaExtra) {

@@ -1,5 +1,11 @@
 package com.example.backend.rescision.controller;
 
+import java.nio.charset.StandardCharsets;
+
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -13,10 +19,13 @@ import com.example.backend.rescision.model.AreaRescision;
 import com.example.backend.rescision.model.AvanceRescision;
 import com.example.backend.rescision.model.CancelacionRescision;
 import com.example.backend.rescision.model.ContratoFaltas;
+import com.example.backend.rescision.model.DocumentoRescision;
 import com.example.backend.rescision.model.EvidenciaContrato;
 import com.example.backend.rescision.model.NuevaRescision;
 import com.example.backend.rescision.model.Rescision;
 import com.example.backend.rescision.model.RescisionResumen;
+import com.example.backend.rescision.model.TipoDocumentoRescision;
+import com.example.backend.rescision.service.DocumentosRescisionService;
 import com.example.backend.rescision.service.RescisionService;
 import com.example.backend.seguimiento.model.Pagina;
 
@@ -28,10 +37,15 @@ import com.example.backend.seguimiento.model.Pagina;
 @RequestMapping("/api/supervision/rescisiones")
 public class RescisionController {
 
-    private final RescisionService servicio;
+    private static final MediaType WORD =
+            MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.wordprocessingml.document");
 
-    public RescisionController(RescisionService servicio) {
+    private final RescisionService servicio;
+    private final DocumentosRescisionService documentos;
+
+    public RescisionController(RescisionService servicio, DocumentosRescisionService documentos) {
         this.servicio = servicio;
+        this.documentos = documentos;
     }
 
     /** Contratos con faltas, sanciones o rescisión, los de más faltas primero. */
@@ -79,5 +93,28 @@ public class RescisionController {
     public Rescision cancelar(@PathVariable long id, @RequestBody CancelacionRescision cancelacion,
                               Authentication authentication) {
         return servicio.cancelar(id, cancelacion, authentication.getName());
+    }
+
+    /**
+     * Datos sugeridos de un documento en Word de la rescisión, para revisarlos antes de descargar. tipo: SOLICITUD
+     * (solicitud de rescisión a RM), ACTA (acta circunstanciada de hechos) o ENTREGA (oficio de entrega a RM).
+     */
+    @GetMapping("/{id}/documentos/{tipo}")
+    public DocumentoRescision documento(@PathVariable long id, @PathVariable String tipo) {
+        return documentos.datos(id, TipoDocumentoRescision.desdeParametro(tipo));
+    }
+
+    /** El documento en Word (sin membrete), con los datos que revisó Farmacia. */
+    @PostMapping("/{id}/documentos/{tipo}")
+    public ResponseEntity<byte[]> descargarDocumento(@PathVariable long id, @PathVariable String tipo,
+                                                     @RequestBody DocumentoRescision documento) {
+        TipoDocumentoRescision t = TipoDocumentoRescision.desdeParametro(tipo);
+        byte[] word = documentos.generar(id, t, documento);
+        ContentDisposition descarga = ContentDisposition.attachment()
+                .filename(t.etiqueta() + " rescision " + id + ".docx", StandardCharsets.UTF_8).build();
+        return ResponseEntity.ok()
+                .contentType(WORD)
+                .header(HttpHeaders.CONTENT_DISPOSITION, descarga.toString())
+                .body(word);
     }
 }

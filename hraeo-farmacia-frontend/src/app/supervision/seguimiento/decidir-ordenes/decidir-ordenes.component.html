@@ -1,51 +1,74 @@
 <div class="modal-overlay" (click)="guardando || cerrar.emit()">
   <div class="modal-dialog modal-decidir" (click)="$event.stopPropagation()" role="dialog" aria-labelledby="decidir-titulo">
     <div class="modal-header">
-      <h4 id="decidir-titulo">{{ despues ? 'Cancelar orden de suministro' : 'Decidir órdenes de suministro' }}</h4>
+      <h4 id="decidir-titulo">{{ titulo }}</h4>
       <button type="button" class="close-btn" (click)="cerrar.emit()" [disabled]="guardando" aria-label="Cerrar">&times;</button>
     </div>
     <div class="modal-body">
       <p *ngIf="primera as p" class="encabezado">
         Pedido <strong>{{ p.folio }}</strong> · {{ p.proveedor }}<br>
-        <span *ngIf="!despues" class="text-muted">De estas órdenes no llegó nada en los días que se cobran. Decide si se cancela cada una; las que dejes sin marcar siguen por decidir.</span>
-        <span *ngIf="despues" class="text-muted">Se decidió esperar esta orden y sigue sin llegar nada. Si ya no se recibirá, cancélala: la decisión anterior queda en el historial.</span>
+        <span *ngIf="accion === 'DECIDIR'" class="text-muted">Estas órdenes no llegaron completas en los días que se cobran. Elige para cada una si se cancela o se espera hasta una fecha; las que no elijas siguen por decidir.</span>
+        <span *ngIf="accion === 'PRORROGA'" class="text-muted">Elige la nueva fecha hasta la que se espera. La anterior queda en el historial.</span>
+        <span *ngIf="accion === 'CANCELAR'" class="text-muted">Se estaba esperando esta orden. Si ya no se recibirá, cancélala: la prórroga queda en el historial.</span>
       </p>
 
       <div class="orden" *ngFor="let e of elecciones">
-        <div class="orden-titulo">{{ nombreOrden(e.orden) }}</div>
+        <div class="orden-titulo">
+          {{ nombreOrden(e.orden) }}
+          <span *ngIf="vencida(e.orden)" class="marca-vencida">Prórroga vencida el {{ fechaTexto(e.orden.esperarHasta) }}</span>
+        </div>
         <div class="orden-datos">
           {{ situacion(e.orden) }} · límite {{ fechaTexto(e.orden.limiteNatural) }} ·
           {{ e.orden.diasSancion }} {{ e.orden.diasSancion === 1 ? 'día' : 'días' }} · pena {{ dinero(e.orden.pena) }}
         </div>
-        <div *ngIf="despues && historialDe(e.orden).length" class="historial">
+        <div *ngIf="historialDe(e.orden).length" class="historial">
           <div class="historial-titulo">Historial de decisiones</div>
           <div *ngFor="let d of historialDe(e.orden)" class="historial-linea" [class.baja]="d.bajaEn">
             {{ fechaTexto(d.fechaDecision) }} · <strong>{{ etiquetaDecision(d) }}</strong> · {{ d.registradoPor }}
             <span *ngIf="d.comentario"> · «{{ d.comentario }}»</span>
-            <span *ngIf="d.bajaEn" class="text-muted"> (se reemplaza al cancelar)</span>
+            <span *ngIf="!d.bajaEn" class="text-muted"> (se reemplaza al guardar)</span>
           </div>
         </div>
-        <div class="opciones" *ngIf="!despues">
-          <label class="opcion">
-            <input type="checkbox" [checked]="e.decision === 'CANCELAR'" [disabled]="guardando"
-                   (change)="marcar(e, 'CANCELAR', $any($event.target).checked)">
-            Cancelar
-          </label>
-          <label class="opcion">
-            <input type="checkbox" [checked]="e.decision === 'SANCIONAR'" [disabled]="guardando"
-                   (change)="marcar(e, 'SANCIONAR', $any($event.target).checked)">
-            No cancelar (seguir esperando)
-          </label>
+
+        <!-- Dos opciones que se distinguen a simple vista -->
+        <div class="opciones" *ngIf="accion === 'DECIDIR'" role="radiogroup" [attr.aria-label]="'Decisión de ' + nombreOrden(e.orden)">
+          <button type="button" class="opcion opcion-cancelar" role="radio" [attr.aria-checked]="e.decision === 'CANCELAR'"
+                  [class.elegida]="e.decision === 'CANCELAR'" [disabled]="guardando" (click)="elegir(e, 'CANCELAR')">
+            <span class="opcion-titulo">Cancelar</span>
+            <span class="opcion-nota">Ya no se recibe lo que falta</span>
+          </button>
+          <button type="button" class="opcion opcion-esperar" role="radio" [attr.aria-checked]="e.decision === 'SANCIONAR'"
+                  [class.elegida]="e.decision === 'SANCIONAR'" [disabled]="guardando" (click)="elegir(e, 'SANCIONAR')">
+            <span class="opcion-titulo">Esperar hasta…</span>
+            <span class="opcion-nota">Darle una prórroga</span>
+          </button>
         </div>
-        <p *ngIf="e.decision === 'SANCIONAR'" class="efecto">
-          Se sigue esperando la entrega: la pena ya no crece y la orden queda en ③ Esperando entrega. El oficio de pena del pedido
-          se emite cuando llegue.
-        </p>
-        <ng-container *ngIf="e.decision === 'CANCELAR'">
+
+        <ng-container *ngIf="e.decision === 'SANCIONAR'">
+          <div class="prorroga">
+            <label class="prorroga-etiqueta" [for]="'esperar-' + e.orden.ordenSuministro">Esperar hasta</label>
+            <app-campo-fecha clase="campo-fecha-prorroga" [idEntrada]="'esperar-' + e.orden.ordenSuministro"
+                             [(ngModel)]="e.esperarHasta" [min]="minimo" [max]="maximo" [limpiable]="false"
+                             etiquetaAria="Fecha hasta la que se espera la orden" />
+            <div class="atajos">
+              <button *ngFor="let n of atajos" type="button" class="atajo" [class.activo]="esAtajo(e, n)"
+                      [disabled]="guardando" (click)="sumar(e, n)">+{{ n }} días</button>
+            </div>
+          </div>
           <p class="efecto">
-            Ya no se recibirá. Va {{ despues ? 'a un' : 'al' }} <strong>oficio de cancelación</strong> del pedido (pena calculada {{ dinero(e.orden.pena) }},
-            que decide RM). La plataforma solo lo registra: avisa al proveedor y cancela la orden en el ERP.
+            <ng-container *ngIf="e.esperarHasta">Se espera {{ diasHasta(e.esperarHasta) }} {{ diasHasta(e.esperarHasta) === 1 ? 'día' : 'días' }} más, hasta el <strong>{{ fechaTexto(e.esperarHasta) }}</strong>. </ng-container>
+            La orden pasa a «Con prórroga» y la pena ya no crece. <ng-container *ngIf="accion === 'DECIDIR' && !e.orden.decision">Su <strong>oficio de pena</strong> ({{ dinero(e.orden.pena) }}) ya se puede emitir hoy en «Oficios por emitir». </ng-container>Si para esa fecha no llega completa, vuelve a «¿Cancelar o esperar?».
           </p>
+        </ng-container>
+        <ng-container *ngIf="e.decision === 'CANCELAR'">
+          <div class="efecto efecto-cancelar">
+            Lo que falta ya no se recibirá. Resultan <strong>dos oficios</strong>:
+            <ul>
+              <li><span class="chip-oficio pena">Oficio de pena</span> de la orden: {{ dinero(e.orden.pena) }} (los días que se cobran){{ e.orden.decision ? ', si todavía no se emite' : '' }}.</li>
+              <li><span class="chip-oficio deductiva">Oficio de deductiva</span> del pedido: el 10% de lo que no llegó.</li>
+            </ul>
+            La plataforma solo lo registra: avisa al proveedor y cancela la orden en el ERP.
+          </div>
           <textarea class="campo-texto" rows="2" maxlength="1000" [(ngModel)]="e.comentario" [disabled]="guardando"
                     placeholder="Motivo de la cancelación (obligatorio)" aria-label="Motivo de la cancelación"></textarea>
         </ng-container>
@@ -57,7 +80,7 @@
       <button type="button" class="btn-toolbar" (click)="cerrar.emit()" [disabled]="guardando">Volver</button>
       <button type="button" class="btn-primary-wine" [disabled]="guardando || !marcadas.length" (click)="guardar()">
         <span *ngIf="guardando" class="spinner-border spinner-border-sm me-1"></span>
-        {{ despues ? 'Cancelar la orden' : 'Guardar' }}{{ marcadas.length > 1 ? ' (' + marcadas.length + ')' : '' }}
+        {{ accion === 'CANCELAR' ? 'Cancelar la orden' : accion === 'PRORROGA' ? 'Guardar la nueva fecha' : 'Guardar' }}{{ marcadas.length > 1 ? ' (' + marcadas.length + ')' : '' }}
       </button>
     </div>
   </div>

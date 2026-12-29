@@ -36,7 +36,7 @@ final class CorreoRescisionContratos {
         if (base == null) {
             return null;
         }
-        return base + "/supervision/rescisiones" + (contrato == null ? ""
+        return base + "/contabilidad/rescisiones" + (contrato == null ? ""
                 : "?contrato=" + URLEncoder.encode(contrato, StandardCharsets.UTF_8));
     }
 

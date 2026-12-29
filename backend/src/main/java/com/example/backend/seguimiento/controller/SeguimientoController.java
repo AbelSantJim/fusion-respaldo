@@ -76,19 +76,22 @@ public class SeguimientoController {
         return servicio.pendientes();
     }
 
-    /** Órdenes de suministro en su día de decisión (o después) de las que no llegó nada: Farmacia decide si las cancela. */
+    /**
+     * Órdenes de suministro en su día de decisión (o después) que no llegaron completas, sin decisión o con la prórroga
+     * vencida: Farmacia decide si las cancela o las espera hasta una fecha.
+     */
     @GetMapping("/ordenes-por-decidir")
     public List<OrdenSancion> ordenesPorDecidir() {
         return servicio.ordenesPorDecidir();
     }
 
-    /** Órdenes que pasaron los días que se cobran sin llegar completas y no se cancelaron (paso ③ Esperando entrega). */
-    @GetMapping("/ordenes-sin-avance")
-    public List<OrdenSancion> ordenesSinAvance() {
-        return servicio.ordenesSinAvance();
+    /** Órdenes que se decidió esperar hasta una fecha que todavía no pasa (etapa «Con prórroga»). */
+    @GetMapping("/ordenes-en-prorroga")
+    public List<OrdenSancion> ordenesEnProrroga() {
+        return servicio.ordenesEnProrroga();
     }
 
-    /** Registra la decisión del día de decisión de una orden de suministro (cancelar o no). */
+    /** Registra la decisión de una orden de suministro: cancelarla o esperarla hasta una fecha (prórroga). */
     @PostMapping("/decisiones")
     @ResponseStatus(HttpStatus.CREATED)
     public OrdenSancion decidir(@RequestBody DecisionOrden decision,
@@ -133,8 +136,9 @@ public class SeguimientoController {
     }
 
     /**
-     * Sanción del oficio por emitir: tipo ATRASO (sin las órdenes canceladas, solo la orden indicada; '' = renglones sin
-     * orden) o CANCELACION (las canceladas que todavía no salen en un oficio). Es el cálculo que se congela al emitirlo.
+     * Sanción del oficio por emitir: tipo ATRASO (la pena de la orden indicada, aunque se haya cancelado; '' = renglones
+     * sin orden) o DEDUCTIVA (la deducción de las canceladas que todavía no salen en un oficio). Es el cálculo que se
+     * congela al emitirlo.
      */
     @GetMapping("/pedidos/{pedidoId}/sancion")
     public SancionPedido sancion(@PathVariable int pedidoId, @RequestParam(required = false) String tipo,
@@ -166,7 +170,7 @@ public class SeguimientoController {
 
     /**
      * Datos sugeridos para el oficio del pedido (encabezado y tabla), para revisarlos antes de descargar. tipo: ATRASO
-     * (por omisión) o CANCELACION.
+     * (por omisión) o DEDUCTIVA.
      */
     @GetMapping("/pedidos/{pedidoId}/oficio")
     public DatosOficio datosOficio(@PathVariable long pedidoId, @RequestParam(required = false) String tipo,
@@ -183,7 +187,7 @@ public class SeguimientoController {
                                          @RequestBody EncabezadoOficio encabezado) {
         TipoOficio t = TipoOficio.desdeParametro(tipo);
         byte[] documento = oficios.generar(pedidoId, t, expediente, orden, encabezado);
-        String nombre = (t == TipoOficio.CANCELACION ? "Oficio cancelacion pedido " : "Oficio sancion pedido ")
+        String nombre = (t == TipoOficio.DEDUCTIVA ? "Oficio deductiva pedido " : "Oficio sancion pedido ")
                 + pedidoId + ".docx";
         ContentDisposition descarga = ContentDisposition.attachment()
                 .filename(nombre, StandardCharsets.UTF_8).build();

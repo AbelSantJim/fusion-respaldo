@@ -19,6 +19,375 @@ Reglas de la fusión:
 Formato de cada entrada: migración y fecha, módulo, rama, estado, y por cada objeto qué cambió, con su llave primaria,
 sus llaves foráneas, sus índices y quién lo lee o lo escribe.
 
+También se anotan, como entradas **sin migración**, los cambios al código central de SICOMED (seguridad, permisos,
+componentes compartidos) que hace la fusión aunque no toquen la base, para revisarlos con su equipo.
+
+---
+
+## V105 — Documentos en Word de la rescisión y oficios sin membrete (29/12/2026)
+
+- **Módulo:** Rescisión de contratos (SIGEPA) y Seguimiento de sanciones (oficios de pena y deductiva).
+- **Rama:** `feature/proveedores-sigepa`. **Estado:** local, sin commit.
+- **Por qué:** Farmacia pidió generar desde la plataforma, **solo en Word** (para editarlos), los formatos que usa en la
+  rescisión:
+  - la **solicitud de rescisión** a Recursos Materiales (paso «Oficio de Farmacia»);
+  - el **acta circunstanciada de hechos** (paso «Acta de Farmacia»);
+  - el **oficio de entrega** a Recursos Materiales, que RM sella como acuse (paso «Enviado a RM»). Hay uno por rescisión.
+- **Sin membrete:** el membrete cambia cada año. Todos los Word salen limpios, incluidos los oficios de pena y deductiva,
+  y Farmacia pega el membrete vigente.
+
+### `sancion_parametro` (V96): solo filas nuevas
+
+- **Esquema:** sin cambios. No hay columnas, llaves ni índices nuevos. La llave primaria sigue siendo `clave`.
+- **Filas nuevas:** 23, con los textos que la plataforma sugiere y Farmacia ajusta antes de descargar:
+  - `rescision_solicitud.*`:
+    - `asunto`;
+    - `destinatario_nombre` y `destinatario_cargo`;
+    - `descripcion_contrato`: lleva `{ejercicio}`, que se reemplaza por el ejercicio del contrato;
+    - `correo_rm`: el correo de RM desde el que se envían las órdenes;
+    - `firma1`–`firma4`.
+  - `rescision_acta.*`:
+    - `ciudad`, `instalaciones` y `domicilio`;
+    - `hora_inicio` y `hora_fin`, en formato HH:mm;
+    - `firma1`–`firma3`. La `firma1` preside: se nombra primero y firma al centro, abajo.
+  - `rescision_entrega.*`:
+    - `asunto`;
+    - `destinatario_nombre` y `destinatario_cargo`;
+    - `saludo`;
+    - `firma1`;
+    - `ccp`.
+- **Formato de los valores:** las firmas van como `NOMBRE|renglón del cargo|…`. En los demás valores, `|` separa
+  renglones.
+- **Número de oficio y lugar:** se toman de `oficio.prefijo` y `oficio.lugar` (V100).
+
+### De dónde salen los datos (solo lectura)
+
+- **Órdenes:** las órdenes **sin recepción** con que se inició la rescisión, es decir, las faltas congeladas en
+  `rescision_falta` (V101). Las que llegaron tarde no van (decisión del 29/12/2026).
+- **Renglones:**
+  - salen de `v_pedido_partida`;
+  - en las órdenes que Farmacia canceló, la cantidad es la pedida;
+  - lo recibido sale de `intelisis_entrada_pedido`, aplicado al primer renglón de la clave, igual que en
+    `v_falta_orden_suministro`;
+  - la fecha de envío de la orden es `v_pedido.fecha_emision` (Intelisis `Compra.FechaEmision`).
+- **Procedimiento y vigencia:** de `v_contrato` (`no_procedimiento`, `ejercicio`, `fecha_emision`, `vigente_a`). Si
+  falta el procedimiento, se toma el de `v_pedido`. Si el ERP no trae `vigente_a`, se propone la vigencia del ejercicio
+  y se pide revisarla.
+- **Correos del proveedor:** de `proveedor_contacto.correo` (V90, lo captura Transparencia). Si no hay, se usa el
+  `intelisis_compra.proveedor_correo` más reciente.
+- **Número de la solicitud:** sale del evento de «Oficio de Farmacia» (`rescision_evento.documento`). Lo usan la misma
+  solicitud y el oficio de entrega.
+
+### Código
+
+- **Backend nuevo (lo escribe SIGEPA):**
+  - `rescision/model`: `TipoDocumentoRescision`, `DocumentoRescision`, `FirmaDocumento` y `RenglonSolicitud`;
+  - `rescision/repository/DocumentosRescisionRepository`;
+  - `rescision/service`: `DocumentosRescisionService` y `GeneradorDocumentosRescision`.
+- **Endpoints nuevos** en `RescisionController`, en la ruta de Farmacia ya protegida:
+  - `GET /api/supervision/rescisiones/{id}/documentos/{SOLICITUD|ACTA|ENTREGA}` devuelve los datos sugeridos;
+  - `POST` en la misma ruta devuelve el `.docx`. La tabla y las claves se vuelven a leer de la base y no viajan del
+    navegador.
+- **Oficios de pena y deductiva** (`GeneradorOficioWord`):
+  - ya no apuntan al encabezado ni al pie;
+  - de `plantillas/oficio-sancion.docx` se quitaron `header1.xml`, `footer1.xml` y la imagen del membrete. Se conservan
+    los estilos y los márgenes, que dejan el espacio del membrete;
+  - `empaquetar()` ahora es pública y la reutilizan los documentos de la rescisión.
+- **Frontend:**
+  - modal nuevo `supervision/rescisiones/documento-rescision`;
+  - en el detalle de la rescisión, botones «Word: …» en los pasos 2, 3 y 4. Solo los ve Farmacia, y no aparecen si la
+    rescisión está cancelada;
+  - `errorDeBlob` de `oficio-word` ahora se exporta.
+- **Código de SICOMED:** no se tocó.
+
+### Cómo se comprobó
+
+- **Arranque:** V105 se aplicó al arrancar el backend local, con 23 filas. Los acentos se guardaron bien (`UNICODE`
+  = 205 en «Í»).
+- **Prueba por el API** con una rescisión de prueba (contrato con 9 órdenes sin recepción), 0 fallas:
+  - salen los tres documentos: la solicitud con 9 renglones, procedimiento y 4 firmas; el acta con 9 claves y 3
+    firmas; el oficio de entrega;
+  - se rechazan una hora inválida y un tipo inválido;
+  - con el paso «Oficio de Farmacia» registrado, la solicitud y el oficio de entrega toman su número.
+- **Revisión visual:** los Word se abrieron en Word y se revisaron como imagen:
+  - texto legal igual al formato de Farmacia;
+  - las firmas no se separan del cierre;
+  - ningún documento trae membrete.
+- **Oficio de pena:** se volvió a descargar. No trae `header`, `footer` ni imágenes, y la tabla y el texto no cambian.
+- **Pantalla:** se probó en el navegador con `auxcon-abel` (botones, modales y descarga). La rescisión de prueba se
+  borró al terminar.
+- **Compilación:** `ng build` (development y sigepa) y `mvnw compile` sin errores.
+
+---
+
+## Sin migración: compilación de solo SIGEPA, que oculta los módulos de SICOMED (29/12/2026)
+
+- **Módulo:** frontend completo (menú lateral y rutas de todas las áreas).
+- **Rama:** `feature/proveedores-sigepa`. **Estado:** local, sin commit.
+- **Base:** sin cambios. No hay tablas, vistas, llaves ni índices nuevos.
+- **Por qué:** desplegar esta versión en el puerto 8091 del servidor (base `sigepa`) mostrando solo los módulos de
+  SIGEPA. Nada de SICOMED se borra: solo se oculta en esa compilación.
+- **Avisar al equipo de SICOMED:** toca su menú lateral compartido, `app.routes.ts`, `api-config.ts` y `angular.json`.
+  Con su compilación normal (`npm run build`) **nada cambia**.
+
+### Qué hace
+
+- `npm run build:sigepa` (configuración nueva `sigepa` de `angular.json`, igual a `production`) reemplaza
+  `shared/despliegue.ts` (`SOLO_SIGEPA = false`) por `shared/despliegue.sigepa.ts` (`SOLO_SIGEPA = true`).
+- Con `SOLO_SIGEPA` solo se ven las pantallas de `shared/modulos-visibles.ts` (`RUTAS_SIGEPA`):
+  - `/contabilidad/...`: Proveedores, Contratos, Pedidos, Seguimiento de sanciones y Rescisión de contratos;
+  - `/supervision/recursos-materiales`, `/supervision/recursos-financieros` y `/supervision/juridico`;
+  - de Administración, lo indispensable: Usuarios, Bitácora (de usuarios) y Correos.
+- **Menú:** `Sidebar.visible()` esconde las opciones que no llevan a esas pantallas y los grupos que se quedan vacíos.
+- **Rutas:** `moduloVisibleGuard` (`canActivateChild` en las secciones almacen, farmacia, contabilidad, supervision y
+  admin) manda una ruta oculta a la pantalla de inicio de quien entra: Contabilidad → Seguimiento de sanciones,
+  Supervisión → Recursos Materiales, Administración → Usuarios. Un puesto sin módulos de SIGEPA va a «Sin acceso».
+  Así también el Inicio de cada área, al que lleva el login, cae en una pantalla de SIGEPA.
+- **`api-config.ts`:** en esa compilación el frontend siempre llama a `/api`. En el servidor, `localhost:8080` es el
+  backend de producción de SICOMED; abrir la página en el propio servidor no debe llegar a él.
+- El backend no cambia: sus rutas siguen protegidas por rol igual que antes.
+
+### Cómo se comprobó
+
+- `ng build --configuration sigepa` y `--configuration development` sin errores. Los avisos de tamaño de estilos son
+  los mismos que ya daba la compilación de producción.
+- Con `ng serve --configuration sigepa`, en el navegador:
+  - Contabilidad (`auxcon-abel`): `/farmacia` lleva a `/contabilidad/seguimiento`; el menú solo tiene Proveedores,
+    Contratos, Pedidos y Sanciones; `/farmacia/dispensacion/nueva` lleva a Seguimiento.
+  - Supervisión: `/supervision` lleva a Recursos Materiales; el menú solo tiene Sanciones (RM, RF y Jurídico);
+    `/supervision/alertas` lleva a Recursos Materiales.
+  - Administración: `/admin` lleva a Usuarios; el menú tiene Usuarios, Bitácora y Correos.
+- Con la compilación normal, los tres usuarios ven su menú completo de siempre y las mismas rutas abren normalmente.
+- **Ensayo de instalación desde cero** (lo que pasará en el servidor): base vacía con intercalación
+  `Modern_Spanish_CI_AS`, compatibilidad 110 (SQL Server 2012) y un login con idioma Español, como `sigepa_app`.
+  El jar aplicó V1–V104 sin errores, la sincronización con Intelisis (base de prueba) copió lo mismo que la base local
+  (1,488 pedidos, 2,038 entradas, 955 contratos, 931 faltas) y la prueba del flujo de sanciones por el API pasó completa
+  (36 comprobaciones). La base de ensayo se borró al terminar.
+
+---
+
+## V104: prórroga, oficio de deductiva y Recursos Financieros (28/12/2026)
+
+- **Migración:** `V104__prorroga_deductiva_recursos_financieros.sql`. Sigue a V103; `updates` de SICOMED sigue en V95
+  (revisado el 28/12/2026).
+- **Módulo:** Seguimiento de sanciones (SIGEPA).
+- **Rama:** `feature/proveedores-sigepa`. **Estado:** local, sin commit.
+- **Por qué:** el diagrama de sanciones del 28/12/2026 cambió tres cosas del proceso:
+  1. Al llegar el día de decisión, la orden que no llegó completa se cancela o se espera **hasta una fecha**. Ya no se
+     espera sin fecha.
+  2. Al cancelar se cobran la pena **y** la deductiva, en dos oficios distintos.
+  3. El pago lo confirma **Recursos Financieros**.
+- **Tablas nuevas:** ninguna. Solo se amplían tres tablas de V100 y se renombran parámetros de V100/V101.
+
+### `decision_orden_suministro` (ampliada)
+
+- **Columna nueva:** `esperar_hasta DATE NULL`. Con la decisión `SANCIONAR` («esperar») es la fecha hasta la que se
+  espera la orden (prórroga). Con `CANCELAR` va en `NULL`.
+- **Restricción nueva:** `CK_dos_esperar CHECK (decision <> 'SANCIONAR' OR esperar_hasta IS NOT NULL)`.
+- **Sin cambios:**
+  - llave primaria (`id`);
+  - llave foránea `expediente_id → sancion_expediente.id`, que ahora apunta al oficio de **deductiva**;
+  - índice único filtrado `UQ_dos_orden_activa` (una decisión vigente por pedido y orden).
+- **Datos existentes:** las decisiones `SANCIONAR` anteriores quedan con `esperar_hasta = fecha_decision`. Su prórroga
+  ya venció, así que vuelven a «¿Cancelar o esperar?» para ponerles fecha.
+- **Cambiar la fecha o cancelar desde la prórroga:** la decisión vigente se da de baja (`baja_en`, `baja_por`) y se
+  inserta una nueva. El historial se conserva, igual que antes.
+
+### `sancion_expediente` (cambia lo que se guarda en `tipo`)
+
+- **`tipo`:** `CK_se_tipo` pasa de `('ATRASO', 'CANCELACION')` a `('ATRASO', 'DEDUCTIVA')`. Los expedientes que eran
+  `CANCELACION` se actualizan a `DEDUCTIVA`.
+- **Oficio de pena (`ATRASO`):** uno por orden. Ahora también sale de las órdenes canceladas. Guarda solo la pena:
+  `deduccion_calculada = 0` y `sancion_expediente_clave.deduccion = 0`.
+- **Oficio de deductiva (`DEDUCTIVA`):** uno por pedido, con las órdenes canceladas que todavía no salen en otro.
+  Guarda solo la deducción: `pena_calculada = 0` y `sancion_expediente_clave.pena = 0`. La base es el importe de lo que
+  ya no se recibirá:
+  - si no llegó nada de la clave, todo su importe;
+  - si llegó una parte, (pedido − recibido) × costo.
+- **Sin cambios:**
+  - llave primaria;
+  - llaves foráneas;
+  - índice `UQ_se_orden_atraso_activo` (un oficio de pena vigente por orden);
+  - el resto de las columnas, incluidas las del pago (`forma_pago`, `monto_pagado`, `referencia_pago`,
+    `cuenta_deposito`, `banco_receptor`, `factura_descuento`, `motivo_no_pago`).
+
+### `sancion_evento` (cambia lo que se guarda en `area`)
+
+- **`area`:** `CK_sev_area` acepta además `RECURSOS_FINANCIEROS`.
+- **Quién registra qué:**
+  - Recursos Materiales: pasos 3 a 5.
+  - Recursos Financieros: paso 6 (`PAGADA` o `NO_PAGADA`, con los datos del pago).
+  - Farmacia puede registrar cualquier paso y queda anotado que fue ella.
+- **Sin cambios:** llaves e índices.
+
+### `sancion_parametro` (datos)
+
+- Las claves `oficio_cancelacion.*` pasan a `oficio_deductiva.*` y su descripción a «oficio de deductiva».
+- `oficio_deductiva.solicitud` pasa de `PENA CONVENCIONAL` a `PENA DEDUCTIVA`, solo si nadie lo había cambiado.
+
+### De dónde salen los datos y quién los usa
+
+- **Origen:**
+  - `esperar_hasta` lo captura Farmacia en «¿Cancelar o esperar?». Tiene un calendario y atajos de +7, +15 y +30
+    días; acepta de mañana a un año.
+  - Lo recibido sale de `intelisis_entrada_pedido.cantidad` (entradas de compra del ERP).
+  - Lo pedido y el costo salen de `v_pedido_partida.cantidad` y `costo` (sin lo cancelado en el ERP, salvo en las
+    órdenes que Farmacia canceló).
+- **Lectura:**
+  - `ServicioSanciones.decisiones()` y `OficioRepository.renglones()`;
+  - el listado de expedientes (`SeguimientoRepository`, columnas del resumen y orden «pena» de
+    `OrdenExpedientes`): en el de deductiva devuelve `deduccion_calculada` como monto calculado;
+  - el correo de sanciones: las prórrogas vencidas aparecen en «sin atender»;
+  - `BitacoraSigepa`: la decisión se lee «esperar (prórroga)» con su fecha, y los eventos de la deductiva llevan
+    «Deductiva ·».
+- **Escritura:**
+  - `SeguimientoRepository.insertarDecision`, `darDeBajaEspera` y `ligarDeductivas`;
+  - los avances de RM (`/api/supervision/recursos-materiales`) y de RF (`/api/supervision/recursos-financieros`,
+    controlador nuevo).
+
+### Código de SICOMED que se adaptó
+
+- Solo código del módulo de SIGEPA. No se tocó nada central de SICOMED.
+- **Frontend:**
+  - menú «Sanciones» de Supervisión: opción nueva «Recursos Financieros»;
+  - ruta nueva `/supervision/recursos-financieros`, que usa las mismas pantallas que RM con `data.area`.
+- **Seguridad:** la regla de `/api/supervision/**` (Supervisión) ya cubre la ruta nueva del API. No se agregó otra.
+
+### Cómo se comprobó
+
+- `./mvnw -q compile` sin errores.
+- `CalculadoraSancionesTest`: 10/10, con un caso nuevo: orden cancelada que llegó en parte, cuya deductiva es el 10% de
+  lo que falta.
+- `ng build --configuration development` sin errores ni avisos nuevos.
+- Antes de aplicar V104, la base local no tenía decisiones ni expedientes. V104 se aplicó con éxito
+  (`flyway_schema_history`) y renombró los parámetros `oficio_cancelacion.*`.
+- Flujo por el API contra la base local (script de prueba, 36 comprobaciones, 0 fallas):
+  - esperar sin fecha o con fecha de hoy → 400; con +7 días → 201 y la orden pasa a «Con prórroga»;
+  - mientras espera, su oficio de pena está listo (`EN_PRORROGA`) y no hay deductiva;
+  - cambiar la fecha da de baja la decisión anterior; cancelar sin motivo → 400; cancelar → 201; el historial queda con
+    3 decisiones y 1 vigente; esperar después de cancelar → 409;
+  - la deductiva es el 10% del importe cancelado (205.20) y, en una orden que llegó en parte, el 10% de lo que falta
+    (4.40 sobre 44.00); el Word lleva el mismo importe;
+  - se emiten los dos oficios: el de pena con deducción 0 y el de deductiva con pena 0;
+  - RM registra los pasos 3 a 5 y no puede registrar el pago (409); RF no ve el expediente antes de la notificación
+    (404), lo ve después en su bandeja (y deja de estar en la de RM), y registra `PAGADA` con `area = RECURSOS_FINANCIEROS`.
+- Prórroga vencida (se movió `esperar_hasta` a ayer): la orden regresa a «¿Cancelar o esperar?», su oficio de pena
+  sigue listo (`PRORROGA_VENCIDA`) y se le puede dar fecha nueva.
+- El listado de expedientes muestra en cada uno el monto de su tipo (deductiva 205.20, pena 205.20).
+- Capturas de pantalla de la barra de etapas, el modal de decidir (esperar y cancelar), «Con prórroga», «Oficios por
+  emitir» con los botones de pena y deductiva, y la bandeja y el expediente de RF.
+- Al terminar se borraron los datos de prueba (decisiones, expedientes, eventos y claves) y se reiniciaron sus
+  contadores; «¿Cancelar o esperar?» volvió a 348 órdenes, como antes de las pruebas.
+
+---
+
+## Sin migración: Contabilidad (Farmacia y Almacén), Correos en Administración y bitácora de movimientos (28/12/2026)
+
+- **Módulos:** Proveedores, Contratos, Pedidos, Seguimiento de sanciones y Rescisión de contratos (SIGEPA); Auditoría
+  (bitácora de movimientos).
+- **Rama:** `feature/proveedores-sigepa`. **Estado:** local, sin commit.
+- **Base:** sin cambios. No hay tablas, vistas, llaves ni índices nuevos.
+- **Avisar al equipo de SICOMED:** toca su seguridad central (`SecurityConfig`, `JwtAuthenticationFilter`,
+  `ServicioPermisos`) y su menú lateral compartido.
+
+### Qué cambia para los usuarios
+
+| | Farmacia o Almacén + Auxiliar de Contabilidad | Supervisión | Otros puestos de Farmacia y Almacén |
+|---|---|---|---|
+| Proveedores, Contratos, Pedidos, Seguimiento, Rescisión | Consulta y captura (altas y ediciones) | Ya no las ve | No las ve |
+| Recursos Materiales, Jurídico | No | Igual que antes | No |
+| Correos (quién recibe cada aviso, envíos, vista previa) | No | Ya no la ve | No |
+| El resto de su área | Solo consulta (regla de los auxiliares) | — | Igual que antes |
+
+Farmacia y Almacén ven y hacen exactamente lo mismo en estos módulos; cada quien los ve con el menú de su área.
+
+La pantalla de **Correos** pasó a **Administración** (rol ADMIN): solo el administrador decide quién recibe los avisos de
+sanciones, consumo de contratos y rescisiones, manda envíos a demanda y ve la vista previa y la bitácora de envíos.
+
+Es una excepción a la regla de SICOMED de que los puestos `AUXILIAR_*` solo consultan: el auxiliar de contabilidad sí
+escribe, pero solo en estos módulos. Las rutas del API se quedan en `/api/supervision/...`; solo cambia quién entra.
+
+### Código de SICOMED que se adaptó
+
+- **`usuarios/service/ServicioPermisos.java`:**
+  - `RUTAS_CONTABILIDAD`: `/api/supervision/{proveedores,contratos,pedidos,seguimiento,rescisiones,gestion}/**`.
+  - Autoridad nueva `CONTABILIDAD` y `contabilidad(rol, puesto)`, que solo es verdadero para rol `FARMACIA` o `ALMACEN`
+    con puesto `AUXILIAR_CONTABILIDAD`.
+  - `escrituraPropia` deja escribir al `AUXILIAR_CONTABILIDAD` en esas rutas. Lo de Transparencia y Auditoría no cambia.
+- **`security/JwtAuthenticationFilter.java`:** al autenticar, agrega la autoridad `CONTABILIDAD` cuando el rol y el
+  puesto coinciden. Para los demás usuarios la lista de autoridades sigue siendo solo `ROLE_<rol>`.
+- **`security/SecurityConfig.java`:** regla nueva **antes** de `/api/supervision/**`:
+  `RUTAS_CONTABILIDAD → hasAuthority(CONTABILIDAD)`. Por eso Supervisión recibe 403 en esas rutas; el resto de
+  `/api/supervision/**` sigue siendo solo de Supervisión.
+- **`contratos/service/ServicioCondicionesSancion.java`:** la edición de condiciones de sanción queda disponible para el
+  auxiliar de contabilidad. Sigue pidiendo la clave de administrador.
+- **`notificaciones/service/Correo*.java`:** los enlaces de los correos van a `/contabilidad/seguimiento`,
+  `/contabilidad/contratos/consumo` y `/contabilidad/rescisiones`. La URL base acepta también las rutas anteriores.
+- **Correos a Administración:**
+  - `notificaciones/controller/NotificacionController.java` pasa de `/api/supervision/notificaciones` a
+    `/api/usuarios/notificaciones`. Esa ruta ya era solo de ADMIN en `SecurityConfig` (`/api/usuarios/**`), así que no se
+    agregó otra regla de seguridad.
+  - Frontend: la ruta `/supervision/correos` y su opción de menú se quitaron; ahora es `/admin/correos`, con el
+    contenedor nuevo `admin/seccion-admin.ts` (menú del Administrador) y la opción «Correos» en `admin-nav.ts`.
+- **Menú lateral compartido (`shared/sidebar/sidebar.ts` y `.html`):** campo opcional `puestos` en `ItemMenu`. Si viene,
+  la opción (grupo o hijo) solo la ven esos puestos. Sin el campo, el menú se comporta igual que antes.
+- **Frontend:**
+  - Las cinco secciones pasaron de `supervision.routes.ts` a una sección nueva, `contabilidad/contabilidad.routes.ts`
+    (`/contabilidad/...`, cargada desde `app.routes.ts`), protegida por `roleGuard` (FARMACIA o ALMACEN) y
+    `contabilidadGuard` (puesto).
+  - El contenedor `contabilidad/seccion-contabilidad.ts` muestra el menú del área de quien entra (Farmacia o Almacén).
+  - Se quitaron esas opciones de `supervision-nav.ts`. Los grupos están en `MENU_CONTABILIDAD` (`contabilidad/contabilidad.ts`,
+    con `puestos: ['AUXILIAR_CONTABILIDAD']`) y se agregan al final de `farmacia-nav.ts` y de `almacen-nav.ts`.
+  - Los enlaces internos de esas pantallas ahora apuntan a `/contabilidad/...`.
+- **Bitácora de movimientos (`supervision/service/ServicioBitacora.java` y `reportes/bitacora.ts`):**
+  - Se suman a su lista las partes de `BitacoraSigepa.java`: pasos de sanción y de rescisión, decisiones por orden de
+    suministro, condiciones de sanción, altas, cambios y bajas de lo propio, y asignación y envío manual de correos.
+  - Solo lee tablas de V97 y V100–V103.
+  - El área de cada renglón es el rol de quien lo hizo.
+  - El filtro de personas incluye a Supervisión y a Administración, y la pantalla agrega las áreas «Supervisión» y
+    «Administración» y los tipos nuevos. Lo de correos sale con área Administración.
+  - De un cambio a algo propio solo queda el último (`modificado_en`).
+- **Exportación de Seguimiento (`seguimiento/exportacion.service.ts`):** el Excel y el PDF dicen «Generado el … por
+  [nombre]», como el pie de los reportes de SICOMED.
+
+### Cómo se comprobó (base local)
+
+- **Usuarios de prueba:** `auxcon-abel` (FARMACIA) y `auxcon-almacen-abel` (ALMACEN), los dos AUXILIAR_CONTABILIDAD. Las
+  primeras pruebas se hicieron con `contabilidad-abel`, que quedó desactivado.
+- **Accesos:** 21 de 21 con cada uno de los dos usuarios.
+  - Las 7 rutas movidas: 200 para Contabilidad y 403 para Supervisión.
+  - Las 5 que se quedan (RM, Jurídico, Correos, bitácora): al revés.
+  - Contabilidad da de alta y de baja; Supervisión ya no puede.
+  - Con puesto Despachador, el mismo usuario recibe 403.
+  - En lo demás de su área el auxiliar sigue sin escribir.
+- **Flujos completos con los dos usuarios:**
+  - CRUD propio: 39 de 39 como Farmacia y sin fallas como Almacén (la bitácora lo registra con área Almacén).
+  - Seguimiento: los pasos de Farmacia a nombre de Contabilidad y los de RM a nombre de Supervisión.
+  - Rescisión hasta Jurídico: sin fallas.
+- **Bitácora:**
+  - 70 eventos, todos con el área de quien los hizo.
+  - Cuadra con las tablas: 6 pasos de sanción, 19 de rescisión, 3 decisiones, más las altas.
+  - Las bajas en cascada no se repiten.
+- **Pruebas de SICOMED:**
+  - `ServicioUsuariosTest` pasa 31 de 31.
+  - `SupervisionReportesTest` no se pudo usar para comparar: la base local no tiene lotes ni movimientos de Farmacia o
+    Almacén. Se saltó su prueba de bitácora y falla la de responsables, que busca un lote antes de revisar si hay datos.
+    Falta revisar la bitácora con datos reales de Farmacia.
+- **Correos en Administración:** 10 de 10.
+  - Configuración, usuarios, envíos y vista previa: 200 para `admin-abel`, 403 para Supervisión y para Contabilidad.
+  - La ruta anterior (`/api/supervision/notificaciones`) ya no existe (404).
+  - El administrador asigna y quita correos; Supervisión ya no puede.
+  - La bitácora registra esas acciones con área Administración, y el filtro de personas incluye a los administradores.
+- **Frontend:** compila sin errores.
+- **Datos de prueba:** borrados.
+
+### Pendiente
+
+- Acordar con el equipo de SICOMED la excepción de escritura para `AUXILIAR_CONTABILIDAD` y la regla nueva de
+  `SecurityConfig`.
+- Recursos Materiales y Jurídico siguen en Supervisión; Correos ya está en Administración. Si se segregan, mismo patrón (autoridad + rutas + `puestos` en el
+  menú) o roles nuevos, lo que se decida con su equipo.
+
 ---
 
 ## Renumeración: V89–V96 pasan a ser V96–V103 (28/12/2026)

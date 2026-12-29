@@ -2,6 +2,7 @@ import { Component, computed, effect, inject, input, output, signal, untracked }
 import { Columna, Fila, TablaReporte } from '../reportes/tabla-reporte';
 import { PedidoConPena, PedidosApi, SancionDia, SancionPedido } from './pedidos-api';
 import { cantidad, dinero, fechaTexto } from './pedidos-utilidades';
+import { AYUDA_FECHA_LIMITE } from '../seguimiento/seguimiento-utilidades';
 
 const DIAS_SEMANA = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
 const pesos = (v: number | null | undefined): number | null => (v === null || v === undefined ? null : Math.round(v * 100) / 100);
@@ -37,7 +38,7 @@ const pesos = (v: number | null | undefined): number | null => (v === null || v 
           <div class="message">{{ s.motivo }}</div>
         } @else {
           <p class="periodo">
-            Fecha límite <strong>{{ fecha(s.fechaEntrega) }}</strong> (requerida + 15 días)
+            <span class="ayuda-hover" [title]="ayudaFechaLimite">Fecha límite</span>&nbsp;<strong>{{ fecha(s.fechaEntrega) }}</strong>
             @if (s.limiteErp && s.limiteErp !== s.fechaEntrega) { <span class="tenue">· en Intelisis {{ fecha(s.limiteErp) }}</span> }
             · contado del <strong>{{ fecha(s.dias[0]?.fecha) }}</strong> al <strong>{{ fecha(s.fechaCorte) }}</strong>
             @if (s.enCurso) { <span class="chip-estado en-curso">en curso</span> }
@@ -156,6 +157,7 @@ const pesos = (v: number | null | undefined): number | null => (v === null || v 
 export class SancionesPedido {
   private readonly api = inject(PedidosApi);
 
+  readonly ayudaFechaLimite = AYUDA_FECHA_LIMITE;
   readonly pedidoId = input.required<number>();
   readonly folio = input<string | null>(null);
   readonly cerrar = output<void>();

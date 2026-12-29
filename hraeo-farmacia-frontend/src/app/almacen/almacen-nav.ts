@@ -1,4 +1,5 @@
 import { ItemMenu } from '../shared/sidebar/sidebar';
+import { MENU_CONTABILIDAD } from '../contabilidad/contabilidad';
 
 // Fuente única de verdad del menú de Almacén. Todas las pantallas usan este
 // arreglo para que la navegación sea idéntica en todas las pantallas. Recepción
@@ -53,5 +54,7 @@ export const ALMACEN_MENU: ItemMenu[] = [
       { etiqueta: 'Préstamos y transferencias', routerLink: '/almacen/movimientos-especiales/externos' },
     ],
   },
+  // Contabilidad (módulos de SIGEPA): solo la ve el puesto AUXILIAR_CONTABILIDAD.
+  ...MENU_CONTABILIDAD,
 ];
 

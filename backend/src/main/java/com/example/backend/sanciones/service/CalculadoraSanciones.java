@@ -24,7 +24,8 @@ import java.util.Set;
  *   <li>Lo pendiente de un día es lo pedido (sin cancelado) menos lo recibido ANTES de ese día: lo que llega un día de
  *       atraso se sanciona también ese día. Una recepción sin fecha cuenta como recibida a tiempo.</li>
  *   <li>Pena: cada día natural, el % de pena de Σ pendiente × costo unitario.</li>
- *   <li>Deducción: el % de deducción del importe pedido de cada clave de la que no se entregó nada.</li>
+ *   <li>Deducción: el % de deducción del importe pedido de cada clave de la que no se entregó nada; en una clave de una
+ *       orden cancelada que llegó en parte, el % de lo que ya no se recibirá.</li>
  * </ul>
  * Los importes se redondean a centavos por clave y día; los totales son la suma de esos redondeos.
  */
@@ -98,9 +99,17 @@ public final class CalculadoraSanciones {
             Clave c = claves.get(i);
             costo[i] = c.cantidad().signum() > 0 ? c.importe().divide(c.cantidad(), 6, RoundingMode.HALF_UP) : BigDecimal.ZERO;
             totalPena[i] = BigDecimal.ZERO;
-            // Deducción: solo cuando no entregaron nada de la clave.
-            totalDeduccion[i] = recibido(c, null, true).signum() <= 0 ? porcentaje(c.importe(), porcentajeDeduccion)
-                    : BigDecimal.ZERO;
+            // Deducción: cuando no entregaron nada de la clave, sobre todo su importe. En una orden que Farmacia canceló
+            // después de recibir una parte (28/12/2026), sobre lo que ya no se recibirá.
+            BigDecimal recibidoTotal = recibido(c, null, true);
+            if (recibidoTotal.signum() <= 0) {
+                totalDeduccion[i] = porcentaje(c.importe(), porcentajeDeduccion);
+            } else if (c.cancelada() && recibidoTotal.compareTo(c.cantidad()) < 0) {
+                BigDecimal falta = c.cantidad().subtract(recibidoTotal).multiply(costo[i]).setScale(2, RoundingMode.HALF_UP);
+                totalDeduccion[i] = porcentaje(falta, porcentajeDeduccion);
+            } else {
+                totalDeduccion[i] = BigDecimal.ZERO;
+            }
             deduccion = deduccion.add(totalDeduccion[i]);
         }
 
