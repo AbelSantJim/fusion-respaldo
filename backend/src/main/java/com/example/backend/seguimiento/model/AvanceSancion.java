@@ -24,7 +24,7 @@ import java.time.LocalDate;
  * @param cuenta         PAGADA por depósito: cuenta de depósito
  * @param banco          PAGADA por depósito: banco receptor
  * @param factura        PAGADA descontada: número de factura
- * @param motivo         NO_PAGADA: por qué no pagó
+ * @param motivo         NO_PAGADA (obligación pendiente): por qué no ha pagado
  */
 public record AvanceSancion(
         String etapa,

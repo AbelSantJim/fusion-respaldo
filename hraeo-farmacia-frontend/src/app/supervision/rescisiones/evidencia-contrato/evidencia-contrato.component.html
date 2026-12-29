@@ -81,7 +81,7 @@
                 {{ s.oficioFarmacia }}</td>
               <td>{{ s.tipo === 'DEDUCTIVA' ? 'Las canceladas' : (s.ordenSuministro || 'Todo el pedido') }}</td>
               <td>
-                <span class="status-badge" [ngClass]="s.etapa === 'PAGADA' ? 'badge-green' : s.concluida ? 'badge-red' : 'badge-blue'">
+                <span class="status-badge" [ngClass]="s.etapa === 'PAGADA' ? 'badge-green' : s.etapa === 'NO_PAGADA' ? 'badge-red' : 'badge-blue'">
                   {{ s.etapa === 'PAGADA' ? '✓ ' : '' }}{{ s.etapaEtiqueta }}</span>
               </td>
             </tr>

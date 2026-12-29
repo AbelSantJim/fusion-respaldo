@@ -29,7 +29,7 @@
                 (click)="elegir('ESTANCADOS')" [title]="'Sin avance desde hace ' + (resumen?.diasAlerta ?? '') + ' días o más'">
           Estancados<span *ngIf="resumen?.estancados" class="cuenta">{{ resumen?.estancados }}</span></button>
         <button type="button" class="sub-vista" [class.activa]="vista === 'CONCLUIDAS'" [attr.aria-pressed]="vista === 'CONCLUIDAS'"
-                (click)="elegir('CONCLUIDAS')" title="El proveedor pagó o no pagó">Concluidas</button>
+                (click)="elegir('CONCLUIDAS')" title="El proveedor pagó">Concluidas</button>
         <button type="button" class="sub-vista" [class.activa]="vista === 'TODOS'" [attr.aria-pressed]="vista === 'TODOS'"
                 (click)="elegir('TODOS')">Todos</button>
       </div>

@@ -9,7 +9,7 @@ import { dinero, fechaTexto, mensajeError } from '../../seguimiento/seguimiento-
 import { DesgloseClavesComponent } from '../../seguimiento/desglose-claves/desglose-claves.component';
 import { LineaPasosComponent } from '../../seguimiento/linea-pasos/linea-pasos.component';
 import { FormularioPasoComponent } from '../../seguimiento/formulario-paso/formulario-paso.component';
-import { BANDEJAS, TOCA_A_RM, areaDeRuta } from '../bandeja/bandeja-rm.component';
+import { BANDEJAS, TOCA_A_RM, areaDeRuta, pasoPorConfirmar } from '../bandeja/bandeja-rm.component';
 
 /**
  * Expediente de una sanción para Recursos Materiales o Recursos Financieros (data.area de la ruta): los datos del
@@ -38,6 +38,7 @@ export class ExpedienteRmComponent implements OnInit, OnDestroy {
   readonly montoCalculado = montoCalculado;
   readonly fechaTexto = fechaTexto;
   readonly etapaInfo = etapaInfo;
+  readonly pasoPorConfirmar = pasoPorConfirmar;
   readonly tiposOficio = TIPOS_OFICIO;
   readonly toca = TOCA_A_RM;
 

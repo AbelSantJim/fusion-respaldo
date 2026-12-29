@@ -73,7 +73,8 @@ export class LineaPasosComponent implements OnChanges {
         e.formaPago === 'DEPOSITO' ? `Cuenta ${e.cuentaDeposito} · ${e.bancoReceptor}` : `Factura ${e.facturaDescuento}`,
         `Referencia ${e.referenciaPago ?? '—'}`] };
     } else if (e.etapa === 'NO_PAGADA') {
-      pasos[5] = { ...pasos[5], titulo: 'El proveedor no pagó', tono: 'mal', lineas: [`Motivo: ${e.motivoNoPago}`] };
+      pasos[5] = { ...pasos[5], titulo: 'Obligación pendiente: el proveedor no ha pagado', tono: 'mal',
+                    lineas: [`Motivo: ${e.motivoNoPago}`, 'Se cierra cuando Recursos Financieros registre el pago'] };
     }
     return pasos;
   }

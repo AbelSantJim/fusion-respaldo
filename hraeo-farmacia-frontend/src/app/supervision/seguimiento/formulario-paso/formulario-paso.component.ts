@@ -85,9 +85,10 @@ export class FormularioPasoComponent implements OnChanges, OnDestroy {
         case 'RECIBIDO_RM': return [{ codigo: 'OFICIO_RM' as EtapaSancion, texto: 'Recursos Materiales elaboró su oficio para el proveedor' }, corregir];
         case 'OFICIO_RM': return [{ codigo: 'NOTIFICADA' as EtapaSancion, texto: 'Se le hizo llegar el oficio al proveedor' }, corregir];
         case 'NOTIFICADA': return [{ codigo: 'PAGADA' as EtapaSancion, texto: 'El proveedor pagó' },
-                                   { codigo: 'NO_PAGADA' as EtapaSancion, texto: 'El proveedor no pagó' }, corregir];
-        case 'PAGADA': return [corregir, { codigo: 'NO_PAGADA' as EtapaSancion, texto: 'Corregir: No pagada' }];
-        case 'NO_PAGADA': return [corregir, { codigo: 'PAGADA' as EtapaSancion, texto: 'Corregir: Pagada' }];
+                                   { codigo: 'NO_PAGADA' as EtapaSancion, texto: 'El proveedor no ha pagado (obligación pendiente)' }, corregir];
+        case 'PAGADA': return [corregir, { codigo: 'NO_PAGADA' as EtapaSancion, texto: 'Corregir: Obligación pendiente (no ha pagado)' }];
+        // Obligación pendiente: cuando el proveedor pague se registra el pago (no es una corrección)
+        case 'NO_PAGADA': return [{ codigo: 'PAGADA' as EtapaSancion, texto: 'El proveedor ya pagó' }, corregir];
       }
     })();
     if (this.area === 'RECURSOS_MATERIALES') {
@@ -102,7 +103,8 @@ export class FormularioPasoComponent implements OnChanges, OnDestroy {
   }
 
   get esCorreccion(): boolean {
-    return !!this.form.etapa && etapaInfo(this.form.etapa).paso === etapaInfo(this.expediente.etapa).paso;
+    const pagoPosterior = this.expediente.etapa === 'NO_PAGADA' && this.form.etapa === 'PAGADA';
+    return !!this.form.etapa && !pagoPosterior && etapaInfo(this.form.etapa).paso === etapaInfo(this.expediente.etapa).paso;
   }
 
   /** Texto de la casilla de confirmación de cada paso. */
@@ -111,7 +113,7 @@ export class FormularioPasoComponent implements OnChanges, OnDestroy {
       case 'RECIBIDO_RM': return 'Confirmo que Recursos Materiales recibió el oficio y que esta información es correcta.';
       case 'NOTIFICADA': return 'Confirmo que se le hizo llegar al proveedor el oficio de sanción.';
       case 'PAGADA': return 'Confirmo que Recursos Financieros verificó el pago con estos datos.';
-      case 'NO_PAGADA': return 'Confirmo que el proveedor no pagó.';
+      case 'NO_PAGADA': return 'Confirmo que el proveedor no ha pagado: queda como obligación pendiente.';
       default: return 'Confirmo que esta información es correcta.';
     }
   }

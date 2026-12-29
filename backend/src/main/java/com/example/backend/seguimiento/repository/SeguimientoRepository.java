@@ -253,12 +253,12 @@ public class SeguimientoRepository {
     public List<PendienteEtapa> pendientesPorEtapa(LocalDate hoy) {
         Map<EtapaSancion, PendienteEtapa> porEtapa = new EnumMap<>(EtapaSancion.class);
         for (EtapaSancion e : EtapaSancion.values()) {
-            if (!e.esFinal()) {
+            if (!e.cierra()) {
                 porEtapa.put(e, new PendienteEtapa(e, 0, 0));
             }
         }
         db.sql(unir("SELECT se.etapa, COUNT(*) AS n, MIN(ue.fecha_evento) AS mas_antigua", DESDE,
-                        "AND se.etapa NOT IN ('PAGADA', 'NO_PAGADA') GROUP BY se.etapa"))
+                        "AND se.etapa <> 'PAGADA' GROUP BY se.etapa"))
                 .query((ResultSet rs) -> {
                     EtapaSancion etapa = EtapaSancion.valueOf(rs.getString("etapa"));
                     LocalDate antigua = fecha(rs, "mas_antigua");

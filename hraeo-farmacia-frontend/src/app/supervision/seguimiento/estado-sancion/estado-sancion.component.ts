@@ -131,9 +131,11 @@ export class EstadoSancionComponent implements OnChanges, OnDestroy {
   private siguientes(e: Expediente | null): Etapa[] {
     const paso = e ? etapaInfo(e.etapa).paso : 0; // 1 oficio emitido … 6 resuelta
     // Sin expediente la etapa actual es «Califica para sanción»: las demás quedan pendientes
-    const estado = (n: number): Etapa['estado'] => (paso >= n ? 'hecha' : e && paso === n - 1 ? 'actual' : 'pendiente');
-    const hecho = (n: number, lineas: string[]) => (e && paso >= n ? lineas : []);
     const noPagada = e?.etapa === 'NO_PAGADA';
+    // La obligación pendiente (no ha pagado) deja el paso 6 abierto: se cierra cuando pague
+    const estado = (n: number): Etapa['estado'] => (noPagada && n === 6 ? 'actual'
+      : paso >= n ? 'hecha' : e && paso === n - 1 ? 'actual' : 'pendiente');
+    const hecho = (n: number, lineas: string[]) => (e && paso >= n ? lineas : []);
     return [
       { titulo: 'Oficio emitido por Farmacia', estado: estado(1), fecha: e?.fechaOficioFarmacia ?? null,
         lineas: hecho(1, [`Oficio ${e?.oficioFarmacia}`]) },
@@ -144,7 +146,7 @@ export class EstadoSancionComponent implements OnChanges, OnDestroy {
         lineas: hecho(4, [`Oficio ${e?.oficioRm ?? '—'} · monto final ${dinero(e?.montoFinal)}`]) },
       { titulo: 'Notificada al proveedor', estado: estado(5), fecha: e?.fechaNotificacion ?? null, lineas: [] },
       {
-        titulo: paso >= 6 ? (noPagada ? 'El proveedor no pagó' : 'El proveedor pagó') : 'Pago del proveedor',
+        titulo: paso >= 6 ? (noPagada ? 'Obligación pendiente: el proveedor no ha pagado' : 'El proveedor pagó') : 'Pago del proveedor',
         estado: estado(6), tono: paso >= 6 ? (noPagada ? 'mal' : 'ok') : undefined,
         fecha: e?.fechaResolucion ?? null,
         lineas: hecho(6, noPagada ? [`Motivo: ${e?.motivoNoPago ?? '—'}`]

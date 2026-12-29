@@ -14,7 +14,8 @@ export const TOCA_A_RM: Partial<Record<EtapaSancion, string>> = {
   ENVIADO_RM: 'Confirmar que recibió el oficio',
   RECIBIDO_RM: 'Registrar su oficio para el proveedor',
   OFICIO_RM: 'Confirmar que lo hizo llegar al proveedor',
-  NOTIFICADA: 'Confirmar los datos del pago y si el proveedor pagó'
+  NOTIFICADA: 'Confirmar los datos del pago y si el proveedor pagó',
+  NO_PAGADA: 'Obligación pendiente: registrar el pago cuando el proveedor pague'
 };
 
 /** Área de la pantalla (Recursos Materiales o Recursos Financieros), de los datos de la ruta. */
@@ -30,11 +31,17 @@ export const BANDEJAS: Record<AreaBandeja, { ruta: string; enProceso: EtapaSanci
   },
   RECURSOS_FINANCIEROS: {
     ruta: '/supervision/recursos-financieros',
-    enProceso: ['NOTIFICADA'],
+    enProceso: ['NOTIFICADA', 'NO_PAGADA'],
     intro: 'Aquí están las sanciones que Recursos Materiales ya hizo llegar al proveedor. Confirma los datos del pago '
-      + '(depósito o descuento en factura) y si el proveedor pagó.'
+      + '(depósito o descuento en factura) y si el proveedor pagó. Si no ha pagado queda como obligación pendiente '
+      + 'y sigue aquí hasta que registres el pago.'
   }
 };
+
+/** El paso que falta confirmar (1–6): el siguiente al actual; en la obligación pendiente sigue siendo el 6. */
+export function pasoPorConfirmar(etapa: EtapaSancion): number {
+  return Math.min(etapaInfo(etapa).paso + 1, 6);
+}
 
 export function areaDeRuta(ruta: ActivatedRoute): AreaBandeja {
   return ruta.snapshot.data['area'] === 'RECURSOS_FINANCIEROS' ? 'RECURSOS_FINANCIEROS' : 'RECURSOS_MATERIALES';
@@ -76,6 +83,7 @@ export class BandejaRmComponent implements OnInit, OnDestroy {
   readonly fechaTexto = fechaTexto;
   readonly registroTexto = registroTexto;
   readonly etapaInfo = etapaInfo;
+  readonly pasoPorConfirmar = pasoPorConfirmar;
   readonly toca = TOCA_A_RM;
 
   concluidas = false;

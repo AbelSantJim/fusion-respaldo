@@ -22,10 +22,10 @@
 
     <section class="content-card">
       <div class="toca" *ngIf="!concluido">
-                <span>Paso {{ etapaInfo(e.etapa).paso + 1 }} de 6: {{ toca[e.etapa] }}</span>
+                <span>Paso {{ pasoPorConfirmar(e.etapa) }} de 6: {{ toca[e.etapa] }}</span>
       </div>
       <div class="toca" *ngIf="concluido">
-        <span>{{ etapaInfo(e.etapa).paso === 6 ? 'Sanción concluida' : 'Ya no te toca nada: sigue Recursos Financieros' }}: {{ etapaInfo(e.etapa).etiqueta }}</span>
+        <span>{{ e.etapa === 'PAGADA' ? 'Sanción concluida' : e.etapa === 'NO_PAGADA' ? 'Ya no te toca nada: Recursos Financieros espera el pago' : 'Ya no te toca nada: sigue Recursos Financieros' }}: {{ etapaInfo(e.etapa).etiqueta }}</span>
       </div>
 
       <div class="datos">

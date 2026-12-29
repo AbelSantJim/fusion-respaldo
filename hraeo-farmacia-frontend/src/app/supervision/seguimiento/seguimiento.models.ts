@@ -15,7 +15,10 @@ export const TIPOS_OFICIO: Record<TipoOficio, string> = {
   DEDUCTIVA: 'Deductiva'
 };
 
-/** Último paso: PAGADA / NO_PAGADA, lo confirma Recursos Financieros. Del 3 al 5 los confirma Recursos Materiales. */
+/**
+ * Último paso: PAGADA / NO_PAGADA, lo confirma Recursos Financieros. Del 3 al 5 los confirma Recursos Materiales.
+ * Solo PAGADA cierra el expediente: NO_PAGADA es una obligación pendiente y se marca pagada cuando el proveedor pague.
+ */
 export const ULTIMO_PASO = 6;
 export const PRIMER_PASO_RM = 3;
 
@@ -27,7 +30,7 @@ export const ETAPAS: { codigo: EtapaSancion; etiqueta: string; paso: number; bad
   { codigo: 'OFICIO_RM', etiqueta: 'Oficio de RM elaborado', paso: 4, badge: 'badge-purple' },
   { codigo: 'NOTIFICADA', etiqueta: 'Notificada al proveedor', paso: 5, badge: 'badge-yellow' },
   { codigo: 'PAGADA', etiqueta: 'Pagada', paso: 6, badge: 'badge-green' },
-  { codigo: 'NO_PAGADA', etiqueta: 'No pagada', paso: 6, badge: 'badge-red' }
+  { codigo: 'NO_PAGADA', etiqueta: 'Obligación pendiente', paso: 6, badge: 'badge-red' }
 ];
 
 export const AREAS: Record<AreaSancion, string> = {

@@ -14,6 +14,7 @@ import org.springframework.web.util.HtmlUtils;
 
 import com.example.backend.sanciones.model.OrdenSancion;
 import com.example.backend.sanciones.model.SancionVigente;
+import com.example.backend.seguimiento.model.ExpedienteResumen;
 import com.example.backend.sanciones.model.TipoOficio;
 
 /**
@@ -73,6 +74,16 @@ final class CorreoSanciones {
 
     static String html(LocalDate fecha, List<OrdenSancion> atrasadas, List<OrdenSancion> sinAtender,
                        List<SancionVigente> listos, String nombre, String urlPlataforma) {
+        return html(fecha, atrasadas, sinAtender, listos, List.of(), 0, nombre, urlPlataforma);
+    }
+
+    /**
+     * obligaciones: expedientes en que Recursos Financieros confirmó que el proveedor no ha pagado (los primeros);
+     * totalObligaciones: cuántos hay en total. Solo acompañan al correo: por sí solas no hacen que se envíe.
+     */
+    static String html(LocalDate fecha, List<OrdenSancion> atrasadas, List<OrdenSancion> sinAtender,
+                       List<SancionVigente> listos, List<ExpedienteResumen> obligaciones, long totalObligaciones,
+                       String nombre, String urlPlataforma) {
         List<OrdenSancion> todas = Stream.concat(atrasadas.stream(), sinAtender.stream()).toList();
         BigDecimal pena = todas.stream().map(OrdenSancion::pena).reduce(BigDecimal.ZERO, BigDecimal::add);
         long porDecidir = todas.stream().filter(OrdenSancion::porDecidir).count();
@@ -105,6 +116,11 @@ final class CorreoSanciones {
                     .append(" para emitir</b>: de pena (la orden llegó completa con atraso o ya se decidió) o de deductiva ")
                     .append("(el pedido tiene órdenes canceladas), y el oficio todavía no se emite.</li>");
         }
+        if (totalObligaciones > 0) {
+            h.append("<li><b>").append(totalObligaciones)
+                    .append(totalObligaciones == 1 ? " obligación pendiente" : " obligaciones pendientes")
+                    .append("</b>: Recursos Financieros confirmó que el proveedor no ha pagado la sanción ya notificada.</li>");
+        }
         h.append("</ul><p style=\"margin:0 0 16px;font-size:12px;color:#6b6259\">El proveedor tiene hasta la fecha ")
                 .append("requerida + 15 días naturales. La sanción corre desde el día 16 y se cobran como máximo los días ")
                 .append("del contrato (4 si no tiene otro valor; el día en que llega cuenta); el día siguiente es el de ")
@@ -127,6 +143,7 @@ final class CorreoSanciones {
         seccion(h, "Atrasadas · hoy es su día de decisión", atrasadas, base);
         seccion(h, "Sin atender · ya pasó su día de decisión", sinAtender, base);
         listos(h, listos, base);
+        obligaciones(h, obligaciones, totalObligaciones, base);
 
         h.append("<p style=\"margin:20px 0 0;font-size:12px;color:#6b6259\">Pena convencional: % diario del contrato (2.5% si no tiene otro; días ")
                 .append("naturales) sobre lo no entregado, hasta los días máximos del contrato. «Límite ERP» es la fecha capturada en el ERP, ")
@@ -232,6 +249,51 @@ final class CorreoSanciones {
                     .append("\" style=\"display:inline-block;padding:10px 22px;color:#ffffff;font-size:14px;")
                     .append("font-weight:700;text-decoration:none;border-radius:6px\">Ver los oficios por emitir")
                     .append(" &rarr;</a></td></tr></table>");
+        }
+    }
+
+    private static void obligaciones(StringBuilder h, List<ExpedienteResumen> lista, long total, String base) {
+        if (lista.isEmpty()) {
+            return;
+        }
+        h.append("<h2 style=\"margin:20px 0 8px;font-size:15px;color:").append(VINO)
+                .append("\">Obligaciones pendientes · El proveedor no ha pagado (").append(total).append(")</h2>")
+                .append("<p style=\"margin:0 0 8px;font-size:12px;color:#6b6259\">La sanción ya se notificó al ")
+                .append("proveedor y Recursos Financieros confirmó que no ha pagado. El expediente sigue abierto hasta ")
+                .append("que Recursos Financieros registre el pago.</p>");
+        h.append("<table style=\"border-collapse:collapse;width:100%;font-size:12px\"><thead><tr>");
+        for (String t : new String[] {"Pedido", "Expediente", "Oficio", "Proveedor", "Contrato", "Monto",
+                "Desde"}) {
+            h.append("<th style=\"background:").append(VINO).append(";color:#fff;text-align:left;padding:6px 8px;")
+                    .append("border:1px solid ").append(VINO).append(";vertical-align:bottom;line-height:1.25\">")
+                    .append(t).append("</th>");
+        }
+        h.append("</tr></thead><tbody>");
+        boolean par = false;
+        for (ExpedienteResumen x : lista) {
+            boolean deductiva = x.tipo() == TipoOficio.DEDUCTIVA;
+            String pedido = base == null ? e(x.pedidoFolio())
+                    : "<a href=\"" + e(base + "/contabilidad/seguimiento?pedido=" + x.pedidoId()) + "\" style=\"color:"
+                            + VINO + ";text-decoration:underline\">" + e(x.pedidoFolio()) + "</a>";
+            String oficio = "<span style=\"display:inline-block;padding:1px 6px;border-radius:8px;font-size:11px;"
+                    + "font-weight:700;white-space:nowrap;" + (deductiva ? "background:#efe4f7;color:#5b2a86"
+                    : "background:#e3edf9;color:#1f4e8c") + "\">" + (deductiva ? "Deductiva" : "Pena") + "</span>";
+            h.append("<tr style=\"background:").append(par ? "#fcfbf8" : "#ffffff").append("\">")
+                    .append(celda(pedido, true, false))
+                    .append(celda(e(x.folio()), false, false))
+                    .append(celda(oficio, false, false))
+                    .append(celda(e(x.proveedor()), false, false))
+                    .append(celda(e(x.contrato()), false, false))
+                    .append(celda(dinero(x.montoFinal() != null ? x.montoFinal() : x.penaCalculada()), true, true))
+                    .append(celda(fecha(x.ultimaFecha()), false, false))
+                    .append("</tr>");
+            par = !par;
+        }
+        h.append("</tbody></table>");
+        if (total > lista.size()) {
+            long resto = total - lista.size();
+            h.append("<p style=\"margin:6px 0 0;font-size:12px;color:#6b6259\">Y ").append(resto)
+                    .append(resto == 1 ? " obligación más" : " obligaciones más").append(" en la plataforma.</p>");
         }
     }
 

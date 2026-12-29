@@ -40,6 +40,8 @@ import com.example.backend.sanciones.model.OrdenSancion;
 import com.example.backend.sanciones.model.SancionVigente;
 import com.example.backend.sanciones.service.CalculadoraSanciones;
 import com.example.backend.sanciones.service.ServicioSanciones;
+import com.example.backend.seguimiento.model.EtapaSancion;
+import com.example.backend.seguimiento.model.ExpedienteResumen;
 import com.example.backend.seguimiento.model.Pagina;
 import com.example.backend.seguimiento.service.SeguimientoService;
 
@@ -175,9 +177,14 @@ public class NotificacionService {
                 List<OrdenSancion> atrasadas = ordenes.stream().filter(o -> o.dia() == o.diaDecision()).toList();
                 List<OrdenSancion> sinAtender = ordenes.stream().filter(o -> o.dia() > o.diaDecision()).toList();
                 List<SancionVigente> listos = listosParaOficio();
+                // Las obligaciones pendientes acompañan al correo, pero por sí solas no lo mandan: no se repite a
+                // diario mientras el proveedor no pague
+                Pagina<ExpedienteResumen> obligaciones = seguimiento.listar(List.of(EtapaSancion.NO_PAGADA), null,
+                        false, null, null, null, 0, CorreoSanciones.MAXIMO_LISTOS);
                 yield new Contenido(ordenes.size() + listos.size(),
                         CorreoSanciones.asunto(hoy, atrasadas.size(), sinAtender.size(), listos.size()),
-                        nombre -> CorreoSanciones.html(hoy, atrasadas, sinAtender, listos, nombre, urlPlataforma),
+                        nombre -> CorreoSanciones.html(hoy, atrasadas, sinAtender, listos, obligaciones.contenido(),
+                                obligaciones.totalElementos(), nombre, urlPlataforma),
                         "No hay órdenes atrasadas ni sin atender ni oficios por emitir: no se envió nada.");
             }
             case CONSUMO_CONTRATOS -> {

@@ -49,7 +49,7 @@ final class BitacoraSigepa {
                    CASE ev.etapa WHEN 'OFICIO_EMITIDO' THEN N'Sanción: oficio emitido' WHEN 'ENVIADO_RM' THEN N'Sanción: enviada a RM'
                         WHEN 'RECIBIDO_RM' THEN N'Sanción: recibida por RM' WHEN 'OFICIO_RM' THEN N'Sanción: oficio de RM elaborado'
                         WHEN 'NOTIFICADA' THEN N'Sanción: notificada al proveedor' WHEN 'PAGADA' THEN N'Sanción: pagada'
-                        ELSE N'Sanción: no pagada' END,
+                        ELSE N'Sanción: obligación pendiente' END,
                    ev.registrado_por, NULL, NULL, NULL, NULL, ev.comentario,
                    CASE WHEN ev.correccion = 1 THEN N'Corrección · ' ELSE N'' END
                        + CASE WHEN se.tipo = 'DEDUCTIVA' THEN N'Deductiva · ' ELSE N'' END + ev.detalle

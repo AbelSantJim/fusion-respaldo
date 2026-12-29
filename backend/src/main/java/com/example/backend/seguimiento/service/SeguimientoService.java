@@ -175,7 +175,7 @@ public class SeguimientoService {
     }
 
     /**
-     * concluidos: true = solo pagadas o no pagadas, false = solo en curso, null = todos (si se da etapa, manda la etapa).
+     * concluidos: true = solo pagadas (cerradas), false = en curso (incluye las obligaciones pendientes), null = todos (si se da etapa, manda la etapa).
      * orden: columna de OrdenExpedientes (null = fecha del oficio); direccion: asc o desc (null = desc).
      */
     public Pagina<ExpedienteResumen> listar(String etapa, String busqueda, boolean estancados, LocalDate desde,
@@ -291,12 +291,16 @@ public class SeguimientoService {
     /** Expedientes en los que Recursos Materiales ya terminó: notificados al proveedor o cerrados. */
     public static final List<EtapaSancion> ATENDIDAS_RM = List.of(EtapaSancion.NOTIFICADA, EtapaSancion.PAGADA,
             EtapaSancion.NO_PAGADA);
-    /** Etapa en que Recursos Financieros tiene algo por confirmar (el paso 6: el pago). */
-    public static final List<EtapaSancion> PENDIENTES_RF = List.of(EtapaSancion.NOTIFICADA);
-    public static final List<EtapaSancion> CONCLUIDAS = List.of(EtapaSancion.PAGADA, EtapaSancion.NO_PAGADA);
-    /** Todas las etapas abiertas (paso 1 al 5). */
+    /**
+     * Etapas en que Recursos Financieros tiene algo por confirmar: el pago de las notificadas y de las obligaciones
+     * pendientes (las que no pagaron: se confirma cuando paguen).
+     */
+    public static final List<EtapaSancion> PENDIENTES_RF = List.of(EtapaSancion.NOTIFICADA, EtapaSancion.NO_PAGADA);
+    /** Expedientes cerrados: solo los pagados (la obligación pendiente sigue abierta, 29/12/2026). */
+    public static final List<EtapaSancion> CONCLUIDAS = List.of(EtapaSancion.PAGADA);
+    /** Todas las etapas abiertas: del paso 1 al 5 y la obligación pendiente. */
     public static final List<EtapaSancion> EN_CURSO = java.util.Arrays.stream(EtapaSancion.values())
-            .filter(e -> !e.esFinal()).toList();
+            .filter(e -> !e.cierra()).toList();
 
     /** Bandeja de Recursos Materiales: los expedientes que ya le envió Farmacia, por confirmar o ya atendidos. */
     public Pagina<ExpedienteResumen> listarParaRm(boolean concluidas, String busqueda, int pagina, int tamanio) {
@@ -487,8 +491,10 @@ public class SeguimientoService {
         if (rf && anterior.paso() < EtapaSancion.NOTIFICADA.paso()) {
             throw new ConflictoException("Recursos Materiales todavía no notifica al proveedor.");
         }
-        boolean correccion = etapa.paso() == anterior.paso();
-        if (!correccion && etapa.paso() != anterior.paso() + 1) {
+        // De obligación pendiente a pagada es un paso nuevo (el proveedor pagó después), no una corrección
+        boolean pagoPosterior = anterior == EtapaSancion.NO_PAGADA && etapa == EtapaSancion.PAGADA;
+        boolean correccion = etapa.paso() == anterior.paso() && !pagoPosterior;
+        if (!correccion && !pagoPosterior && etapa.paso() != anterior.paso() + 1) {
             throw new ConflictoException("El expediente va en \"" + anterior.etiqueta() + "\": la siguiente etapa es "
                     + siguientes(anterior) + ".");
         }
@@ -550,8 +556,8 @@ public class SeguimientoService {
             }
             case NO_PAGADA -> {
                 noAntesDe(fecha, actual.fechaNotificacion(), "de la notificación al proveedor");
-                String motivo = texto(avance.motivo(), 500, "el motivo por el que no pagó");
-                detalle = "El proveedor no pagó: " + motivo;
+                String motivo = texto(avance.motivo(), 500, "el motivo por el que no ha pagado");
+                detalle = "El proveedor no ha pagado: queda como obligación pendiente. " + motivo;
                 actualizar = () -> exigir(repository.actualizarResolucion(id, anterior, etapa, fecha, null, motivo,
                         quien));
             }
@@ -597,8 +603,9 @@ public class SeguimientoService {
             case ENVIADO_RM -> "\"Recibido por RM\"";
             case RECIBIDO_RM -> "\"Oficio de RM elaborado\"";
             case OFICIO_RM -> "\"Notificada al proveedor\"";
-            case NOTIFICADA -> "\"Pagada\" o \"No pagada\"";
-            case PAGADA, NO_PAGADA -> "ninguna: el expediente ya está cerrado (solo se puede corregir la resolución)";
+            case NOTIFICADA -> "\"Pagada\" u \"Obligación pendiente\"";
+            case NO_PAGADA -> "\"Pagada\", cuando el proveedor pague";
+            case PAGADA -> "ninguna: el expediente ya está cerrado (solo se puede corregir el pago)";
         };
     }
 

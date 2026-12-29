@@ -756,9 +756,9 @@ function ordenDeExpediente(x: ExpedienteResumen): string {
   return x.tipo === 'DEDUCTIVA' ? 'Las canceladas' : x.ordenSuministro || 'Todo el pedido';
 }
 
-/** Cuántos hay en cada etapa de la barra; en «En Recursos Materiales», los expedientes en curso (sin los pagados o no pagados). */
+/** Cuántos hay en cada etapa de la barra; en «En Recursos Materiales», los expedientes en curso (sin los pagados; las obligaciones pendientes sí cuentan). */
 function conteosDe(r: ResumenSeguimiento): Partial<Record<PasoSancion, number>> {
-  const enCurso = ETAPAS.filter(e => e.paso < ULTIMO_PASO).reduce((suma, e) => suma + (r.porEtapa[e.codigo] ?? 0), 0);
+  const enCurso = ETAPAS.filter(e => e.codigo !== 'PAGADA').reduce((suma, e) => suma + (r.porEtapa[e.codigo] ?? 0), 0);
   return { ACUMULANDO: r.enMargen, POR_DECIDIR: r.porDecidir, PRORROGA: r.enProrroga, POR_EMITIR: r.porReportar,
            RM: enCurso };
 }

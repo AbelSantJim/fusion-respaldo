@@ -3,8 +3,8 @@ package com.example.backend.rescision.model;
 import java.time.LocalDate;
 
 /**
- * Un expediente de sanción del contrato (evidencia). etapa: la de Seguimiento de sanciones; concluida: PAGADA o
- * NO_PAGADA.
+ * Un expediente de sanción del contrato (evidencia). etapa: la de Seguimiento de sanciones; concluida: solo PAGADA
+ * (NO_PAGADA es una obligación pendiente: sigue abierta).
  */
 public record SancionContrato(
         long expedienteId,

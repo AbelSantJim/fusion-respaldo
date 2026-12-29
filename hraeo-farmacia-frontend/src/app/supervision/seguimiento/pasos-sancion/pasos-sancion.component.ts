@@ -68,7 +68,7 @@ const CAMINOS: { cuando: string; pasos: string[] }[] = [
   { cuando: 'No llega completa y se cancela', pasos: ['Acumulando pena', '¿Cancelar o esperar?', 'Oficios por emitir (pena y deductiva)'] },
   { cuando: 'No llega completa y se espera', pasos: ['Acumulando pena', '¿Cancelar o esperar?', 'Con prórroga', 'Oficios por emitir (pena)'] },
   { cuando: 'Vence la prórroga sin llegar', pasos: ['Con prórroga', '¿Cancelar o esperar?'] },
-  { cuando: 'Ya emitido el oficio', pasos: ['Oficios por emitir', 'En Recursos Materiales', 'Recursos Financieros: pagó o no'] }
+  { cuando: 'Ya emitido el oficio', pasos: ['Oficios por emitir', 'En Recursos Materiales', 'Recursos Financieros: pagó, o queda como obligación pendiente hasta que pague'] }
 ];
 
 /** Nombre completo de una etapa, con su bloque: «Órdenes atrasadas · Con prórroga». */

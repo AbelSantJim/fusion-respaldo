@@ -262,7 +262,7 @@ public class RescisionRepository {
                     long id = rs.getLong("id");
                     return new SancionContrato(id, folioSancion(id, rs.getTimestamp("creado_en")),
                             rs.getLong("pedido_compra_id"), rs.getString("folio"), rs.getString("orden_suministro"),
-                            rs.getString("tipo"), etapa.name(), etapa.etiqueta(), etapa.esFinal(),
+                            rs.getString("tipo"), etapa.name(), etapa.etiqueta(), etapa.cierra(),
                             rs.getString("oficio_farmacia"), fecha(rs, "fecha_oficio_farmacia"));
                 })
                 .list();

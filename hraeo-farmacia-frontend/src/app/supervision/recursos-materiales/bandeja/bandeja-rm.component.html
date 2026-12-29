@@ -42,7 +42,7 @@
         <button type="button" class="grupo-encabezado" (click)="alternarGrupo(g)" [disabled]="!g.expedientes.length"
                 [attr.aria-expanded]="g.expedientes.length ? !plegado(g) : null">
           <span aria-hidden="true">{{ plegado(g) || !g.expedientes.length ? '▸' : '▾' }}</span>
-          <span class="grupo-paso">Paso {{ etapaInfo(g.etapa).paso + 1 }} de 6</span>
+          <span class="grupo-paso">Paso {{ pasoPorConfirmar(g.etapa) }} de 6</span>
           <span class="grupo-titulo">{{ g.titulo }}</span>
           <span class="grupo-cuenta">{{ g.expedientes.length || 'Nada pendiente' }}</span>
         </button>

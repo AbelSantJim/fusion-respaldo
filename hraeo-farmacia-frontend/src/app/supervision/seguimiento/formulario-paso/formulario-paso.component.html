@@ -78,8 +78,8 @@
         <input class="campo" name="factura" [(ngModel)]="form.factura" maxlength="50" required /></label>
     </ng-container>
 
-    <!-- Paso 6: no pagó -->
-    <label class="ancho" *ngIf="form.etapa === 'NO_PAGADA'">¿Por qué no pagó?
+    <!-- Paso 6: no ha pagado (obligación pendiente) -->
+    <label class="ancho" *ngIf="form.etapa === 'NO_PAGADA'">¿Por qué no ha pagado?
       <textarea class="campo" name="motivo" rows="2" [(ngModel)]="form.motivo" maxlength="500" required></textarea></label>
 
     <label class="ancho">Observaciones (opcional)

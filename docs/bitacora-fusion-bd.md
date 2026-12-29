@@ -24,10 +24,69 @@ componentes compartidos) que hace la fusión aunque no toquen la base, para revi
 
 ---
 
+## Sin migración: la sanción sin pagar queda como obligación pendiente (29/12/2026)
+
+- **Módulo:** Seguimiento de sanciones (paso 6, Recursos Financieros), bandejas de Recursos Materiales y Recursos
+  Financieros, evidencia del contrato en Rescisión de contratos y correo diario de Sanciones.
+- **Rama:** `feature/proveedores-sigepa`. **Estado:** local, sin commit.
+- **Base:** sin cambios de esquema. No hay tablas, columnas, vistas, llaves ni índices nuevos. Lo que cambia es **qué
+  significa** un valor que ya se guardaba: `sancion_expediente.etapa = 'NO_PAGADA'` (y `sancion_evento.etapa`) ya no es
+  un expediente cerrado, sino una **obligación pendiente**. Los `CHECK` `CK_se_etapa` y `CK_sev_etapa` de V100 ya
+  aceptan los 7 valores, así que no hace falta migración.
+- **Decisión (29/12/2026):** cuando Recursos Financieros confirma que el proveedor no pagó, el expediente no se cierra:
+  queda abierto como «Obligación pendiente» hasta que se registre el pago. Solo `PAGADA` cierra el expediente.
+
+### Qué cambió
+
+| Objeto | Antes | Ahora |
+|---|---|---|
+| `EtapaSancion.NO_PAGADA` | «No pagada», cierra el expediente | «Obligación pendiente», sigue abierto; método nuevo `cierra()` (solo `PAGADA`) |
+| Avance `NO_PAGADA → PAGADA` | era una corrección del paso 6 | es el pago posterior: **no** se marca como corrección y limpia el motivo |
+| Avance `PAGADA → NO_PAGADA` | corrección | sigue siendo corrección (mismo paso) |
+| Bandeja de Recursos Financieros «En proceso» | solo `NOTIFICADA` | `NOTIFICADA` y `NO_PAGADA` (grupo «Obligación pendiente: registrar el pago cuando el proveedor pague») |
+| «Concluidas» (Farmacia y RF) | `PAGADA` y `NO_PAGADA` | solo `PAGADA` |
+| «En curso» / conteo de «En Recursos Materiales» | pasos 1 a 5 | pasos 1 a 5 y `NO_PAGADA` |
+| Estancados | sin `PAGADA` ni `NO_PAGADA` | igual: la obligación pendiente no se marca como estancada todos los días |
+| `SancionContrato.concluida` (evidencia del contrato) | `PAGADA` o `NO_PAGADA` | solo `PAGADA`; la insignia de `NO_PAGADA` sigue en rojo |
+| Bitácora de movimientos (`BitacoraSigepa`) | «Sanción: no pagada» | «Sanción: obligación pendiente» |
+| Correo diario de Sanciones | sin esa sección | sección «Obligaciones pendientes» (hasta 30, con el total); **por sí sola no manda el correo**, para no repetirlo a diario mientras el proveedor no pague |
+
+### Quién lo lee o lo escribe
+
+- **Escribe:** Recursos Financieros (`/api/supervision/recursos-financieros/expedientes/{id}/avances`) y Farmacia, que
+  puede registrar el paso en su nombre (queda anotado).
+- **Lee:** `SeguimientoRepository.pendientesPorEtapa` (ahora `etapa <> 'PAGADA'`), `listar` (en curso / concluidas),
+  `RescisionRepository` (evidencia), `BitacoraSigepa`, `NotificacionService` (correo).
+
+### Código adaptado
+
+- Backend: `EtapaSancion`, `SeguimientoService` (`PENDIENTES_RF`, `CONCLUIDAS`, `EN_CURSO`, `avanzar`, `siguientes`),
+  `SeguimientoRepository`, `RescisionRepository`, `SancionContrato`, `AvanceSancion`, `BitacoraSigepa`,
+  `CorreoSanciones`, `NotificacionService`.
+- Frontend: `seguimiento.models.ts`, `formulario-paso`, `estado-sancion`, `linea-pasos`, `pasos-sancion`,
+  `seguimiento-sanciones`, `bandeja-rm` (nuevo `pasoPorConfirmar`: la obligación pendiente sigue en «Paso 6 de 6»),
+  `expediente-rm`, `evidencia-contrato`.
+- Nada de esto toca código de SICOMED fuera de los módulos de SIGEPA.
+
+### Cómo se comprobó
+
+- `mvnw compile`, `ng build` (development) y `npm run build:sigepa` sin errores.
+- Prueba por la API con un expediente de prueba: Farmacia emite y envía, RM confirma 3–5, RF registra la obligación
+  pendiente (sin motivo → 400), sigue en «En proceso» de RF y «En curso» de Farmacia, no está en concluidas ni en
+  estancados, `porEtapa.NO_PAGADA = 1`; luego RF registra el pago (no cuenta como corrección, motivo en blanco) y pasa a
+  concluidas; la corrección `PAGADA → NO_PAGADA` sigue marcada como corrección. 0 fallas.
+- La vista previa del correo trae la sección y el renglón del resumen; la evidencia del contrato muestra
+  `NO_PAGADA · Obligación pendiente · concluida = false`.
+- Capturas de la bandeja y el expediente de RF y del listado de Farmacia.
+- El expediente de prueba se borró y las identidades volvieron a su valor: `sancion_expediente` 2, `sancion_evento` 7,
+  `sancion_expediente_clave` 2, `decision_orden_suministro` 4 filas, igual que antes.
+
+---
+
 ## V105 — Documentos en Word de la rescisión y oficios sin membrete (29/12/2026)
 
 - **Módulo:** Rescisión de contratos (SIGEPA) y Seguimiento de sanciones (oficios de pena y deductiva).
-- **Rama:** `feature/proveedores-sigepa`. **Estado:** local, sin commit.
+- **Rama:** `feature/proveedores-sigepa`. **Estado:** local, en el commit a38d3ca (sin subir).
 - **Por qué:** Farmacia pidió generar desde la plataforma, **solo en Word** (para editarlos), los formatos que usa en la
   rescisión:
   - la **solicitud de rescisión** a Recursos Materiales (paso «Oficio de Farmacia»);
@@ -123,7 +182,7 @@ componentes compartidos) que hace la fusión aunque no toquen la base, para revi
 ## Sin migración: compilación de solo SIGEPA, que oculta los módulos de SICOMED (29/12/2026)
 
 - **Módulo:** frontend completo (menú lateral y rutas de todas las áreas).
-- **Rama:** `feature/proveedores-sigepa`. **Estado:** local, sin commit.
+- **Rama:** `feature/proveedores-sigepa`. **Estado:** local, en el commit a38d3ca (sin subir).
 - **Base:** sin cambios. No hay tablas, vistas, llaves ni índices nuevos.
 - **Por qué:** desplegar esta versión en el puerto 8091 del servidor (base `sigepa`) mostrando solo los módulos de
   SIGEPA. Nada de SICOMED se borra: solo se oculta en esa compilación.
@@ -171,7 +230,7 @@ componentes compartidos) que hace la fusión aunque no toquen la base, para revi
 - **Migración:** `V104__prorroga_deductiva_recursos_financieros.sql`. Sigue a V103; `updates` de SICOMED sigue en V95
   (revisado el 28/12/2026).
 - **Módulo:** Seguimiento de sanciones (SIGEPA).
-- **Rama:** `feature/proveedores-sigepa`. **Estado:** local, sin commit.
+- **Rama:** `feature/proveedores-sigepa`. **Estado:** local, en el commit a38d3ca (sin subir).
 - **Por qué:** el diagrama de sanciones del 28/12/2026 cambió tres cosas del proceso:
   1. Al llegar el día de decisión, la orden que no llegó completa se cancela o se espera **hasta una fecha**. Ya no se
      espera sin fecha.
@@ -285,7 +344,7 @@ componentes compartidos) que hace la fusión aunque no toquen la base, para revi
 
 - **Módulos:** Proveedores, Contratos, Pedidos, Seguimiento de sanciones y Rescisión de contratos (SIGEPA); Auditoría
   (bitácora de movimientos).
-- **Rama:** `feature/proveedores-sigepa`. **Estado:** local, sin commit.
+- **Rama:** `feature/proveedores-sigepa`. **Estado:** local, en el commit a38d3ca (sin subir).
 - **Base:** sin cambios. No hay tablas, vistas, llaves ni índices nuevos.
 - **Avisar al equipo de SICOMED:** toca su seguridad central (`SecurityConfig`, `JwtAuthenticationFilter`,
   `ServicioPermisos`) y su menú lateral compartido.
@@ -436,7 +495,7 @@ escribe, pero solo en estos módulos. Las rutas del API se quedan en `/api/super
   - **Consumo de contratos:** semanal, los lunes.
   - **Contratos y sus rescisiones:** semanal, los lunes.
 - **Rama:** `feature/proveedores-sigepa`.
-- **Estado:** local, sin commit.
+- **Estado:** en el commit d03fcc3, subido al repositorio de respaldo (`AbelSantJim/fusion-respaldo`). Sin aplicar en producción.
 - **Origen:** V6, V7, V11 y la parte de correos de V19 de SIGEPA (paquete `notificaciones/`).
 - **Decisión:** SIGEPA guardaba los destinatarios en su propia tabla (`notificacion_destinatario`, nombre y correo),
   porque el hospital no tenía un sistema de usuarios con correo. SICOMED sí lo tiene: su tabla `usuario` ya guarda
@@ -528,7 +587,7 @@ asignarlo agrega otra fila.
 - **Módulo:** captura en la plataforma de proveedores, contratos y pedidos que no vienen del ERP (CRUD de SIGEPA, PR #32).
   Va en el rol Supervisión: Proveedores → Proveedores propios, Contratos → Gestión de contratos, Pedidos → Nuevo pedido.
 - **Rama:** `feature/proveedores-sigepa`.
-- **Estado:** local, sin commit.
+- **Estado:** en el commit d03fcc3, subido al repositorio de respaldo (`AbelSantJim/fusion-respaldo`). Sin aplicar en producción.
 - **Origen:** V20 de SIGEPA. SIGEPA guarda los registros propios en las mismas tablas que lo copiado del ERP. En SICOMED
   esas tablas son las `intelisis_*`, que llena y reescribe la sincronización, así que los registros propios van en tablas
   aparte y se juntan con los del ERP en vistas `v_*` (decisión del 28/12/2026).
@@ -610,7 +669,7 @@ nombre de la tabla.
 - **Módulo:** Rescisión de contratos (Farmacia), con las pantallas de Recursos Materiales y de Jurídico. Las tres van en
   el rol Supervisión mientras SICOMED no tenga esos roles. Cada paso queda a nombre del área y del usuario de la sesión.
 - **Rama:** `feature/proveedores-sigepa`.
-- **Estado:** local, sin commit.
+- **Estado:** en el commit d03fcc3, subido al repositorio de respaldo (`AbelSantJim/fusion-respaldo`). Sin aplicar en producción.
 - **Origen:** V19 de SIGEPA (paquete `rescision/`).
 
 ### Vista nueva
@@ -783,7 +842,7 @@ existía en `caducados.html`.
   - Farmacia: `/api/supervision/seguimiento`, pantalla `/supervision/seguimiento`;
   - Recursos Materiales: `/api/supervision/recursos-materiales`, pantallas `/supervision/recursos-materiales`.
 - **Rama:** `feature/proveedores-sigepa`, la misma de V96–V99.
-- **Estado:** solo local. Sin commit y sin aplicar en producción.
+- **Estado:** en el commit d03fcc3, subido al repositorio de respaldo (`AbelSantJim/fusion-respaldo`). Sin aplicar en producción.
 - **Archivo:** `backend/src/main/resources/db/migration/V93__seguimiento_sanciones.sql`
 - **Origen:** las migraciones V8, V9, V12 y V15–V18 de SIGEPA, ya con su forma final. Hay dos diferencias:
   - el pedido se liga por el `compra_id` de Intelisis (`pedido_compra_id`), sin llave foránea, porque
@@ -964,7 +1023,7 @@ borrarlos, el tablero vuelve a ser igual al de SIGEPA.
 - **Módulo:** Pedidos, con su pestaña de sanciones completa (por día, por clave y garantía). Rol Supervisión
   (`/api/supervision/pedidos`, pantalla `/supervision/pedidos`).
 - **Rama:** `feature/proveedores-sigepa`, la misma de V96–V98.
-- **Estado:** solo local. Sin commit y sin aplicar en producción.
+- **Estado:** en el commit d03fcc3, subido al repositorio de respaldo (`AbelSantJim/fusion-respaldo`). Sin aplicar en producción.
 - **Archivo:** `backend/src/main/resources/db/migration/V92__pedidos_lotes_y_garantias.sql`
 - **Decisiones del usuario (23/12/2026):**
   - Se copian también los pedidos SINAFECTAR. Se ven en gris y no entran a Almacén ni a Trazabilidad.
