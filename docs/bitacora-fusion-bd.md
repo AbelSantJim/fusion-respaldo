@@ -28,7 +28,7 @@ componentes compartidos) que hace la fusión aunque no toquen la base, para revi
 
 - **Módulo:** Seguimiento de sanciones (paso 6, Recursos Financieros), bandejas de Recursos Materiales y Recursos
   Financieros, evidencia del contrato en Rescisión de contratos y correo diario de Sanciones.
-- **Rama:** `feature/proveedores-sigepa`. **Estado:** local, sin commit.
+- **Rama:** `feature/proveedores-sigepa`. **Estado:** local, en el commit `cec4b56` (sin subir). En SIGEPA, commit `3492cde` (V21) de `feature/sanciones-prorroga-deductiva-rf`.
 - **Base:** sin cambios de esquema. No hay tablas, columnas, vistas, llaves ni índices nuevos. Lo que cambia es **qué
   significa** un valor que ya se guardaba: `sancion_expediente.etapa = 'NO_PAGADA'` (y `sancion_evento.etapa`) ya no es
   un expediente cerrado, sino una **obligación pendiente**. Los `CHECK` `CK_se_etapa` y `CK_sev_etapa` de V100 ya
