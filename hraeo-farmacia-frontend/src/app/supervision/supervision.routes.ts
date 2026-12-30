@@ -32,6 +32,7 @@ import { ErroresQuimicos } from './reportes/errores-quimicos';
 import { FichaQuimico } from './reportes/ficha-quimico';
 import { InventarioAuditoria } from './reportes/inventario-auditoria';
 import { ResponsablesAuditoria } from './reportes/responsables-auditoria';
+import { ConteosQuimicos } from './reportes/conteos-quimicos';
 import { DatosCompra } from './reportes/datos-compra';
 import { ReportesInstituto } from './reportes/reportes-instituto';
 import { InventarioGenerico } from './reportes/inventario-generico';
@@ -69,7 +70,7 @@ export const SUPERVISION_ROUTES: Routes = [
     canActivate: [roleGuard],
     data: { roles: ['SUPERVISION'] },
     children: [
-      { path: '', pathMatch: 'full', redirectTo: 'mermas' },
+      { path: '', pathMatch: 'full', redirectTo: 'documentos' },
       { path: 'mermas', component: ReporteMermas },
       { path: 'canjes', component: ReporteCanjes },
       { path: 'instituciones', component: ReporteExternos },
@@ -84,7 +85,7 @@ export const SUPERVISION_ROUTES: Routes = [
     canActivate: [roleGuard],
     data: { roles: ['SUPERVISION'] },
     children: [
-      { path: '', pathMatch: 'full', redirectTo: 'consumo-fuente' },
+      { path: '', pathMatch: 'full', redirectTo: 'alertas' },
       { path: 'consumo-fuente', component: ConsumoFuenteReporte },
       { path: 'entradas-salidas', component: EntradasSalidasReporte },
       { path: 'recetas', component: RecetasReporte },
@@ -95,6 +96,7 @@ export const SUPERVISION_ROUTES: Routes = [
       { path: 'errores', component: ErroresQuimicos },
       { path: 'ficha', component: FichaQuimico },
       { path: 'responsables', component: ResponsablesAuditoria },
+      { path: 'conteos', component: ConteosQuimicos },
       { path: 'inventario', component: InventarioAuditoria },
     ],
   },

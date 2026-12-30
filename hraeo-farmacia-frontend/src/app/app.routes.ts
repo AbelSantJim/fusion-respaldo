@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { puestoGuard } from './supervision/supervision-nav';
 import { PaginaError } from './shared/pagina-error/pagina-error';
 import { moduloVisibleGuard } from './shared/modulos-visibles';
 
@@ -28,7 +29,7 @@ export const routes: Routes = [
   },
   {
     path: 'supervision',
-    canActivateChild: [moduloVisibleGuard],
+    canActivateChild: [moduloVisibleGuard, puestoGuard],
     loadChildren: () => import('./supervision/supervision.routes').then((m) => m.SUPERVISION_ROUTES),
   },
   {

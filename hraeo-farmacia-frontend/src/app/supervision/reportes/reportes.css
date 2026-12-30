@@ -113,3 +113,6 @@ tr.semaforo-gray > td:first-child { box-shadow: inset 4px 0 0 #b9b5ae; }
 .tabla-reporte th { white-space: nowrap; }
 .tabla-reporte td { min-width: 90px; }
 .tabla-reporte { width: max-content; min-width: 100%; }
+
+/* Gráficas arriba de la tabla (grafica-barras.ts): dos por renglón si caben. */
+.graficas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); column-gap: 32px; }

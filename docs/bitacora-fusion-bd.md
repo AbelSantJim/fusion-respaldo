@@ -24,6 +24,63 @@ componentes compartidos) que hace la fusión aunque no toquen la base, para revi
 
 ---
 
+## Renumeración: V96–V106 pasan a ser V97–V107 (30/12/2026)
+
+- **Motivo:** el 29/12/2026 el equipo de SICOMED agregó en `updates` su
+  `V96__respuesta_conteo_responsable.sql` (commit `91ac7b9`), con el mismo número que nuestra V96. Dos migraciones
+  con el mismo número impiden que Flyway arranque.
+- **Rama:** `feature/proveedores-sigepa`. **Estado:** local, con commit y sin subir. Sin aplicar en producción.
+- **Qué se hizo:**
+  - se renumeraron las nuestras sin cambiar lo que hacen (commit `a5afd56`); también las menciones en el código, en
+    los comentarios de las migraciones y en esta bitácora. Los títulos de abajo ya llevan el número nuevo;
+  - después se unió `updates` (sus commits `33717a0`, `dfa251f` y `91ac7b9`).
+
+  | Antes | Ahora | Contenido |
+  |---|---|---|
+  | V96 | V97 | Proveedores, contratos y sanciones |
+  | V97 | V98 | Contratos, consumo y condiciones de sanción |
+  | V98 | V99 | Pedidos de otros almacenes en las bolsas |
+  | V99 | V100 | Pedidos con lotes y garantías |
+  | V100 | V101 | Seguimiento de sanciones |
+  | V101 | V102 | Rescisión de contratos |
+  | V102 | V103 | Proveedores, contratos y pedidos propios |
+  | V103 | V104 | Notificaciones por correo |
+  | V104 | V105 | Prórroga, oficio de deductiva y Recursos Financieros |
+  | V105 | V106 | Documentos en Word de la rescisión |
+  | V106 | V107 | Deductiva con prórroga y prórroga excedida |
+
+- **Su V96:** crea la tabla `conteo_responsable_respuesta` (PK `id`, FK `usuario_id` → `usuario`, índice
+  `IX_conteo_respuesta_usuario`). No toca ninguna tabla nuestra.
+- **Conflictos al unir `updates`:** dos, los dos en el frontend, y se conservó lo de los dos equipos:
+  - `app.routes.ts`: Supervisión lleva su guarda nueva por puesto (`puestoGuard`) y la nuestra de módulos visibles
+    (`moduloVisibleGuard`);
+  - `sidebar.html`: el menú muestra sus subtítulos (opciones sin ruta) y sigue usando nuestro filtro `visible()`, que
+    ya incluía su `oculto`.
+- **Instalaciones:**
+  - El paquete del 8091 (`paquete-sigepa-8091`) se hizo con la numeración vieja (V96–V105) y hay que rehacerlo antes
+    de instalarlo.
+  - En una base vacía no hace falta nada especial: corren V1…V96 de SICOMED y luego V97–V107.
+  - Producción (8090) no tiene ninguna de las nuestras.
+- **Base local:**
+  - Se renumeraron las 11 filas de `flyway_schema_history` (versión, script y checksum). El checksum se calculó igual
+    que Flyway y se comprobó contra los guardados antes de cambiarlos.
+  - Su V96 se aplicó una sola vez con `SPRING_FLYWAY_OUT_OF_ORDER=true` (variable de entorno, no queda en el
+    repositorio).
+- **Cómo se comprobó:**
+  - El backend compila, y el frontend compila en las dos versiones (normal y `build:sigepa`).
+  - Base vacía de prueba (`Modern_Spanish_CI_AS`, compatibilidad 110 = SQL Server 2012):
+    - corrieron las 107 migraciones en orden y la aplicación arrancó;
+    - el esquema quedó igual al de la base local (1,918 elementos entre columnas, objetos, llaves, índices y
+      vistas). La única
+      diferencia es un comentario dentro de `v_pedido_partida_recibido`: la base local guarda los números de antes
+      del 28/12;
+    - la base de prueba se borró.
+  - Base local, arrancando sin `OUT_OF_ORDER`: Flyway valida las 107 filas sin pedir nada.
+    `v_falta_orden_suministro` sigue en 931 faltas y Seguimiento de sanciones responde (928 pendientes, 346
+    órdenes por decidir).
+
+---
+
 ## V107: deductiva también con prórroga, pena solo de lo que llegó tarde y prórroga excedida (30/12/2026)
 
 - **Migración:** `V106__deductiva_con_prorroga_y_prorroga_excedida.sql`. Sigue a V106.
