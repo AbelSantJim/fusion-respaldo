@@ -27,7 +27,7 @@ componentes compartidos) que hace la fusión aunque no toquen la base, para revi
 ## Sin migración: se quita el ocultamiento de los módulos de SICOMED (30/12/2026)
 
 - **Módulo:** frontend completo (menú lateral y rutas de todas las áreas).
-- **Rama:** `feature/proveedores-sigepa`. **Estado:** local, sin commit.
+- **Rama:** `feature/proveedores-sigepa`. **Estado:** en el commit `cc37754`, subido al repositorio de respaldo (`AbelSantJim/fusion-respaldo`) el 30/12/2026.
 - **Base:** sin cambios.
 - **Por qué:** decisión del 30/12/2026. El despliegue del 8091 también debe mostrar los módulos del equipo de SICOMED,
   no solo los de SIGEPA. Deshace lo de «Sin migración: compilación de solo SIGEPA, que oculta los módulos de SICOMED»
@@ -57,7 +57,7 @@ componentes compartidos) que hace la fusión aunque no toquen la base, para revi
 - **Motivo:** el 29/12/2026 el equipo de SICOMED agregó en `updates` su
   `V96__respuesta_conteo_responsable.sql` (commit `91ac7b9`), con el mismo número que nuestra V96. Dos migraciones
   con el mismo número impiden que Flyway arranque.
-- **Rama:** `feature/proveedores-sigepa`. **Estado:** local, con commit y sin subir. Sin aplicar en producción.
+- **Rama:** `feature/proveedores-sigepa`. **Estado:** en los commits `a5afd56` y `f5893b0`, subido al repositorio de respaldo (`AbelSantJim/fusion-respaldo`) el 30/12/2026. Sin aplicar en producción.
 - **Qué se hizo:**
   - se renumeraron las nuestras sin cambiar lo que hacen (commit `a5afd56`); también las menciones en el código, en
     los comentarios de las migraciones y en esta bitácora. Los títulos de abajo ya llevan el número nuevo;
@@ -115,7 +115,7 @@ componentes compartidos) que hace la fusión aunque no toquen la base, para revi
 - **Numeración:** esta migración se creó como V106 y pasó a ser V107 el 30/12/2026, porque `updates` agregó su
   propia V96 (ver «Renumeración: V96–V106 pasan a ser V97–V107» arriba).
 - **Módulo:** Seguimiento de sanciones (SIGEPA), con efecto en Pedidos, Proveedores y Rescisión de contratos.
-- **Rama:** `feature/proveedores-sigepa`. **Estado:** local, con commit y sin subir.
+- **Rama:** `feature/proveedores-sigepa`. **Estado:** en el commit `70062a3`, subido al repositorio de respaldo (`AbelSantJim/fusion-respaldo`) el 30/12/2026.
 - **Por qué:** reglas que el usuario confirmó el 30/12/2026:
   1. **Pena convencional = atraso**, solo de lo que llegó tarde. Lo que nunca llega no lleva pena.
   2. **Deductiva = lo que no llegó**, el 10%. Se cobra de toda orden que Farmacia decide, **se cancele o se le dé
@@ -291,7 +291,7 @@ componentes compartidos) que hace la fusión aunque no toquen la base, para revi
 
 - **Módulo:** Seguimiento de sanciones (paso 6, Recursos Financieros), bandejas de Recursos Materiales y Recursos
   Financieros, evidencia del contrato en Rescisión de contratos y correo diario de Sanciones.
-- **Rama:** `feature/proveedores-sigepa`. **Estado:** local, en el commit `cec4b56` (sin subir). En SIGEPA, commit `3492cde` (V21) de `feature/sanciones-prorroga-deductiva-rf`.
+- **Rama:** `feature/proveedores-sigepa`. **Estado:** en el commit `cec4b56`, subido al repositorio de respaldo (`AbelSantJim/fusion-respaldo`) el 30/12/2026. En SIGEPA, commit `3492cde` (V21) de `feature/sanciones-prorroga-deductiva-rf`, subida a `AbelSantJim/HRAEO` el 30/12/2026.
 - **Base:** sin cambios de esquema. No hay tablas, columnas, vistas, llaves ni índices nuevos. Lo que cambia es **qué
   significa** un valor que ya se guardaba: `sancion_expediente.etapa = 'NO_PAGADA'` (y `sancion_evento.etapa`) ya no es
   un expediente cerrado, sino una **obligación pendiente**. Los `CHECK` `CK_se_etapa` y `CK_sev_etapa` de V101 ya
@@ -349,7 +349,7 @@ componentes compartidos) que hace la fusión aunque no toquen la base, para revi
 ## V106 — Documentos en Word de la rescisión y oficios sin membrete (29/12/2026)
 
 - **Módulo:** Rescisión de contratos (SIGEPA) y Seguimiento de sanciones (oficios de pena y deductiva).
-- **Rama:** `feature/proveedores-sigepa`. **Estado:** local, en el commit a38d3ca (sin subir).
+- **Rama:** `feature/proveedores-sigepa`. **Estado:** en el commit `a38d3ca`, subido al repositorio de respaldo (`AbelSantJim/fusion-respaldo`) el 30/12/2026.
 - **Por qué:** Farmacia pidió generar desde la plataforma, **solo en Word** (para editarlos), los formatos que usa en la
   rescisión:
   - la **solicitud de rescisión** a Recursos Materiales (paso «Oficio de Farmacia»);
@@ -447,7 +447,7 @@ componentes compartidos) que hace la fusión aunque no toquen la base, para revi
 > El 30/12/2026 se quitó el ocultamiento: ver «Sin migración: se quita el ocultamiento de los módulos de SICOMED».
 
 - **Módulo:** frontend completo (menú lateral y rutas de todas las áreas).
-- **Rama:** `feature/proveedores-sigepa`. **Estado:** local, en el commit a38d3ca (sin subir).
+- **Rama:** `feature/proveedores-sigepa`. **Estado:** en el commit `a38d3ca`, subido al repositorio de respaldo (`AbelSantJim/fusion-respaldo`) el 30/12/2026.
 - **Base:** sin cambios. No hay tablas, vistas, llaves ni índices nuevos.
 - **Por qué:** desplegar esta versión en el puerto 8091 del servidor (base `sigepa`) mostrando solo los módulos de
   SIGEPA. Nada de SICOMED se borra: solo se oculta en esa compilación.
@@ -495,7 +495,7 @@ componentes compartidos) que hace la fusión aunque no toquen la base, para revi
 - **Migración:** `V104__prorroga_deductiva_recursos_financieros.sql`. Sigue a V104; `updates` de SICOMED sigue en V95
   (revisado el 28/12/2026).
 - **Módulo:** Seguimiento de sanciones (SIGEPA).
-- **Rama:** `feature/proveedores-sigepa`. **Estado:** local, en el commit a38d3ca (sin subir).
+- **Rama:** `feature/proveedores-sigepa`. **Estado:** en el commit `a38d3ca`, subido al repositorio de respaldo (`AbelSantJim/fusion-respaldo`) el 30/12/2026.
 - **Por qué:** el diagrama de sanciones del 28/12/2026 cambió tres cosas del proceso:
   1. Al llegar el día de decisión, la orden que no llegó completa se cancela o se espera **hasta una fecha**. Ya no se
      espera sin fecha.
@@ -609,7 +609,7 @@ componentes compartidos) que hace la fusión aunque no toquen la base, para revi
 
 - **Módulos:** Proveedores, Contratos, Pedidos, Seguimiento de sanciones y Rescisión de contratos (SIGEPA); Auditoría
   (bitácora de movimientos).
-- **Rama:** `feature/proveedores-sigepa`. **Estado:** local, en el commit a38d3ca (sin subir).
+- **Rama:** `feature/proveedores-sigepa`. **Estado:** en el commit `a38d3ca`, subido al repositorio de respaldo (`AbelSantJim/fusion-respaldo`) el 30/12/2026.
 - **Base:** sin cambios. No hay tablas, vistas, llaves ni índices nuevos.
 - **Avisar al equipo de SICOMED:** toca su seguridad central (`SecurityConfig`, `JwtAuthenticationFilter`,
   `ServicioPermisos`) y su menú lateral compartido.
