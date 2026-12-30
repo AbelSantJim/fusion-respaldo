@@ -5,8 +5,6 @@ import { filter, map } from 'rxjs';
 import { ROL_ETIQUETA, Session } from '../../auth/session';
 import { MenuMovil } from '../menu-movil';
 import { ICONOS, Icono } from './iconos';
-import { SOLO_SIGEPA } from '../despliegue';
-import { rutaVisible } from '../modulos-visibles';
 
 export interface ItemMenu {
   etiqueta: string;
@@ -80,14 +78,7 @@ export class Sidebar {
 
   protected visible(item: ItemMenu): boolean {
     if (item.oculto?.()) return false;
-    if (SOLO_SIGEPA && !this.deSigepa(item)) return false;
     return !item.puestos || item.puestos.includes(this.session.usuarioActual()?.puesto ?? '');
-  }
-
-  // Despliegue de solo SIGEPA: la opción lleva a una pantalla visible o, si es un grupo, alguna de sus opciones.
-  private deSigepa(item: ItemMenu): boolean {
-    if (item.hijos?.length) return item.hijos.some((hijo) => this.deSigepa(hijo));
-    return !!item.routerLink && rutaVisible(item.routerLink);
   }
 
   protected estaAbierto(item: ItemMenu): boolean {

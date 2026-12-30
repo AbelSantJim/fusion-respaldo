@@ -24,6 +24,34 @@ componentes compartidos) que hace la fusión aunque no toquen la base, para revi
 
 ---
 
+## Sin migración: se quita el ocultamiento de los módulos de SICOMED (30/12/2026)
+
+- **Módulo:** frontend completo (menú lateral y rutas de todas las áreas).
+- **Rama:** `feature/proveedores-sigepa`. **Estado:** local, sin commit.
+- **Base:** sin cambios.
+- **Por qué:** decisión del 30/12/2026. El despliegue del 8091 también debe mostrar los módulos del equipo de SICOMED,
+  no solo los de SIGEPA. Deshace lo de «Sin migración: compilación de solo SIGEPA, que oculta los módulos de SICOMED»
+  (29/12/2026).
+- **Qué se quitó:**
+  - `shared/modulos-visibles.ts` (`RUTAS_SIGEPA`, `rutaVisible`, `inicioSigepa` y `moduloVisibleGuard`);
+  - `moduloVisibleGuard` de las secciones de `app.routes.ts`;
+  - el filtro de solo SIGEPA de `Sidebar.visible()`.
+- **Qué se queda:**
+  - `Sidebar.visible()` con `oculto` (de SICOMED) y `puestos` (la segregación de Contabilidad del 28/12/2026);
+  - la sección `contabilidad` de `app.routes.ts` y su guarda por puesto; Supervisión conserva su `puestoGuard`;
+  - `npm run build:sigepa`. La bandera de `shared/despliegue.ts` se renombró `SOLO_SIGEPA` → `API_POR_NGINX` y ya solo
+    decide la dirección del backend: en esa compilación el frontend siempre llama a `/api`. En el servidor,
+    `localhost:8080` es el backend de producción de SICOMED.
+- **Avisar al equipo de SICOMED:** su menú lateral y `app.routes.ts` vuelven a ser como en `updates`, salvo la sección
+  `contabilidad` y el filtro por puesto.
+- **Cómo se comprobó:**
+  - `ng build` y `ng build --configuration sigepa` sin errores;
+  - `app.routes.ts`, `sidebar.ts` y `sidebar.html` comparados con `upstream/updates`: solo difieren en la sección
+    `contabilidad` y en `visible()` con `puestos`;
+  - en la compilación `sigepa`, la dirección del backend queda fija en `/api` (`PD&&!!0?"http://localhost:8080/api":"/api"`).
+
+---
+
 ## Renumeración: V96–V106 pasan a ser V97–V107 (30/12/2026)
 
 - **Motivo:** el 29/12/2026 el equipo de SICOMED agregó en `updates` su
@@ -415,6 +443,8 @@ componentes compartidos) que hace la fusión aunque no toquen la base, para revi
 ---
 
 ## Sin migración: compilación de solo SIGEPA, que oculta los módulos de SICOMED (29/12/2026)
+
+> El 30/12/2026 se quitó el ocultamiento: ver «Sin migración: se quita el ocultamiento de los módulos de SICOMED».
 
 - **Módulo:** frontend completo (menú lateral y rutas de todas las áreas).
 - **Rama:** `feature/proveedores-sigepa`. **Estado:** local, en el commit a38d3ca (sin subir).
