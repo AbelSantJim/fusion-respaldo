@@ -4,7 +4,7 @@ package com.example.backend.rescision.model;
  * Un contrato con sus faltas (pestaña de búsqueda de Rescisión de contratos).
  *
  * @param contratoClave  el contrato: empresa|proveedor|número (NoContratoInterno). En SIGEPA era contrato.id; en
- *                       SICOMED el contrato no tiene un id propio (ver V101)
+ *                       SICOMED el contrato no tiene un id propio (ver V102)
  * @param ordenesTarde        órdenes de suministro que llegaron tarde (o llegó una parte y ya pasó el límite)
  * @param ordenesSinRecepcion órdenes que pasaron su límite sin ninguna entrada confirmada
  * @param faltas              ordenesTarde + ordenesSinRecepcion (las sanciones cuelgan de ellas: no suman)

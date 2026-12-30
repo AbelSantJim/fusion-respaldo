@@ -18,7 +18,7 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * Condiciones de sanción por contrato (módulo de Contratos de SIGEPA, V97): días máximos que se cobran por atraso y %
+ * Condiciones de sanción por contrato (módulo de Contratos de SIGEPA, V98): días máximos que se cobran por atraso y %
  * diario de pena convencional. Si el contrato no tiene valor propio se usa el predeterminado (sancion_parametro). Son
  * datos del hospital: Intelisis no los tiene. Un contrato es empresa + proveedor + número (NoContratoInterno).
  * Los cambia Supervisión (los puestos auxiliares solo consultan: lo revisa JwtAuthenticationFilter).

@@ -3,8 +3,8 @@
 --
 -- Viene de la V19 de SIGEPA. Diferencias:
 --  * El contrato se identifica por empresa + proveedor + número (NoContratoInterno), igual que contrato_condicion_sancion
---    (V97): en SIGEPA era contrato.id, pero aquí intelisis_contrato se vuelve a llenar en cada sincronización.
---  * El pedido se liga por el compra_id de Intelisis (pedido_compra_id), sin llave foránea, como en V100.
+--    (V98): en SIGEPA era contrato.id, pero aquí intelisis_contrato se vuelve a llenar en cada sincronización.
+--  * El pedido se liga por el compra_id de Intelisis (pedido_compra_id), sin llave foránea, como en V101.
 --  * Quién registra cada cosa es un usuario de SICOMED (BIGINT con llave foránea a usuario).
 --  * Lo recibido llega por clave (intelisis_entrada_pedido no trae el renglón): se asigna a la orden del primer renglón
 --    de esa clave en el pedido, la misma regla del cálculo de sanciones.

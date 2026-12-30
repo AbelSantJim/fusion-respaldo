@@ -29,13 +29,13 @@ import com.example.backend.seguimiento.repository.OficioRepository;
  * Documentos en Word de la rescisión (29/12/2026): la solicitud de rescisión a Recursos Materiales, el acta
  * circunstanciada de hechos y el oficio de entrega a Recursos Materiales, uno por rescisión. La plataforma los llena
  * con los datos del contrato y de las órdenes sin recepción con que se inició (las congeladas), y con los textos de los
- * parámetros rescision_solicitud.*, rescision_acta.* y rescision_entrega.* (V105). Farmacia los revisa en pantalla,
+ * parámetros rescision_solicitud.*, rescision_acta.* y rescision_entrega.* (V106). Farmacia los revisa en pantalla,
  * descarga el Word y lo termina ahí (membrete, firmas): son una sugerencia, no un documento oficial.
  */
 @Service
 public class DocumentosRescisionService {
 
-    /** Por si falta algún parámetro (mismos textos que V105). */
+    /** Por si falta algún parámetro (mismos textos que V106). */
     private static final Map<String, String> PREDETERMINADOS = Map.ofEntries(
             Map.entry("oficio.prefijo", "HRAEO/DO/SSADT/FARM/"),
             Map.entry("oficio.lugar", "San Bartolo Coyotepec, Oax."),

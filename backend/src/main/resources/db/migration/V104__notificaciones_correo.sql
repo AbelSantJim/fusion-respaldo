@@ -1,4 +1,4 @@
--- V103: notificaciones por correo (módulo de SIGEPA, V6/V7/V11/V19 de su base).
+-- V104: notificaciones por correo (módulo de SIGEPA, V6/V7/V11/V19 de su base).
 -- Los destinatarios son los usuarios de SICOMED (tabla usuario, que ya tiene nombre_completo y correo): no se crea una
 -- tabla de destinatarios. Aquí solo se guarda qué correos recibe cada usuario y la bitácora de lo que se envió.
 -- Compatible con SQL Server 2012.

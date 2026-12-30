@@ -19,7 +19,7 @@ import com.example.backend.gestion.model.GestionProveedor.DatosProveedor;
 import com.example.backend.gestion.model.GestionProveedor.ProveedorPropio;
 import com.example.backend.gestion.service.GestionProveedorService;
 
-/** Alta, cambio y baja de proveedores propios (módulo de SIGEPA, V102), en Supervisión. */
+/** Alta, cambio y baja de proveedores propios (módulo de SIGEPA, V103), en Supervisión. */
 @RestController
 @RequestMapping("/api/supervision/gestion/proveedores")
 public class GestionProveedorController {

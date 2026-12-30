@@ -9,7 +9,7 @@ import java.util.stream.Stream;
  * proveedores, contratos y pedidos propios, y la asignación y el envío manual de correos.
  *
  * <p>El área es el rol de quien hizo el movimiento (ver {@link #area}). Mismas columnas y mismos dos parámetros (desde, hasta) que {@link ServicioBitacora#PARTES}. Solo lee las tablas
- * donde cada pantalla ya guarda quién hizo qué (V97, V100–V103); no agrega tablas.
+ * donde cada pantalla ya guarda quién hizo qué (V98, V101–V104); no agrega tablas.
  *
  * <p>Límites de lo que se puede saber: de un cambio a un proveedor, contrato o pedido propio solo queda el último
  * (modificado_en / modificado_por). Las bajas en cascada (una partida que se da de baja con su contrato) no se repiten:

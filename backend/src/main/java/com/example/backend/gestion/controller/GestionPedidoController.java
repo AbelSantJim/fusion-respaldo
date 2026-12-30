@@ -22,7 +22,7 @@ import com.example.backend.gestion.model.GestionPedido.PartidaOpcion;
 import com.example.backend.gestion.model.GestionPedido.PedidoCompleto;
 import com.example.backend.gestion.service.GestionPedidoService;
 
-/** Gestión de pedidos propios (módulo de SIGEPA, V102), en Supervisión. Los de Intelisis solo se consultan. */
+/** Gestión de pedidos propios (módulo de SIGEPA, V103), en Supervisión. Los de Intelisis solo se consultan. */
 @RestController
 @RequestMapping("/api/supervision/gestion/pedidos")
 public class GestionPedidoController {

@@ -216,7 +216,7 @@ LEFT JOIN intelisis_medicamento m ON m.clave = r.clave
 WHERE r.baja_en IS NULL;
 GO
 
--- 8) Las vistas de V97 y V101 leen ahora las vistas v_* (mismo resultado mientras no haya nada propio).
+-- 8) Las vistas de V98 y V102 leen ahora las vistas v_* (mismo resultado mientras no haya nada propio).
 ALTER VIEW v_pedido_partida_recibido AS
 SELECT pp.compra_id,
        pp.renglon,

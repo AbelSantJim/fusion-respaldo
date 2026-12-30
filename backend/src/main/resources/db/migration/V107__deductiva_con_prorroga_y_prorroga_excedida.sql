@@ -10,7 +10,7 @@
 --  2) fecha_primera_decision: el día en que se decidió la orden por primera vez; pasa a cada decisión nueva de la misma
 --     orden (cambio de fecha o cancelación desde la prórroga). De ahí sale la deductiva.
 --  3) registrado_por admite NULL: la cancelación por exceder la prórroga la registra la plataforma, sin usuario.
---  4) Las esperas anteriores a la prórroga (V104 les puso esperar_hasta = fecha_decision) se dan de baja para que
+--  4) Las esperas anteriores a la prórroga (V105 les puso esperar_hasta = fecha_decision) se dan de baja para que
 --     Farmacia vuelva a decidirlas; con la regla nueva se cancelarían solas.
 --  5) v_falta_orden_suministro: en toda orden decidida cuenta lo que se pidió y, de las cerradas, solo lo que llegó
 --     hasta el cierre.
@@ -50,7 +50,7 @@ ALTER TABLE decision_orden_suministro ADD CONSTRAINT FK_dos_registrado_por
     FOREIGN KEY (registrado_por) REFERENCES usuario (id);
 GO
 
--- 4) Esperas sin prórroga real (anteriores a V104): vuelven a decidirse
+-- 4) Esperas sin prórroga real (anteriores a V105): vuelven a decidirse
 UPDATE decision_orden_suministro
 SET baja_en = SYSDATETIME()
 WHERE decision = 'SANCIONAR' AND baja_en IS NULL AND esperar_hasta <= fecha_decision;

@@ -3,7 +3,7 @@
 --
 -- Viene de las migraciones V8, V9, V12, V15–V18 de SIGEPA, ya con su forma final. Dos diferencias:
 --  * El pedido se liga por el compra_id de Intelisis (pedido_compra_id), sin llave foránea: intelisis_pedido es una
---    copia que la sincronización borra y vuelve a llenar (igual que contrato_condicion_sancion, V97).
+--    copia que la sincronización borra y vuelve a llenar (igual que contrato_condicion_sancion, V98).
 --  * Quién registra cada cosa es un usuario de SICOMED (BIGINT con llave foránea a usuario), no un texto.
 
 -- 1) Expediente de sanción: un oficio de Farmacia y sus 6 pasos hasta el pago o no pago.

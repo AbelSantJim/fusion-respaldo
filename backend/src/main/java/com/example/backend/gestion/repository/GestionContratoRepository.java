@@ -31,7 +31,7 @@ import com.example.backend.gestion.model.GestionContrato.Resumen;
 
 /**
  * Contratos para la gestión: los lee de las vistas v_contrato y v_contrato_partida (Intelisis + propios) y escribe solo
- * en contrato_sistema, contrato_sistema_periodo y contrato_sistema_partida (V102). Nunca hay DELETE: la baja es baja_en.
+ * en contrato_sistema, contrato_sistema_periodo y contrato_sistema_partida (V103). Nunca hay DELETE: la baja es baja_en.
  */
 @Repository
 public class GestionContratoRepository {

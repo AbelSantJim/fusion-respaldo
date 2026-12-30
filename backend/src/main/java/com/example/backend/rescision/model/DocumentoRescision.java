@@ -5,7 +5,7 @@ import java.util.List;
 
 /**
  * Datos de un documento de la rescisión. La plataforma los sugiere (parámetros rescision_solicitud.*, rescision_acta.*
- * y rescision_entrega.*, V105, y los datos del contrato) y Farmacia los ajusta antes de descargar el Word. Cada tipo
+ * y rescision_entrega.*, V106, y los datos del contrato) y Farmacia los ajusta antes de descargar el Word. Cada tipo
  * usa solo sus campos; los demás llegan vacíos. destinatarioCargo y ccp pueden traer varios renglones.
  *
  * @param numero              número del oficio (solicitud y entrega; el acta no lleva)

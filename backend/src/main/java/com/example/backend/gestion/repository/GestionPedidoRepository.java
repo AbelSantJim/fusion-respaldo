@@ -24,7 +24,7 @@ import com.example.backend.gestion.repository.GestionContratoRepository.Llave;
 
 /**
  * Pedidos para la gestión: los lee de v_pedido y v_pedido_partida (Intelisis + propios) y escribe solo en
- * pedido_sistema y pedido_sistema_renglon (V102). Nunca hay DELETE: la baja es baja_en.
+ * pedido_sistema y pedido_sistema_renglon (V103). Nunca hay DELETE: la baja es baja_en.
  */
 @Repository
 public class GestionPedidoRepository {

@@ -32,7 +32,7 @@ import com.example.backend.seguimiento.model.PendienteEtapa;
 import com.example.backend.seguimiento.model.Solicitante;
 
 /**
- * Expedientes de sanción y su línea de tiempo (sancion_expediente, sancion_evento, V100). Viene de SIGEPA: el pedido es el
+ * Expedientes de sanción y su línea de tiempo (sancion_expediente, sancion_evento, V101). Viene de SIGEPA: el pedido es el
  * compra_id de Intelisis (pedido_compra_id, sin llave foránea) y quien registra es un usuario de SICOMED (usuario.id).
  */
 @Repository
@@ -369,8 +369,8 @@ public class SeguimientoRepository {
 
     /**
      * Decisión de una orden de suministro, con los plazos y el cálculo congelados. esperarHasta: con SANCIONAR, hasta qué
-     * fecha se espera (prórroga, V104); en la cancelada por exceder la prórroga, el día en que terminó. tipoCancelacion:
-     * con CANCELAR, FARMACIA o EXCEDIO_PRORROGA (V106). primeraDecision: el día en que se decidió la orden por primera vez
+     * fecha se espera (prórroga, V105); en la cancelada por exceder la prórroga, el día en que terminó. tipoCancelacion:
+     * con CANCELAR, FARMACIA o EXCEDIO_PRORROGA (V107). primeraDecision: el día en que se decidió la orden por primera vez
      * (de ahí sale la deductiva); expedienteId: el oficio de deductiva en que ya salió. por: null = la plataforma. El
      * índice único filtrado impide dos decisiones vigentes para la misma orden del mismo pedido.
      */

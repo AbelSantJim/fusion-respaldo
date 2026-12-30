@@ -24,12 +24,11 @@ componentes compartidos) que hace la fusión aunque no toquen la base, para revi
 
 ---
 
-## V106: deductiva también con prórroga, pena solo de lo que llegó tarde y prórroga excedida (30/12/2026)
+## V107: deductiva también con prórroga, pena solo de lo que llegó tarde y prórroga excedida (30/12/2026)
 
-- **Migración:** `V106__deductiva_con_prorroga_y_prorroga_excedida.sql`. Sigue a V105.
-- **Aviso de numeración:** la rama `updates` de SICOMED agregó el 29/12/2026 su propia
-  `V96__respuesta_conteo_responsable.sql` (commit `91ac7b9`). Choca con nuestra V96. Hay que renumerar nuestro bloque
-  (V96–V106 → V97–V107) antes de instalarlo en un servidor que vaya a recibir `updates`; ver «Renumeración» abajo.
+- **Migración:** `V106__deductiva_con_prorroga_y_prorroga_excedida.sql`. Sigue a V106.
+- **Numeración:** esta migración se creó como V106 y pasó a ser V107 el 30/12/2026, porque `updates` agregó su
+  propia V96 (ver «Renumeración: V96–V106 pasan a ser V97–V107» arriba).
 - **Módulo:** Seguimiento de sanciones (SIGEPA), con efecto en Pedidos, Proveedores y Rescisión de contratos.
 - **Rama:** `feature/proveedores-sigepa`. **Estado:** local, con commit y sin subir.
 - **Por qué:** reglas que el usuario confirmó el 30/12/2026:
@@ -69,7 +68,7 @@ componentes compartidos) que hace la fusión aunque no toquen la base, para revi
   - `ligarDeductivas` liga toda decisión vigente sin oficio, no solo las `CANCELAR`.
 - **`esperar_hasta` (sin cambio de esquema):** en la cancelación `EXCEDIO_PRORROGA` guarda el último día de la
   prórroga. `CK_dos_esperar` lo permite, porque solo exige la fecha en `SANCIONAR`.
-- **Datos existentes:** las esperas anteriores a V104 tenían `esperar_hasta = fecha_decision`, o sea, sin prórroga real.
+- **Datos existentes:** las esperas anteriores a V105 tenían `esperar_hasta = fecha_decision`, o sea, sin prórroga real.
   Se dan de baja (`baja_en`) para que Farmacia las vuelva a decidir. Con la regla nueva se habrían cancelado solas.
 - **Sin cambios:**
   - llave primaria (`id`);
@@ -80,7 +79,7 @@ componentes compartidos) que hace la fusión aunque no toquen la base, para revi
 
 ### `v_falta_orden_suministro` (vista rehecha con `ALTER VIEW`)
 
-- Faltas por orden de suministro que usa Rescisión de contratos. Mismas columnas que en V102.
+- Faltas por orden de suministro que usa Rescisión de contratos. Mismas columnas que en V103.
 - Cambios:
   - en toda orden **decidida** (cancelada o con prórroga) cuenta lo que se pidió, aunque el ERP cancele después
     cantidades. Antes, solo en las canceladas;
@@ -166,7 +165,7 @@ componentes compartidos) que hace la fusión aunque no toquen la base, para revi
   - tarde y en parte: pena de lo que llegó tarde (37.50) y deductiva de lo que no llegó (50);
   - lo que llega en la prórroga lleva pena por todos los días y la deductiva no cambia;
   - sin decisión, la deducción se estima con lo que falta hoy.
-- V106 se aplicó a la base local (`flyway_schema_history` en 106). Rellenó `tipo_cancelacion` y
+- V107 se aplicó a la base local (`flyway_schema_history` en 106, número de entonces). Rellenó `tipo_cancelacion` y
   `fecha_primera_decision` de las 4 decisiones que había.
 - Flujo por el API contra la base local (script de prueba, 0 fallas):
   - **No llegó nada y se cancela:** no hay oficio de pena; emitirlo responde 409 «No llegó nada con atraso». La
@@ -210,7 +209,7 @@ componentes compartidos) que hace la fusión aunque no toquen la base, para revi
 - **Rama:** `feature/proveedores-sigepa`. **Estado:** local, en el commit `cec4b56` (sin subir). En SIGEPA, commit `3492cde` (V21) de `feature/sanciones-prorroga-deductiva-rf`.
 - **Base:** sin cambios de esquema. No hay tablas, columnas, vistas, llaves ni índices nuevos. Lo que cambia es **qué
   significa** un valor que ya se guardaba: `sancion_expediente.etapa = 'NO_PAGADA'` (y `sancion_evento.etapa`) ya no es
-  un expediente cerrado, sino una **obligación pendiente**. Los `CHECK` `CK_se_etapa` y `CK_sev_etapa` de V100 ya
+  un expediente cerrado, sino una **obligación pendiente**. Los `CHECK` `CK_se_etapa` y `CK_sev_etapa` de V101 ya
   aceptan los 7 valores, así que no hace falta migración.
 - **Decisión (29/12/2026):** cuando Recursos Financieros confirma que el proveedor no pagó, el expediente no se cierra:
   queda abierto como «Obligación pendiente» hasta que se registre el pago. Solo `PAGADA` cierra el expediente.
@@ -262,7 +261,7 @@ componentes compartidos) que hace la fusión aunque no toquen la base, para revi
 
 ---
 
-## V105 — Documentos en Word de la rescisión y oficios sin membrete (29/12/2026)
+## V106 — Documentos en Word de la rescisión y oficios sin membrete (29/12/2026)
 
 - **Módulo:** Rescisión de contratos (SIGEPA) y Seguimiento de sanciones (oficios de pena y deductiva).
 - **Rama:** `feature/proveedores-sigepa`. **Estado:** local, en el commit a38d3ca (sin subir).
@@ -274,7 +273,7 @@ componentes compartidos) que hace la fusión aunque no toquen la base, para revi
 - **Sin membrete:** el membrete cambia cada año. Todos los Word salen limpios, incluidos los oficios de pena y deductiva,
   y Farmacia pega el membrete vigente.
 
-### `sancion_parametro` (V96): solo filas nuevas
+### `sancion_parametro` (V97): solo filas nuevas
 
 - **Esquema:** sin cambios. No hay columnas, llaves ni índices nuevos. La llave primaria sigue siendo `clave`.
 - **Filas nuevas:** 23, con los textos que la plataforma sugiere y Farmacia ajusta antes de descargar:
@@ -296,12 +295,12 @@ componentes compartidos) que hace la fusión aunque no toquen la base, para revi
     - `ccp`.
 - **Formato de los valores:** las firmas van como `NOMBRE|renglón del cargo|…`. En los demás valores, `|` separa
   renglones.
-- **Número de oficio y lugar:** se toman de `oficio.prefijo` y `oficio.lugar` (V100).
+- **Número de oficio y lugar:** se toman de `oficio.prefijo` y `oficio.lugar` (V101).
 
 ### De dónde salen los datos (solo lectura)
 
 - **Órdenes:** las órdenes **sin recepción** con que se inició la rescisión, es decir, las faltas congeladas en
-  `rescision_falta` (V101). Las que llegaron tarde no van (decisión del 29/12/2026).
+  `rescision_falta` (V102). Las que llegaron tarde no van (decisión del 29/12/2026).
 - **Renglones:**
   - salen de `v_pedido_partida`;
   - en las órdenes que Farmacia canceló, la cantidad es la pedida;
@@ -340,7 +339,7 @@ componentes compartidos) que hace la fusión aunque no toquen la base, para revi
 
 ### Cómo se comprobó
 
-- **Arranque:** V105 se aplicó al arrancar el backend local, con 23 filas. Los acentos se guardaron bien (`UNICODE`
+- **Arranque:** V106 se aplicó al arrancar el backend local, con 23 filas. Los acentos se guardaron bien (`UNICODE`
   = 205 en «Í»).
 - **Prueba por el API** con una rescisión de prueba (contrato con 9 órdenes sin recepción), 0 fallas:
   - salen los tres documentos: la solicitud con 9 renglones, procedimiento y 4 firmas; el acta con 9 claves y 3
@@ -398,15 +397,15 @@ componentes compartidos) que hace la fusión aunque no toquen la base, para revi
 - Con la compilación normal, los tres usuarios ven su menú completo de siempre y las mismas rutas abren normalmente.
 - **Ensayo de instalación desde cero** (lo que pasará en el servidor): base vacía con intercalación
   `Modern_Spanish_CI_AS`, compatibilidad 110 (SQL Server 2012) y un login con idioma Español, como `sigepa_app`.
-  El jar aplicó V1–V104 sin errores, la sincronización con Intelisis (base de prueba) copió lo mismo que la base local
+  El jar aplicó V1–V104 de entonces (hoy V1–V95 y V97–V105) sin errores, la sincronización con Intelisis (base de prueba) copió lo mismo que la base local
   (1,488 pedidos, 2,038 entradas, 955 contratos, 931 faltas) y la prueba del flujo de sanciones por el API pasó completa
   (36 comprobaciones). La base de ensayo se borró al terminar.
 
 ---
 
-## V104: prórroga, oficio de deductiva y Recursos Financieros (28/12/2026)
+## V105: prórroga, oficio de deductiva y Recursos Financieros (28/12/2026)
 
-- **Migración:** `V104__prorroga_deductiva_recursos_financieros.sql`. Sigue a V103; `updates` de SICOMED sigue en V95
+- **Migración:** `V104__prorroga_deductiva_recursos_financieros.sql`. Sigue a V104; `updates` de SICOMED sigue en V95
   (revisado el 28/12/2026).
 - **Módulo:** Seguimiento de sanciones (SIGEPA).
 - **Rama:** `feature/proveedores-sigepa`. **Estado:** local, en el commit a38d3ca (sin subir).
@@ -415,7 +414,7 @@ componentes compartidos) que hace la fusión aunque no toquen la base, para revi
      espera sin fecha.
   2. Al cancelar se cobran la pena **y** la deductiva, en dos oficios distintos.
   3. El pago lo confirma **Recursos Financieros**.
-- **Tablas nuevas:** ninguna. Solo se amplían tres tablas de V100 y se renombran parámetros de V100/V101.
+- **Tablas nuevas:** ninguna. Solo se amplían tres tablas de V101 y se renombran parámetros de V101/V102.
 
 ### `decision_orden_suministro` (ampliada)
 
@@ -497,7 +496,7 @@ componentes compartidos) que hace la fusión aunque no toquen la base, para revi
 - `CalculadoraSancionesTest`: 10/10, con un caso nuevo: orden cancelada que llegó en parte, cuya deductiva es el 10% de
   lo que falta.
 - `ng build --configuration development` sin errores ni avisos nuevos.
-- Antes de aplicar V104, la base local no tenía decisiones ni expedientes. V104 se aplicó con éxito
+- Antes de aplicar V105, la base local no tenía decisiones ni expedientes. V105 se aplicó con éxito
   (`flyway_schema_history`) y renombró los parámetros `oficio_cancelacion.*`.
 - Flujo por el API contra la base local (script de prueba, 36 comprobaciones, 0 fallas):
   - esperar sin fecha o con fecha de hoy → 400; con +7 días → 201 y la orden pasa a «Con prórroga»;
@@ -580,7 +579,7 @@ escribe, pero solo en estos módulos. Las rutas del API se quedan en `/api/super
 - **Bitácora de movimientos (`supervision/service/ServicioBitacora.java` y `reportes/bitacora.ts`):**
   - Se suman a su lista las partes de `BitacoraSigepa.java`: pasos de sanción y de rescisión, decisiones por orden de
     suministro, condiciones de sanción, altas, cambios y bajas de lo propio, y asignación y envío manual de correos.
-  - Solo lee tablas de V97 y V100–V103.
+  - Solo lee tablas de V98 y V101–V104.
   - El área de cada renglón es el rol de quien lo hizo.
   - El filtro de personas incluye a Supervisión y a Administración, y la pantalla agrega las áreas «Supervisión» y
     «Administración» y los tipos nuevos. Lo de correos sale con área Administración.
@@ -630,6 +629,9 @@ escribe, pero solo en estos módulos. Las rutas del API se quedan en `/api/super
 
 ## Renumeración: V89–V96 pasan a ser V96–V103 (28/12/2026)
 
+> El 30/12/2026 todas subieron un número más (V96–V103 → V97–V104): ver «Renumeración: V96–V106 pasan a ser
+> V97–V107». Esta entrada se deja con los números de entonces.
+
 - **Motivo:** mientras hacíamos la fusión, el equipo de SICOMED agregó en `updates` sus propias V89–V95 (compras y
   contratos de Intelisis, contacto de proveedor, carta canje, historial de responsables, fabricante por lote, cajas de
   quirófano y revisión de alertas de auditoría). Dos migraciones con el mismo número impiden que Flyway arranque.
@@ -667,7 +669,7 @@ escribe, pero solo en estos módulos. Las rutas del API se quedan en `/api/super
 
 ---
 
-## V103: Notificaciones por correo (28/12/2026)
+## V104: Notificaciones por correo (28/12/2026)
 
 - **Módulo:** Correos de SIGEPA en Supervisión (Sanciones → Correos). Hay tres correos:
   - **Sanciones:** diario, de lunes a viernes hábiles.
@@ -756,12 +758,12 @@ asignarlo agrega otra fila.
   - Esta prueba destapó que `mail.smtp.auth=true` fijo falla contra un relevo sin usuario. Por eso ahora es
     configurable.
 - **Foto de las respuestas** de Proveedores, Contratos, Pedidos, Seguimiento y Rescisión: 282 de 282 idénticas a la foto
-  de antes de V102.
+  de antes de V103.
 - **Limpieza:** los datos de prueba se borraron y las identidades se reiniciaron.
 
 ---
 
-## V102: Proveedores, contratos y pedidos propios (28/12/2026)
+## V103: Proveedores, contratos y pedidos propios (28/12/2026)
 
 - **Módulo:** captura en la plataforma de proveedores, contratos y pedidos que no vienen del ERP (CRUD de SIGEPA, PR #32).
   Va en el rol Supervisión: Proveedores → Proveedores propios, Contratos → Gestión de contratos, Pedidos → Nuevo pedido.
@@ -802,8 +804,8 @@ nombre de la tabla.
 
 ### Vistas modificadas (`ALTER VIEW`)
 
-`v_pedido_partida_recibido` y `v_consumo_contrato_partida` (de V97) y `v_falta_orden_suministro` (de V101) ahora leen las
-`v_*` en vez de las `intelisis_*`. Salvo los nombres de las tablas, su texto es idéntico al de V97 y V101 (se comparó con
+`v_pedido_partida_recibido` y `v_consumo_contrato_partida` (de V98) y `v_falta_orden_suministro` (de V102) ahora leen las
+`v_*` en vez de las `intelisis_*`. Salvo los nombres de las tablas, su texto es idéntico al de V98 y V102 (se comparó con
 `diff`).
 
 ### Código de SICOMED que se adaptó
@@ -828,11 +830,11 @@ nombre de la tabla.
 
 ### Cómo se comprobó
 
-- **Dry run** de V102 en una transacción con `ROLLBACK`: con las tablas propias vacías, cada vista devuelve lo mismo que
+- **Dry run** de V103 en una transacción con `ROLLBACK`: con las tablas propias vacías, cada vista devuelve lo mismo que
   su tabla `intelisis_*` (pedido 1,488; pedido_partida 3,260; contrato 955; contrato_partida 2,152; proveedor 482), y
   `v_falta_orden_suministro` sigue en 931 faltas.
 - **Foto de las respuestas** de Proveedores, Contratos, Pedidos, Seguimiento y Rescisión (282 llamadas), antes y después
-  de V102: 282 de 282 idénticas. Con caché caliente tardó 19.9 s, contra 21 s antes.
+  de V103: 282 de 282 idénticas. Con caché caliente tardó 19.9 s, contra 21 s antes.
 - **Prueba de punta a punta** (`e2e_crud.py`, 39 de 39):
   - se crearon el proveedor `SIS-00001`, el contrato `NBR|SIS-00001|PRUEBA-E2E-001` y el pedido `E2E-0001` (id
     1,000,000,000);
@@ -843,7 +845,7 @@ nombre de la tabla.
 
 ---
 
-## V101: Rescisión de contratos (28/12/2026)
+## V102: Rescisión de contratos (28/12/2026)
 
 - **Módulo:** Rescisión de contratos (Farmacia), con las pantallas de Recursos Materiales y de Jurídico. Las tres van en
   el rol Supervisión mientras SICOMED no tenga esos roles. Cada paso queda a nombre del área y del usuario de la sesión.
@@ -869,18 +871,18 @@ nombre de la tabla.
   | `intelisis_pedido` | `compra_id`, `mov_id`, `empresa`, `proveedor`, `contrato` (NoContratoInterno), `estatus`, `fecha_requerida` |
   | `intelisis_pedido_partida` | `orden_suministro`, `clave`, `renglon`, `cantidad`, `cancelada`, `partida` (25301 = medicinas) |
   | `intelisis_entrada_pedido` | entradas CONCLUIDO por clave |
-  | `decision_orden_suministro` | V100 |
+  | `decision_orden_suministro` | V101 |
   | `sancion_parametro` | `sanciones.desde` |
 
 - **Diferencia con SIGEPA:** `intelisis_entrada_pedido` no trae el renglón del pedido. Lo recibido de una clave se asigna
-  a la orden del primer renglón de esa clave, la misma regla del cálculo de sanciones de V99 y V100.
+  a la orden del primer renglón de esa clave, la misma regla del cálculo de sanciones de V100 y V101.
 - **Quién la lee:** `rescision/repository/RescisionRepository`.
 
 ### Tablas nuevas
 
 Las tablas se crearon nuevas porque SICOMED no tiene nada sobre rescisiones.
 
-El contrato se identifica igual que en `contrato_condicion_sancion` (V97): `empresa` VARCHAR(5) + `proveedor`
+El contrato se identifica igual que en `contrato_condicion_sancion` (V98): `empresa` VARCHAR(5) + `proveedor`
 VARCHAR(20) + `contrato` VARCHAR(150), donde `contrato` es `LTRIM(RTRIM(NoContratoInterno))`. En SIGEPA era
 `contrato.id`. Aquí no se puede usar una llave numérica porque `intelisis_contrato` se vuelve a llenar en cada
 sincronización. No lleva llave foránea al contrato por esa misma razón.
@@ -924,7 +926,7 @@ faltaba.
 
 - **PK:** `PK_rescision_falta`.
 - **FK:** `FK_rfa_rescision` → `rescision_contrato(id)`. `pedido_compra_id` (compra_id de Intelisis) no lleva FK, igual
-  que en V100.
+  que en V101.
 - **Checks:** `CK_rfa_tipo` (`TARDE`, `SIN_RECEPCION`).
 - **Índices:** `IX_rfa_rescision` (`rescision_id`).
 - **Columnas:**
@@ -972,7 +974,7 @@ solo leen de ellas.
 
 ### Validación (base local, `intelisis_prueba`, contra SIGEPA en el 8081 con los mismos datos)
 
-**Antes de aplicar:** V101 se probó dentro de una transacción con `ROLLBACK`. La vista dio 931 faltas: 589 tarde y 342
+**Antes de aplicar:** V102 se probó dentro de una transacción con `ROLLBACK`. La vista dio 931 faltas: 589 tarde y 342
 sin recepción.
 
 **Contra SIGEPA** (`comparar_rescision.py`):
@@ -1014,26 +1016,26 @@ existía en `caducados.html`.
 
 ---
 
-## V100: Seguimiento de sanciones, decisiones por orden de suministro y oficios en Word (23/12/2026)
+## V101: Seguimiento de sanciones, decisiones por orden de suministro y oficios en Word (23/12/2026)
 
 - **Módulo:** Seguimiento de sanciones (Farmacia) y las pantallas de Recursos Materiales para las sanciones. Las dos van
   en el rol Supervisión:
   - Farmacia: `/api/supervision/seguimiento`, pantalla `/supervision/seguimiento`;
   - Recursos Materiales: `/api/supervision/recursos-materiales`, pantallas `/supervision/recursos-materiales`.
-- **Rama:** `feature/proveedores-sigepa`, la misma de V96–V99.
+- **Rama:** `feature/proveedores-sigepa`, la misma de V97–V100.
 - **Estado:** en el commit d03fcc3, subido al repositorio de respaldo (`AbelSantJim/fusion-respaldo`). Sin aplicar en producción.
 - **Archivo:** `backend/src/main/resources/db/migration/V93__seguimiento_sanciones.sql`
 - **Origen:** las migraciones V8, V9, V12 y V15–V18 de SIGEPA, ya con su forma final. Hay dos diferencias:
   - el pedido se liga por el `compra_id` de Intelisis (`pedido_compra_id`), sin llave foránea, porque
     `intelisis_pedido` es una copia que la sincronización borra y vuelve a llenar. Es el mismo criterio que
-    `contrato_condicion_sancion` (V97);
+    `contrato_condicion_sancion` (V98);
   - quien registra cada cosa es un usuario de SICOMED (`BIGINT` con llave foránea a `usuario`). En SIGEPA era un texto.
 - **Decisiones del usuario (23/12/2026):**
   - Las acciones de Farmacia van en el rol Supervisión.
   - Las pantallas de Recursos Materiales también van en Supervisión, hasta que SICOMED tenga el rol de RM. Cada paso
     queda a nombre del área (Farmacia o RM) y del usuario de la sesión.
   - El correo diario de sanciones se integra después, en otra entrega.
-  - No se copian los 295 pedidos PENDIENTE de 2016–2023 (ver V99).
+  - No se copian los 295 pedidos PENDIENTE de 2016–2023 (ver V100).
 - **Pendiente:**
   - el correo diario;
   - el rol de Recursos Materiales;
@@ -1102,7 +1104,7 @@ existía en `caducados.html`.
 
 ### Tablas ampliadas
 
-**`intelisis_entrada_pedido`** (V96): 1 columna nueva, nula.
+**`intelisis_entrada_pedido`** (V97): 1 columna nueva, nula.
 
 | Columna | Tipo | Origen en Intelisis | Para qué |
 |---|---|---|---|
@@ -1112,7 +1114,7 @@ existía en `caducados.html`.
 - **Quién la escribe:** `ServicioSincronizacionIntelisis.leerEntradasPedido`. La consulta y el INSERT llevan 11
   columnas.
 
-**`sancion_parametro`** (V96):
+**`sancion_parametro`** (V97):
 - `valor` pasa de VARCHAR(200) a VARCHAR(500), porque el `ccp` del oficio de cancelación tiene unos 330 caracteres.
 - 16 filas nuevas con los textos sugeridos de los oficios, con los mismos valores que SIGEPA (V9 y V16):
   - 9 de `oficio.*`;
@@ -1175,7 +1177,7 @@ existía en `caducados.html`.
 | Flujo completo en SICOMED (`supervision-abel`) | Funciona (detalle abajo) |
 | Acentos del Word (Martínez, Elaboró…) | Correctos |
 | Pedidos contra su foto previa | 1,487 de 1,487 iguales; en 40 con sanción, el detalle coincide con el resumen |
-| Proveedores contra su foto previa | Igual que tras V99 |
+| Proveedores contra su foto previa | Igual que tras V100 |
 | Pruebas `CalculadoraSancionesTest` | 16 de 16 pasan |
 | `ng build --configuration development` | Sin errores. El único aviso es uno anterior de `caducados.html` |
 
@@ -1193,27 +1195,27 @@ Pasos del flujo completo que se probaron:
 Los datos de prueba se borraron después (`sancion_*` y `decision_orden_suministro` vacías, identidad reiniciada). Tras
 borrarlos, el tablero vuelve a ser igual al de SIGEPA.
 
-**Diferencia que queda:** la misma de V99. SICOMED no tiene los 295 pedidos PENDIENTE de 2016–2023.
+**Diferencia que queda:** la misma de V100. SICOMED no tiene los 295 pedidos PENDIENTE de 2016–2023.
 
 ---
 
-## V99: Pedidos a proveedor con lotes, garantías y desglose de sanciones (23/12/2026)
+## V100: Pedidos a proveedor con lotes, garantías y desglose de sanciones (23/12/2026)
 
 - **Módulo:** Pedidos, con su pestaña de sanciones completa (por día, por clave y garantía). Rol Supervisión
   (`/api/supervision/pedidos`, pantalla `/supervision/pedidos`).
-- **Rama:** `feature/proveedores-sigepa`, la misma de V96–V98.
+- **Rama:** `feature/proveedores-sigepa`, la misma de V97–V99.
 - **Estado:** en el commit d03fcc3, subido al repositorio de respaldo (`AbelSantJim/fusion-respaldo`). Sin aplicar en producción.
 - **Archivo:** `backend/src/main/resources/db/migration/V92__pedidos_lotes_y_garantias.sql`
 - **Decisiones del usuario (23/12/2026):**
   - Se copian también los pedidos SINAFECTAR. Se ven en gris y no entran a Almacén ni a Trazabilidad.
   - Los lotes se traen de todas las entradas aplicadas al pedido, no solo de las de Farmacia.
   - Las sanciones se traen completas.
-- **Pendiente:** el Seguimiento de sanciones ya entró en V100. Queda la liga «Ir a la sanción» desde el panel de
+- **Pendiente:** el Seguimiento de sanciones ya entró en V101. Queda la liga «Ir a la sanción» desde el panel de
   sanciones de Pedidos.
 
 ### Tablas ampliadas
 
-**`intelisis_pedido`** (V18, V96): 3 columnas nuevas, todas nulas, y `mov_id` pasa a admitir NULL.
+**`intelisis_pedido`** (V18, V97): 3 columnas nuevas, todas nulas, y `mov_id` pasa a admitir NULL.
 
 | Columna | Tipo | Origen en Intelisis | Para qué |
 |---|---|---|---|
@@ -1228,7 +1230,7 @@ borrarlos, el tablero vuelve a ser igual al de SIGEPA.
 - **Llaves foráneas e índices:** ninguno nuevo.
 - **Quién la escribe:** `ServicioSincronizacionIntelisis.leerPedidos`. La consulta lleva 17 columnas.
 
-**`intelisis_pedido_partida`** (V96): 1 columna nueva, nula. Ahora también guarda los renglones de los SINAFECTAR.
+**`intelisis_pedido_partida`** (V97): 1 columna nueva, nula. Ahora también guarda los renglones de los SINAFECTAR.
 
 | Columna | Tipo | Origen en Intelisis | Para qué |
 |---|---|---|---|
@@ -1288,7 +1290,7 @@ borrarlos, el tablero vuelve a ser igual al de SIGEPA.
 
 ### Dato nuevo en una tabla existente
 
-**`sancion_parametro`** (V96): fila `sanciones.garantia_porcentaje = 10`. Es el porcentaje del monto del contrato que
+**`sancion_parametro`** (V97): fila `sanciones.garantia_porcentaje = 10`. Es el porcentaje del monto del contrato que
 debe valer la garantía, el mismo de SIGEPA.
 
 ### Código de SICOMED que se adaptó
@@ -1300,7 +1302,7 @@ debe valer la garantía, el mismo de SIGEPA.
 
   Así los SINAFECTAR no llegan a Almacén.
 - **Trazabilidad** (`ServicioTrazabilidad`, cruce con `intelisis_pedido`): el mismo filtro de estatus.
-- **Complemento de V98** (`leerPedidosNoCopiados`): ahora excluye todo pedido con estatus, en vez de solo los tres de
+- **Complemento de V99** (`leerPedidosNoCopiados`): ahora excluye todo pedido con estatus, en vez de solo los tres de
   antes. Así los SINAFECTAR no se cuentan dos veces en las bolsas.
 - **Sanciones:** el cálculo salió de Proveedores a un paquete propio, `com.example.backend.sanciones`.
   - `CalculadoraSanciones` es la copia de la de SIGEPA, con el desglose por día y por clave.
@@ -1325,7 +1327,7 @@ debe valer la garantía, el mismo de SIGEPA.
 | Medicinas, lotes y sanciones de los 1,487 (490 con sanción) | Iguales, incluida la garantía. Solo cambian los ids y los tabuladores que SIGEPA deja al final de claves y descripciones |
 | Semáforos, parcial, filtros (búsqueda, contrato, ejercicio, clave, fechas, proyecto), orden, calendario de 12 meses, próximas entregas | Iguales sobre los mismos pedidos |
 | Proveedores contra su foto previa | Mismos 218 proveedores y mismas sanciones. Sube el número de pedidos de 53 proveedores: son sus SINAFECTAR |
-| Contratos (`comparar_contratos`) | Igual que tras V98 |
+| Contratos (`comparar_contratos`) | Igual que tras V99 |
 | Pruebas `CalculadoraSancionesTest` | Pasan |
 | Tiempo de la sincronización | 3.6 s |
 
@@ -1338,17 +1340,17 @@ debe valer la garantía, el mismo de SIGEPA.
 
 ---
 
-## V98: Pedidos de otros almacenes en los totales de las bolsas (23/12/2026)
+## V99: Pedidos de otros almacenes en los totales de las bolsas (23/12/2026)
 
 - **Módulo:** Contratos (detalle de Contratos y Partidas de contrato), rol Supervisión.
-- **Rama:** `feature/proveedores-sigepa`, la misma de V96 y V97.
+- **Rama:** `feature/proveedores-sigepa`, la misma de V97 y V98.
 - **Estado:** en el commit b6e560d, subido al repositorio de respaldo (`AbelSantJim/fusion-respaldo`). Sin aplicar en producción.
 - **Archivo:** `backend/src/main/resources/db/migration/V91__contrato_partida_pedidos_no_copiados.sql`
-- **Resuelve:** la diferencia pendiente de V97 (consumo 0 en las claves 060 y totales de bolsa más bajos).
+- **Resuelve:** la diferencia pendiente de V98 (consumo 0 en las claves 060 y totales de bolsa más bajos).
 
 ### Tabla ampliada
 
-**`intelisis_contrato_partida`** (V96, V97): se le agregan 2 columnas, las dos nulas.
+**`intelisis_contrato_partida`** (V97, V98): se le agregan 2 columnas, las dos nulas.
 
 | Columna | Tipo | Origen en Intelisis | Para qué |
 |---|---|---|---|
@@ -1377,7 +1379,7 @@ debe valer la garantía, el mismo de SIGEPA.
 
 ### Por qué no se copiaron esos pedidos a `intelisis_pedido`
 
-Era la opción que se había anotado en V97. Habría pedido una columna `almacen` en `intelisis_pedido` y un filtro en cada
+Era la opción que se había anotado en V98. Habría pedido una columna `almacen` en `intelisis_pedido` y un filtro en cada
 lector de SICOMED (Almacén, Proveedores, sanciones). Con dos columnas en la bolsa, ningún lector existente cambia.
 **Límite:** esos pedidos no aparecen en «Pedidos del contrato» ni en sus medicinas; solo en los totales.
 
@@ -1398,18 +1400,18 @@ lector de SICOMED (Almacén, Proveedores, sanciones). Con dos columnas en la bol
 
 ---
 
-## V97: Contratos, consumo y condiciones de sanción (23/12/2026)
+## V98: Contratos, consumo y condiciones de sanción (23/12/2026)
 
 - **Módulo:** Contratos, con sus tres pantallas: Partidas de contrato, Contratos y Consumo de contratos. Por ahora
   solo para el rol Supervisión (`/api/supervision/contratos`); después se repartirán entre las áreas.
-- **Rama:** `feature/proveedores-sigepa`, la misma de V96.
+- **Rama:** `feature/proveedores-sigepa`, la misma de V97.
 - **Estado:** en el commit b6e560d, subido al repositorio de respaldo (`AbelSantJim/fusion-respaldo`). Sin aplicar en producción.
 - **Archivo:** `backend/src/main/resources/db/migration/V90__contratos_consumo_y_condiciones_sancion.sql`
-- **Primeras vistas en la base de SICOMED:** hasta V96 no había ninguna.
+- **Primeras vistas en la base de SICOMED:** hasta V97 no había ninguna.
 
 ### Tabla ampliada
 
-**`intelisis_contrato_partida`** (V96): se le agregan 2 columnas, las dos nulas.
+**`intelisis_contrato_partida`** (V97): se le agregan 2 columnas, las dos nulas.
 
 | Columna | Tipo | Origen en Intelisis | Para qué |
 |---|---|---|---|
@@ -1492,7 +1494,7 @@ versiona.
   los conserva, pero es la misma medicina.
 - SIGEPA trae contratos desde 2020; SICOMED solo desde el ejercicio anterior, como se decidió.
 
-**Diferencia pendiente de decidir** (resuelta en V98): el consumo de las partidas de almacén (claves 060) da 0 en SICOMED.
+**Diferencia pendiente de decidir** (resuelta en V99): el consumo de las partidas de almacén (claves 060) da 0 en SICOMED.
 
 - **Causa:** esos pedidos son del almacén 25401, y SICOMED solo copia los pedidos del almacén principal (25301).
 - **Pantallas:** no muestran esas partidas, porque SIGEPA tampoco las muestra (claves 060 y CUCOP 2540).
@@ -1523,7 +1525,7 @@ sanción). Se probó con el usuario supervision-abel:
 
 ---
 
-## V96: Proveedores, contratos y sanciones (23/12/2026)
+## V97: Proveedores, contratos y sanciones (23/12/2026)
 
 - **Módulo:** Proveedores, solo para el rol Supervisión (`/api/supervision/proveedores`).
 - **Rama:** `feature/proveedores-sigepa`, creada desde `updates`.
@@ -1643,6 +1645,6 @@ Compra Farm Pasivo, Gasto...) aplicados a un Pedido Proveedor. Es lo recibido de
 Las tablas de SIGEPA que guardan decisiones del personal todavía no existen en SICOMED. Mientras no existan, el
 cálculo usa los valores por omisión. Son estas, y se crearán cuando se integre su módulo:
 
-- ~~`contrato_condicion_sancion`: días máximos y % de pena por contrato.~~ Ya existe desde V97.
+- ~~`contrato_condicion_sancion`: días máximos y % de pena por contrato.~~ Ya existe desde V98.
 - `decision_orden_suministro`: cancelar o seguir esperando una orden.
 - `sancion_expediente`: los oficios.

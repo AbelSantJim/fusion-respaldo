@@ -14,7 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Partidas de contrato y Contratos (módulo de Contratos de SIGEPA, V97). Solo lee las copias de Intelisis: una bolsa es
+ * Partidas de contrato y Contratos (módulo de Contratos de SIGEPA, V98). Solo lee las copias de Intelisis: una bolsa es
  * una fila de v_contrato (Contrato Abierto, Plurianual, Ampliacion Contrato o Contrato) y sus renglones están en
  * v_contrato_partida. El consumo sale de la vista v_consumo_contrato_partida: pedido = renglones de pedidos no
  * cancelados ni sin afectar que apuntan a la bolsa; recibido = solo entradas concluidas (recepción confirmada).
@@ -41,7 +41,7 @@ public class ServicioPartidasContrato {
     /**
      * Una bolsa de un número de contrato con sus totales (encabezado del detalle de Contratos). importePedido e
      * importeRecibido incluyen lo de pedidos que no se copian renglón por renglón (otros almacenes o artículos que no
-     * son medicina, V98); esa parte va aparte en importePedidoOtros e importeRecibidoOtros.
+     * son medicina, V99); esa parte va aparte en importePedidoOtros e importeRecibidoOtros.
      */
     public record BolsaContrato(int id, String mov, String folio, Integer ejercicio, String noProcedimiento,
                                 String estatus, LocalDate fechaEmision, LocalDate vigenteA, String proveedorClave,
@@ -75,7 +75,7 @@ public class ServicioPartidasContrato {
                 WITH partidas AS (
                     SELECT b.contrato, cp.clave, cp.cucop, cp.descripcion, b.ejercicio, b.no_procedimiento, cp.minimo,
                            cp.maximo, pv.nombre AS proveedor, b.proveedor AS proveedor_clave, b.empresa, cp.costo,
-                           -- Más lo de pedidos que no se copian renglón por renglón (otros almacenes, material; V98).
+                           -- Más lo de pedidos que no se copian renglón por renglón (otros almacenes, material; V99).
                            ISNULL(v.pedido, 0) + ISNULL(cp.pedido_no_copiado, 0) AS pedido,
                            ISNULL(v.recibido, 0) + ISNULL(cp.recibido_no_copiado, 0) AS recibido,
                            CASE WHEN ISNULL(cp.maximo, 0) > 0

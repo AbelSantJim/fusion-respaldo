@@ -21,7 +21,7 @@ import com.example.backend.sanciones.service.ServicioSanciones;
 /**
  * Datos del pedido para el oficio de sanción (viene de SIGEPA). Lee las copias de Intelisis (v_pedido,
  * v_pedido_partida, intelisis_entrada_pedido), las decisiones de Farmacia y los textos oficio.* de
- * sancion_parametro (V100).
+ * sancion_parametro (V101).
  * <p>
  * Diferencia con SIGEPA: la copia de las entradas no dice a qué renglón del pedido se aplicó cada una, solo la clave.
  * Cada entrada se pone en el primer renglón del pedido con esa clave, igual que en el cálculo de sanciones.

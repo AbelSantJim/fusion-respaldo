@@ -7,7 +7,7 @@ import java.util.List;
 
 /**
  * Gestión (alta, cambio y baja) de pedidos, como en SIGEPA (PR #32). origen: 'ERP' = de Intelisis, solo lectura;
- * 'SISTEMA' = capturado en la plataforma (pedido_sistema, V102). Un pedido propio puede consumir medicinas de un contrato
+ * 'SISTEMA' = capturado en la plataforma (pedido_sistema, V103). Un pedido propio puede consumir medicinas de un contrato
  * de Intelisis o propio: solo se escribe el pedido, nunca el contrato.
  *
  * Diferencia con SIGEPA: el contrato viaja como clave (empresa|proveedor|número) y la medicina de la bolsa como

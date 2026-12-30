@@ -2,9 +2,9 @@
 -- Recursos Materiales, el acta circunstanciada de hechos y el oficio de entrega a Recursos Materiales. Ver
 -- docs/bitacora-fusion-bd.md. Compatible con SQL Server 2012.
 --
--- Solo agrega filas a sancion_parametro (V96): los textos que la plataforma sugiere y Farmacia ajusta antes de
+-- Solo agrega filas a sancion_parametro (V97): los textos que la plataforma sugiere y Farmacia ajusta antes de
 -- descargar. Las firmas son NOMBRE|renglón del cargo|renglón del cargo; en los demás, | separa renglones.
--- El número de oficio y el lugar se toman de oficio.prefijo y oficio.lugar (V100).
+-- El número de oficio y el lugar se toman de oficio.prefijo y oficio.lugar (V101).
 
 INSERT INTO sancion_parametro (clave, valor, descripcion) VALUES
     ('rescision_solicitud.asunto', 'Solicitud de rescisión de contrato', N'Asunto de la solicitud de rescisión'),
