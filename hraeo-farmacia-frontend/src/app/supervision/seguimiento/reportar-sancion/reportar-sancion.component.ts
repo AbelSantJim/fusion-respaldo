@@ -12,9 +12,9 @@ import { Expediente, TIPOS_OFICIO, TipoOficio } from '../seguimiento.models';
 import { dinero, fechaTexto, hoyIso, mensajeError } from '../seguimiento-utilidades';
 
 /**
- * Paso 1: Farmacia emite un oficio (número y fecha): el de pena, uno por orden de suministro (cuando llegó completa, o
- * cuando llegó en parte y ya pasó los días que se cobran), o el de deductiva del pedido (órdenes canceladas el día de
- * decisión). Crea el expediente de ese tipo y congela el cálculo por
+ * Paso 1: Farmacia emite un oficio (número y fecha): el de pena, uno por orden de suministro, de lo que llegó tarde
+ * (cuando la orden se cerró: llegó completa, se canceló o se acabó la prórroga), o el de deductiva del pedido (lo que
+ * faltaba de las órdenes decididas el día de decisión). Crea el expediente de ese tipo y congela el cálculo por
  * clave, que es lo que verá Recursos Materiales; el monto final lo decide RM después. El envío a RM es el paso 2.
  */
 @Component({

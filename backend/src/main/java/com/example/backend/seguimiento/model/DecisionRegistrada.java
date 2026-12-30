@@ -10,8 +10,11 @@ import java.time.LocalDateTime;
  * @param ordenSuministro '' si los renglones no la tienen capturada
  * @param diasSancion     días que se cobraban al decidir
  * @param bajaEn          cuándo dejó de estar vigente; null = vigente
- * @param expedienteId    oficio de deductiva que la incluye (solo CANCELAR); null si todavía no se emite
- * @param esperarHasta    con SANCIONAR, hasta qué fecha se esperaba (prórroga)
+ * @param expedienteId    oficio de deductiva que incluye lo que faltaba de la orden; null si todavía no se emite
+ * @param esperarHasta    con SANCIONAR, hasta qué fecha se esperaba (prórroga); en la cancelada por exceder la
+ *                        prórroga, el día en que terminó
+ * @param tipoCancelacion con CANCELAR: FARMACIA o EXCEDIO_PRORROGA («Excedió la prórroga de tiempo adicional», la
+ *                        registra la plataforma); null con SANCIONAR
  */
 public record DecisionRegistrada(
         String ordenSuministro,
@@ -24,5 +27,6 @@ public record DecisionRegistrada(
         LocalDateTime bajaEn,
         String bajaPor,
         Long expedienteId,
-        LocalDate esperarHasta
+        LocalDate esperarHasta,
+        String tipoCancelacion
 ) {}

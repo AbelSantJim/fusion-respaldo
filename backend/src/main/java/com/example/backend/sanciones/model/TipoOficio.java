@@ -3,10 +3,11 @@ package com.example.backend.sanciones.model;
 import com.example.backend.sanciones.excepcion.SolicitudInvalidaException;
 
 /**
- * Los dos oficios que Farmacia puede emitir por un pedido (28/12/2026). Cada uno abre su propio expediente.
- * ATRASO: la pena convencional de una orden de suministro (uno por orden); sale cuando la orden llega completa con atraso
- * o el día de decisión, se cancele o se espere. DEDUCTIVA: el 10% de lo que no llegó de las órdenes que Farmacia canceló
- * (uno por pedido, con las canceladas que todavía no salen en un oficio). Al cancelar se emiten los dos.
+ * Los dos oficios que Farmacia puede emitir por un pedido (28/12/2026, revisado el 30/12/2026). Cada uno abre su propio
+ * expediente. ATRASO: la pena convencional de una orden de suministro, solo de lo que llegó tarde (uno por orden); sale
+ * cuando la orden se cierra: llegó completa, se canceló o se acabó la prórroga. DEDUCTIVA: el 10% de lo que faltaba de
+ * las órdenes que Farmacia decidió (canceladas o con prórroga) el día de la decisión (uno por pedido, con las decididas
+ * que todavía no salen en un oficio). Si llegó tarde y en parte se emiten los dos; si no llegó nada, solo la deductiva.
  */
 public enum TipoOficio {
 

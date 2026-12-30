@@ -57,7 +57,7 @@ const pesos = (v: number | null | undefined): number | null => (v === null || v 
             <div class="tarjeta">
               <span class="etiqueta">Deducciones</span>
               <span class="valor">{{ dinero(s.totalDeduccion) }}</span>
-              <span class="nota">{{ s.porcentajeDeduccion }} % del total pedido si no se entregó nada</span>
+              <span class="nota">{{ s.porcentajeDeduccion }} % de lo que faltaba al decidir la orden (sin decisión: de lo que falta hoy)</span>
             </div>
           </div>
         }
@@ -105,7 +105,7 @@ const pesos = (v: number | null | undefined): number | null => (v === null || v 
           <div class="table-wrap">
             <table class="tabla-dias">
               <thead>
-                <tr><th>Día</th><th>Fecha</th><th class="number">Claves pend.</th><th class="number">Valor no entregado</th>
+                <tr><th>Día</th><th>Fecha</th><th class="number">Claves que llegaron tarde</th><th class="number">Valor que llegó tarde</th>
                   <th class="number">Pena {{ s.porcentajePena }} %</th><th class="number">Acumulado</th></tr>
               </thead>
               <tbody>
@@ -123,7 +123,7 @@ const pesos = (v: number | null | undefined): number | null => (v === null || v 
                     <tr class="fila-claves">
                       <td colspan="6">
                         <table>
-                          <thead><tr><th>Clave</th><th class="number">Pendiente</th><th class="number">Valor no entregado</th>
+                          <thead><tr><th>Clave</th><th class="number">Llegó tarde</th><th class="number">Valor que llegó tarde</th>
                             <th class="number">Pena ({{ s.porcentajePena }} % × valor)</th></tr></thead>
                           <tbody>
                             @for (c of d.claves; track c.clave) {
@@ -141,8 +141,8 @@ const pesos = (v: number | null | undefined): number | null => (v === null || v 
                 <td class="number"><strong>{{ dinero(s.totalPena) }}</strong></td></tr></tfoot>
             </table>
           </div>
-          <p class="hint">Lo pendiente de cada día es lo pedido (sin cancelado) menos lo recibido en entradas concluidas antes de ese
-            día; lo que llega un día de atraso se sanciona también ese día. Importes sin IVA, redondeados a centavos por clave y día.</p>
+          <p class="hint">La pena es solo de lo que llegó tarde: cada día de atraso cuenta lo que faltaba al empezar el día y llegó ese día o
+            después (lo que llega en la prórroga cuenta todos los días). Lo que nunca llega no lleva pena: lleva deductiva. Importes sin IVA, redondeados a centavos por clave y día.</p>
 
           <details class="exportar">
             <summary>Desglose diario por clave para exportar (Excel, PDF o CSV)</summary>
@@ -203,7 +203,7 @@ export class SancionesPedido {
       { id: 'habil', titulo: 'Hábil' },
       { id: 'clave', titulo: 'Clave' },
       { id: 'pendiente', titulo: 'Cantidad pendiente', numero: true },
-      { id: 'valor', titulo: 'Valor no entregado ($)', numero: true },
+      { id: 'valor', titulo: 'Valor que llegó tarde ($)', numero: true },
       { id: 'pena', titulo: `Pena convencional (${s?.porcentajePena ?? ''} %) ($)`, numero: true },
       { id: 'deduccion', titulo: `Deducción (${s?.porcentajeDeduccion ?? ''} %) ($)`, numero: true },
     ];

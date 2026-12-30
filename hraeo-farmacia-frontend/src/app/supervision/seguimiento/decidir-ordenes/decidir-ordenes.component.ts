@@ -4,7 +4,9 @@ import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Subscription, concatMap, from } from 'rxjs';
 import { SeguimientoService } from '../seguimiento.service';
-import { DecisionRegistrada, OrdenSancion, prorrogaVencida, situacionOrden } from '../seguimiento.models';
+import {
+  DIAS_PRORROGA_SUGERIDOS, DecisionRegistrada, OrdenSancion, TEXTO_EXCEDIO_PRORROGA, situacionOrden
+} from '../seguimiento.models';
 import { dinero, fechaTexto, mensajeError } from '../seguimiento-utilidades';
 import { CampoFechaComponent } from '../comun/campo-fecha/campo-fecha.component';
 
@@ -25,19 +27,20 @@ interface Eleccion {
   esperarHasta: string;
 }
 
-/** Atajos de la prórroga, en días desde hoy. */
-const ATAJOS = [7, 15, 30];
+/** Atajos de la prórroga, en días desde hoy (45 es la que se sugiere). */
+const ATAJOS = [15, 30, DIAS_PRORROGA_SUGERIDOS];
 /** Lo más que se puede esperar una orden (como en el backend). */
 const DIAS_MAXIMOS_PRORROGA = 365;
 
 /**
- * Modal «Decidir órdenes» (28/12/2026): las órdenes de suministro de un pedido que no llegaron completas al llegar su día
- * de decisión (o a las que se les venció la prórroga). Por cada una se elige:
- * - Cancelar: lo que falta ya no se recibe. Resultan dos oficios: el de pena de la orden y el de deductiva del pedido.
- * - Esperar hasta una fecha (prórroga): su oficio de pena sale ese día; si para esa fecha no llega completa, vuelve a
- *   decidirse. En el backend se guarda como SANCIONAR con esperarHasta.
- * Las que se dejan sin elegir siguen por decidir. Desde «Con prórroga» se cambia la fecha o se cancela; la decisión
- * anterior queda en el historial, que se muestra.
+ * Modal «Decidir órdenes» (28/12/2026, revisado el 30/12/2026): las órdenes de suministro de un pedido que no llegaron
+ * completas al llegar su día de decisión. Por cada una se elige:
+ * - Cancelar: lo que falta ya no se recibe.
+ * - Esperar hasta una fecha (prórroga): se proponen 45 días y Farmacia elige la fecha final. Si para esa fecha no llega
+ *   completa, se cancela sola («Excedió la prórroga de tiempo adicional»). En el backend es SANCIONAR con esperarHasta.
+ * En los dos casos lo que falta hoy va al oficio de deductiva del pedido; el de pena (solo de lo que llegó tarde, también
+ * en la prórroga) sale cuando la orden se cierra. Las que se dejan sin elegir siguen por decidir. Desde «Con prórroga» se
+ * cambia la fecha o se cancela; la decisión anterior queda en el historial, que se muestra.
  */
 @Component({
   selector: 'app-decidir-ordenes',
@@ -59,8 +62,8 @@ export class DecidirOrdenesComponent implements OnChanges, OnDestroy {
   readonly dinero = dinero;
   readonly fechaTexto = fechaTexto;
   readonly situacion = situacionOrden;
-  readonly vencida = prorrogaVencida;
   readonly atajos = ATAJOS;
+  readonly diasSugeridos = DIAS_PRORROGA_SUGERIDOS;
   /** Primer día que se puede elegir (mañana) y el último. */
   readonly minimo = dentroDe(1);
   readonly maximo = dentroDe(DIAS_MAXIMOS_PRORROGA);
@@ -109,6 +112,7 @@ export class DecidirOrdenesComponent implements OnChanges, OnDestroy {
   }
 
   etiquetaDecision(d: DecisionRegistrada): string {
+    if (d.decision === 'CANCELAR' && d.tipoCancelacion === 'EXCEDIO_PRORROGA') return `Cancelada: ${TEXTO_EXCEDIO_PRORROGA.toLowerCase()}`;
     return d.decision === 'CANCELAR' ? 'Cancelar'
       : d.esperarHasta ? `Esperar hasta el ${fechaTexto(d.esperarHasta)}` : 'Esperar';
   }
@@ -124,6 +128,8 @@ export class DecidirOrdenesComponent implements OnChanges, OnDestroy {
   /** Elegir una opción; volver a hacer clic en la elegida la quita (la orden sigue por decidir). */
   elegir(e: Eleccion, decision: Decision): void {
     e.decision = e.decision === decision && this.accion === 'DECIDIR' ? null : decision;
+    // Al esperar se proponen 45 días; Farmacia puede elegir otra fecha
+    if (e.decision === 'SANCIONAR' && !e.esperarHasta) e.esperarHasta = dentroDe(DIAS_PRORROGA_SUGERIDOS);
     this.error = null;
   }
 

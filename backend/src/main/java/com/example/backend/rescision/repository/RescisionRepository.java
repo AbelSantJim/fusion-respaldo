@@ -84,7 +84,7 @@ public class RescisionRepository {
 
     /**
      * Faltas que ya tienen su sanción emitida (expediente vigente, en cualquier etapa): oficio de pena de esa orden u
-     * oficio de cancelación que incluye la orden. Para el correo «Contratos y sus rescisiones» (17/12/2026): aunque una
+     * oficio de deductiva que incluye la orden (cancelada o con prórroga, 30/12/2026). Para el correo «Contratos y sus rescisiones» (17/12/2026): aunque una
      * orden amerite sanción, solo cuenta si ya se emitió.
      */
     private static final String FALTAS_SANCIONADAS = """
@@ -95,8 +95,7 @@ public class RescisionRepository {
                    OR EXISTS (SELECT 1 FROM decision_orden_suministro dc
                               JOIN sancion_expediente sx ON sx.id = dc.expediente_id AND sx.baja_en IS NULL
                               WHERE dc.pedido_compra_id = v.pedido_compra_id
-                                AND dc.orden_suministro = v.orden_suministro
-                                AND dc.decision = 'CANCELAR' AND dc.baja_en IS NULL)
+                                AND dc.orden_suministro = v.orden_suministro AND dc.baja_en IS NULL)
                 GROUP BY empresa, proveedor, contrato),""";
 
     private static final String FALTAS_TODAS = "FROM v_falta_orden_suministro GROUP BY empresa, proveedor, contrato),";

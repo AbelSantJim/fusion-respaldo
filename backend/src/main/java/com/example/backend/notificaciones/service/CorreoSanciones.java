@@ -335,7 +335,7 @@ final class CorreoSanciones {
         if (o.porDecidir()) {
             return e(texto) + "<br><span style=\"display:inline-block;margin-top:2px;padding:1px 6px;border-radius:8px;"
                     + "background:#fde2e2;color:#a01818;font-size:11px;font-weight:700;white-space:nowrap\">"
-                    + (o.prorrogaVencida() ? "Venció la prórroga: ¿cancelar o esperar?" : "Decidir: ¿cancelar o esperar?")
+                    + "Decidir: ¿cancelar o esperar?"
                     + "</span>";
         }
         if (o.enProrroga()) {

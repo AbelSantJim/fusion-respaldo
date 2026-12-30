@@ -33,7 +33,8 @@ public class DocumentosRescisionRepository {
     /**
      * Renglones de una orden de suministro del pedido (orden '' = sin orden capturada), en el orden de Intelisis. Lo
      * recibido cuenta como en las faltas: las entradas de la clave van al primer renglón del pedido con esa clave. En
-     * las órdenes que Farmacia canceló cuenta lo que se pidió, aunque Intelisis cancele después las cantidades.
+     * las órdenes que Farmacia ya decidió (canceladas o con prórroga) cuenta lo que se pidió, aunque Intelisis cancele
+     * después las cantidades.
      */
     public List<RenglonSolicitud> renglones(long pedidoId, String orden, LocalDate fechaLimite) {
         return db.sql("""
@@ -42,7 +43,7 @@ public class DocumentosRescisionRepository {
                                CASE WHEN EXISTS (SELECT 1 FROM decision_orden_suministro dc
                                                  WHERE dc.pedido_compra_id = pr.compra_id
                                                    AND dc.orden_suministro = ISNULL(LTRIM(RTRIM(pr.orden_suministro)), '')
-                                                   AND dc.decision = 'CANCELAR' AND dc.baja_en IS NULL)
+                                                   AND dc.baja_en IS NULL)
                                     THEN pr.cantidad ELSE pr.cantidad - ISNULL(pr.cancelada, 0) END AS cantidad,
                                ISNULL(pr.costo, 0) AS costo,
                                CASE WHEN pr.renglon = (SELECT MIN(z.renglon) FROM v_pedido_partida z

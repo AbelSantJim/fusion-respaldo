@@ -163,7 +163,7 @@ export class BandejaRmComponent implements OnInit, OnDestroy {
 
   /** La orden de suministro del oficio: deductiva = las canceladas; pena sin orden = todo el pedido. */
   orden(x: ExpedienteResumen): string {
-    return x.tipo === 'DEDUCTIVA' ? 'Las órdenes canceladas' : x.ordenSuministro || 'Todo el pedido';
+    return x.tipo === 'DEDUCTIVA' ? 'Lo que no llegó' : x.ordenSuministro || 'Todo el pedido';
   }
 
   private cargar(): void {

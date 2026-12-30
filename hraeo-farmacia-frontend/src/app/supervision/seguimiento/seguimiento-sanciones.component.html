@@ -72,7 +72,7 @@
         <thead>
           <tr>
             <th *ngIf="columnasPendientes.incluida('pedido')">Pedido</th>
-            <th *ngIf="columnasPendientes.incluida('tipo')" title="Oficio de pena (uno por orden de suministro) u oficio de deductiva (uno por pedido, con sus órdenes canceladas)">Oficio</th>
+            <th *ngIf="columnasPendientes.incluida('tipo')" title="Oficio de pena (uno por orden de suministro, de lo que llegó tarde) u oficio de deductiva (uno por pedido, de lo que no llegó)">Oficio</th>
             <th *ngIf="columnasPendientes.incluida('orden')">Orden de suministro</th>
             <th *ngIf="columnasPendientes.incluida('proveedor')">Proveedor</th>
             <th *ngIf="columnasPendientes.incluida('contrato')">Contrato</th>
@@ -106,7 +106,7 @@
               <span class="tipo-oficio" [class.deductiva]="p.tipo === 'DEDUCTIVA'">{{ tiposOficio[p.tipo] }}</span>
             </td>
             <td *ngIf="columnasPendientes.incluida('orden')" class="celda-orden">
-              <span *ngIf="p.tipo === 'DEDUCTIVA'" class="text-muted">Las canceladas</span>
+              <span *ngIf="p.tipo === 'DEDUCTIVA'" class="text-muted">Lo que no llegó</span>
               <ng-container *ngIf="p.tipo !== 'DEDUCTIVA'">{{ p.ordenSuministro || 'Sin orden' }}</ng-container>
             </td>
             <td *ngIf="columnasPendientes.incluida('proveedor')">{{ p.proveedor }}</td>
@@ -123,10 +123,10 @@
               </div>
             </td>
             <td *ngIf="columnasPendientes.incluida('situacion')">
-              <span [class.marca-incompleta]="p.estado === 'PRORROGA_VENCIDA'" [class.marca-prorroga]="p.estado === 'EN_PRORROGA'">
+              <span [class.marca-incompleta]="p.estado === 'EXCEDIO_PRORROGA'" [class.marca-prorroga]="p.estado === 'EN_PRORROGA'">
                 {{ estadoPedido[p.estado] }}</span>
               <div *ngIf="p.tipo === 'DEDUCTIVA'" class="mt-1 text-muted small">
-                {{ p.ordenesCanceladas }} {{ p.ordenesCanceladas === 1 ? 'orden cancelada' : 'órdenes canceladas' }}
+                <ng-container *ngIf="p.ordenesCanceladas">{{ p.ordenesCanceladas }} {{ p.ordenesCanceladas === 1 ? 'cancelada' : 'canceladas' }}</ng-container><ng-container *ngIf="p.ordenesCanceladas && p.ordenesEnProrroga"> · </ng-container><ng-container *ngIf="p.ordenesEnProrroga">{{ p.ordenesEnProrroga }} con prórroga</ng-container>
               </div>
             </td>
             <td *ngIf="columnasPendientes.incluida('dias')" class="text-end text-nowrap">
@@ -147,7 +147,7 @@
               <!-- Solo en Oficios por emitir: en Acumulando pena todavía no hay oficio -->
               <ng-container *ngIf="vista === 'POR_EMITIR'">
                 <button type="button" class="btn-toolbar btn-chico btn-oficio" [class.deductiva]="p.tipo === 'DEDUCTIVA'" (click)="abrirOficio(p)"
-                        [title]="'1. Descarga el oficio ' + (p.tipo === 'DEDUCTIVA' ? 'de deductiva (10% de lo que no llegó de las órdenes canceladas)' : 'de pena convencional por atraso') + ' en Word y revísalo'">
+                        [title]="'1. Descarga el oficio ' + (p.tipo === 'DEDUCTIVA' ? 'de deductiva (10% de lo que no llegó de las órdenes decididas)' : 'de pena convencional por atraso') + ' en Word y revísalo'">
                   <span>{{ p.tipo === 'DEDUCTIVA' ? 'Oficio de deductiva' : 'Oficio de pena' }}</span>
                 </button>
                 <button type="button" class="btn-toolbar btn-chico" (click)="abrirReporte(p)" title="2. Ya firmado, registra su número y fecha">
@@ -162,7 +162,7 @@
                       [porPagina]="porPagina" (paginaChange)="cambiarPagina($event)" (porPaginaChange)="cambiarPorPagina($event)" />
     </div>
 
-    <!-- Órdenes de suministro por decidir (día de decisión o prórroga vencida) o con prórroga -->
+    <!-- Órdenes de suministro por decidir (día de decisión) o con prórroga -->
     <app-ordenes-por-decidir *ngIf="vista === 'POR_DECIDIR'" modo="POR_DECIDIR" [busqueda]="busqueda" [pedidos]="pedidosLiga" (decidido)="ordenDecidida($event)"
                              (verPedido)="verPedido($event)" />
     <app-ordenes-por-decidir *ngIf="vista === 'PRORROGA'" modo="PRORROGA" [busqueda]="busqueda" [pedidos]="pedidosLiga" (decidido)="ordenDecidida($event)"

@@ -43,7 +43,7 @@ export class SeguimientoService {
     return this.http.get<SancionPendiente[]>(`${this.apiUrl}/pendientes`, { headers: this.headers });
   }
 
-  /** Órdenes en su día de decisión sin llegar completas (o con la prórroga vencida): Farmacia decide. */
+  /** Órdenes en su día de decisión sin llegar completas y sin decisión: Farmacia decide. */
   getOrdenesPorDecidir(): Observable<OrdenSancion[]> {
     return this.http.get<OrdenSancion[]>(`${this.apiUrl}/ordenes-por-decidir`, { headers: this.headers });
   }

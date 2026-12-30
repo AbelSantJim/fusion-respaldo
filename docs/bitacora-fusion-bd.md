@@ -24,6 +24,185 @@ componentes compartidos) que hace la fusión aunque no toquen la base, para revi
 
 ---
 
+## V106: deductiva también con prórroga, pena solo de lo que llegó tarde y prórroga excedida (30/12/2026)
+
+- **Migración:** `V106__deductiva_con_prorroga_y_prorroga_excedida.sql`. Sigue a V105.
+- **Aviso de numeración:** la rama `updates` de SICOMED agregó el 29/12/2026 su propia
+  `V96__respuesta_conteo_responsable.sql` (commit `91ac7b9`). Choca con nuestra V96. Hay que renumerar nuestro bloque
+  (V96–V106 → V97–V107) antes de instalarlo en un servidor que vaya a recibir `updates`; ver «Renumeración» abajo.
+- **Módulo:** Seguimiento de sanciones (SIGEPA), con efecto en Pedidos, Proveedores y Rescisión de contratos.
+- **Rama:** `feature/proveedores-sigepa`. **Estado:** local, con commit y sin subir.
+- **Por qué:** reglas que el usuario confirmó el 30/12/2026:
+  1. **Pena convencional = atraso**, solo de lo que llegó tarde. Lo que nunca llega no lleva pena.
+  2. **Deductiva = lo que no llegó**, el 10%. Se cobra de toda orden que Farmacia decide, **se cancele o se le dé
+     prórroga**, sobre lo que faltaba el día de la decisión. Sirve para presionar al proveedor.
+     - Tarde y en parte: pena de lo que llegó tarde y deductiva de lo que no llegó.
+     - No llegó nada: solo deductiva.
+  3. **Prórroga:** se proponen 45 días; la fecha final la elige el personal. Lo que llega en la prórroga lleva pena.
+  4. **Si la prórroga se acaba** sin que la orden llegue completa, la orden se cancela con la categoría nueva
+     **«Excedió la prórroga de tiempo adicional»**. Antes volvía a «¿Cancelar o esperar?».
+  - «Llegó mal» (producto defectuoso o equivocado) se dejó fuera, por decisión del usuario.
+- **Tablas nuevas:** ninguna. Se amplía `decision_orden_suministro` y se rehace la vista `v_falta_orden_suministro`.
+
+### `decision_orden_suministro` (ampliada)
+
+- **Columna nueva `tipo_cancelacion VARCHAR(20) NULL`:** con `CANCELAR`, quién la canceló:
+  - `FARMACIA`: la decidió Farmacia;
+  - `EXCEDIO_PRORROGA`: se acabó la prórroga sin que llegara completa (la registra la plataforma).
+  - Con `SANCIONAR` va en `NULL`.
+  - Datos existentes: las `CANCELAR` anteriores quedan como `FARMACIA`.
+- **Restricción nueva:** `CK_dos_tipo_cancelacion`:
+  `(decision = 'CANCELAR' AND tipo_cancelacion IN ('FARMACIA', 'EXCEDIO_PRORROGA')) OR (decision = 'SANCIONAR' AND tipo_cancelacion IS NULL)`.
+- **Columna nueva `fecha_primera_decision DATE NOT NULL`:** el día en que se decidió la orden por primera vez. Cada
+  decisión nueva de la misma orden (cambio de fecha, cancelación desde la prórroga o cancelación por exceder la
+  prórroga) lo **hereda** de la anterior. La deductiva sale de lo que faltaba ese día, aunque después se cambie la
+  decisión.
+  - Datos existentes: el `MIN(fecha_decision)` de las decisiones de esa orden registradas hasta ella.
+- **`registrado_por` admite `NULL`:** la cancelación por exceder la prórroga la registra la plataforma, sin usuario.
+  - Para cambiar la nulabilidad se borró y se volvió a crear `FK_dos_registrado_por → usuario.id`, con el mismo nombre
+    y la misma columna.
+  - `baja_por` ya admitía `NULL`; con `NULL` y `baja_en` lleno, la baja la hizo la plataforma.
+- **`expediente_id` (sin cambio de esquema; cambia qué guarda):** ahora también lo llevan las decisiones `SANCIONAR`,
+  porque su deductiva sale el día de la decisión.
+  - Al cambiar la fecha o cancelar desde la prórroga, la decisión nueva **hereda** `expediente_id` de la anterior, para
+    que la deductiva no se cobre dos veces.
+  - `ligarDeductivas` liga toda decisión vigente sin oficio, no solo las `CANCELAR`.
+- **`esperar_hasta` (sin cambio de esquema):** en la cancelación `EXCEDIO_PRORROGA` guarda el último día de la
+  prórroga. `CK_dos_esperar` lo permite, porque solo exige la fecha en `SANCIONAR`.
+- **Datos existentes:** las esperas anteriores a V104 tenían `esperar_hasta = fecha_decision`, o sea, sin prórroga real.
+  Se dan de baja (`baja_en`) para que Farmacia las vuelva a decidir. Con la regla nueva se habrían cancelado solas.
+- **Sin cambios:**
+  - llave primaria (`id`);
+  - llaves foráneas `expediente_id → sancion_expediente.id` y `baja_por → usuario.id`;
+  - índice único filtrado `UQ_dos_orden_activa` (una decisión vigente por pedido y orden);
+  - `CK_dos_decision`, `CK_dos_dias` y `CK_dos_esperar`.
+- **Índices nuevos:** ninguno. La tabla tiene una fila por orden decidida.
+
+### `v_falta_orden_suministro` (vista rehecha con `ALTER VIEW`)
+
+- Faltas por orden de suministro que usa Rescisión de contratos. Mismas columnas que en V102.
+- Cambios:
+  - en toda orden **decidida** (cancelada o con prórroga) cuenta lo que se pidió, aunque el ERP cancele después
+    cantidades. Antes, solo en las canceladas;
+  - `cancelada` sigue siendo 1 solo con `CANCELAR` (incluye `EXCEDIO_PRORROGA`);
+  - de una orden **cerrada** solo cuentan las entradas hasta el cierre: el día de la cancelación, o el último día de la
+    prórroga si se acabó;
+  - un pedido `CANCELADO` en el ERP sigue contando si Farmacia decidió alguna de sus órdenes. Antes, solo si canceló
+    alguna.
+
+### Sin cambios en otras tablas
+
+- `sancion_expediente`, `sancion_expediente_clave` y `sancion_evento` guardan lo mismo. Lo que cambia es qué monto
+  calcula la plataforma al emitir cada oficio:
+  - **Oficio de pena (`ATRASO`):** solo lo que llegó tarde. Ya no lleva renglones «SIN ENTREGA» en el Word. Sale
+    cuando la orden se **cierra**: llegó completa, se canceló o se acabó la prórroga. Mientras tiene prórroga se
+    espera, porque lo que llegue en ella también lleva pena. Si nada llegó tarde, no hay oficio de pena.
+  - **Oficio de deductiva (`DEDUCTIVA`):** uno por pedido, con las órdenes **decididas** (canceladas o con prórroga)
+    que todavía no salen en otro. La base es (pedido − recibido hasta la primera decisión) × costo.
+- `sancion_parametro`: sin cambios. Los 45 días sugeridos son una constante de la pantalla, no un parámetro.
+
+### De dónde salen los datos y quién los usa
+
+- **Origen:**
+  - Lo recibido sale de `intelisis_entrada_pedido.cantidad` y `fecha_emision` (entradas de compra del ERP). La fecha
+    decide si llegó tarde y si llegó antes del cierre.
+  - Lo pedido y el costo salen de `v_pedido_partida.cantidad` y `costo`.
+  - `esperar_hasta` lo captura Farmacia. La pantalla propone hoy + 45 días y tiene atajos de +15, +30 y +45.
+- **Escritura:**
+  - Farmacia, con `SeguimientoRepository.insertarDecision` y `darDeBajaEspera`. La decisión nueva hereda
+    `fecha_primera_decision` y `expediente_id`.
+  - **Tarea nueva `CancelacionProrrogas`:** corre al arrancar y cada hora, en el minuto 5 (propiedad
+    `sanciones.prorrogas.cron`). Da de baja la espera y registra `CANCELAR` / `EXCEDIO_PRORROGA` con:
+    - `fecha_decision` = día siguiente al fin de la prórroga;
+    - `esperar_hasta` = último día de la prórroga;
+    - `registrado_por` = `NULL`;
+    - comentario «Excedió la prórroga de tiempo adicional (se esperaba hasta el …)».
+  - **Margen antes de darla por excedida** (`ServicioSanciones.DIAS_MARGEN_PRORROGA` = 1 y `corteProrrogas`):
+    - la orden no se da por excedida hasta que pasa un día después del último día de la prórroga y se lee Intelisis
+      después: hace falta una fila `OK` en `intelisis_sincronizacion` que empiece terminado ese día;
+    - así, si Almacén captura al día siguiente lo que llegó el último día, o una sincronización falla, la orden no
+      queda marcada como excedida cuando sí llegó a tiempo;
+    - en el día de margen la orden sigue «Con prórroga»: se puede ampliar o cancelar, y su oficio de pena no está
+      listo. Lo que llega después del último día de la prórroga ya no cuenta, como antes;
+    - sin ninguna sincronización correcta, ninguna prórroga se da por excedida.
+  - Desde ese corte, y antes de que corra la tarea, `ServicioSanciones` ya trata la orden como cancelada.
+- **Lectura:**
+  - `ServicioSanciones`: une la decisión vigente de cualquier tipo (`JOIN_DECISION`, antes solo `CANCELAR`) y quita
+    las entradas posteriores al cierre (`cierre()`);
+  - `OficioRepository.renglones` (Word);
+  - `SeguimientoRepository.decisiones` (historial: «Plataforma (automático)» cuando `registrado_por` es `NULL`);
+  - `RescisionRepository` (`FALTAS_SANCIONADAS` acepta la deductiva ligada a una decisión `SANCIONAR`) y
+    `DocumentosRescisionRepository`;
+  - `BitacoraSigepa`: «Orden de suministro: excedió la prórroga de tiempo adicional (cancelada)»;
+  - el correo de sanciones: ya no existe «venció la prórroga: ¿cancelar o esperar?».
+
+### Código de SICOMED que se adaptó
+
+- Solo código del módulo de SIGEPA. No se tocó nada central de SICOMED: la tarea nueva usa el `@EnableScheduling` que
+  ya existía.
+- **Backend:**
+  - `CalculadoraSanciones`: la pena de cada día es de lo que faltaba al empezar el día **y llegó** ese día o después.
+    La deducción es de lo que faltaba el día de la primera decisión; sin decisión, de lo que falta hoy (estimado).
+  - `OrdenSancion`: `tipoCancelacion`, `excedioProrroga()` y `cerrada()`. `porDecidir()` ya no incluye las prórrogas
+    vencidas. `ameritaOficioDePena()` pide pena > 0 y la orden cerrada.
+  - `ServicioSanciones`, `SeguimientoService` (decidir, emitir oficio y `cancelarProrrogasExcedidas`),
+    `OficioSancionService`, `CancelacionProrrogas` (nuevo).
+- **Frontend (Seguimiento de sanciones):**
+  - el modal de decisión propone 45 días al elegir «Esperar hasta…» y explica qué oficio sale;
+  - se quitaron las marcas de «Prórroga vencida»;
+  - la categoría «Excedió la prórroga de tiempo adicional» sale en los oficios por emitir y en el historial;
+  - la deductiva se lee «Lo que no llegó», con cuántas órdenes están canceladas y cuántas con prórroga;
+  - ayuda de las etapas con los caminos nuevos;
+  - en Pedidos, el desglose por día dice «Valor que llegó tarde».
+
+### Cómo se comprobó
+
+- `./mvnw compile` sin errores; `ng build --configuration sigepa` sin errores.
+- `./mvnw test` completo: 354 pruebas, 0 fallas. Las de unidad (sanciones, usuarios, seguridad) pasan. Los 40
+  errores son de las pruebas de integración que levantan el contexto contra `localhost\sqlexpress` y no se conectan
+  (el SQL Server Browser no responde en el puerto 1434). Es del entorno, no de este cambio.
+- `CalculadoraSancionesTest`: 11/11, con casos nuevos:
+  - si no llega nada, solo hay deductiva;
+  - tarde y en parte: pena de lo que llegó tarde (37.50) y deductiva de lo que no llegó (50);
+  - lo que llega en la prórroga lleva pena por todos los días y la deductiva no cambia;
+  - sin decisión, la deducción se estima con lo que falta hoy.
+- V106 se aplicó a la base local (`flyway_schema_history` en 106). Rellenó `tipo_cancelacion` y
+  `fecha_primera_decision` de las 4 decisiones que había.
+- Flujo por el API contra la base local (script de prueba, 0 fallas):
+  - **No llegó nada y se cancela:** no hay oficio de pena; emitirlo responde 409 «No llegó nada con atraso». La
+    deductiva está lista y es el 10% de todo (15,403.00).
+  - **Tarde y en parte, y se cancela:**
+    - oficio de pena listo (49.92), con solo las entradas tardías en el Word;
+    - deductiva = 10% de lo que no llegó (164.67), igual al Word (1,646.70 de importe).
+  - **No llegó nada y se da prórroga de 45 días:**
+    - la deductiva está lista de inmediato (6,536.70) y se emite;
+    - el oficio de pena espera (`EN_PRORROGA`, emitirlo responde 409);
+    - al cambiar la fecha, la decisión nueva conserva `expediente_id` y `fecha_primera_decision`, y la deductiva no se
+      repite.
+  - **Se acaba la prórroga** (`esperar_hasta` movida a ayer, con una entrada de prueba hace 2 días y otra hoy):
+    - la orden sale de «Con prórroga» y de «¿Cancelar o esperar?»;
+    - su oficio de pena queda listo (`EXCEDIO_PRORROGA`) con la pena de lo que llegó en la prórroga por los 4 días
+      (3,228.00). La entrada de hoy, posterior al cierre, no cuenta;
+    - volver a esperarla responde 409.
+  - **Al reiniciar el backend**, `CancelacionProrrogas` registró 1 cancelación:
+    - `CANCELAR` / `EXCEDIO_PRORROGA`, `registrado_por` en `NULL`, `esperar_hasta` = ayer;
+    - conserva el oficio de deductiva y la primera decisión;
+    - el historial dice «Plataforma (automático)»;
+    - el oficio de pena se emitió (3,228.00) y no salió otra deductiva.
+  - `v_falta_orden_suministro` sigue dando 931 faltas, igual que antes.
+  - Estas pruebas se hicieron antes de agregar el margen; con el margen, el fin de prórroga se probó aparte (abajo).
+- **Margen de la prórroga** (script de prueba, 0 fallas; la última sincronización local correcta era del 23/12):
+  - dos órdenes sin entrega con prórroga: X vencida ayer (día de margen) e Y vencida hace 5 días;
+  - con la sincronización vieja, las dos siguen «Con prórroga» e Y todavía se puede ampliar;
+  - con una sincronización `OK` de hoy (fila de prueba), Y queda excedida (ampliarla responde 409; no lleva oficio
+    de pena porque no llegó nada) y X sigue «Con prórroga»;
+  - al reiniciar, `CancelacionProrrogas` registró solo Y (`CANCELAR` / `EXCEDIO_PRORROGA`, `registrado_por` en
+    `NULL`); X siguió esperada.
+- Al terminar se borraron las decisiones, expedientes, eventos, claves, entradas de prueba y la sincronización de
+  prueba. La base volvió a 2 expedientes y 4 decisiones.
+
+---
+
 ## Sin migración: la sanción sin pagar queda como obligación pendiente (29/12/2026)
 
 - **Módulo:** Seguimiento de sanciones (paso 6, Recursos Financieros), bandejas de Recursos Materiales y Recursos

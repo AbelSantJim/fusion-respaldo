@@ -31,9 +31,18 @@ public class OficioRepository {
 
     public record PedidoOficio(long id, String folio, String proveedor, String contrato, LocalDate fechaEntrega) {}
 
-    /** Renglón del pedido con sus entradas CONCLUIDAS. cantidad ya descuenta lo cancelado. */
+    /**
+     * Renglón del pedido con sus entradas CONCLUIDAS (de una orden cerrada, solo las que llegaron hasta el cierre).
+     * cantidad ya descuenta lo cancelado en Intelisis, salvo en las órdenes decididas. decididaEl: día de la primera
+     * decisión de su orden (lo que faltaba ese día lleva deductiva); null si nadie la ha decidido.
+     */
     public record RenglonPedido(long id, String clave, String descripcion, String ordenSuministro, BigDecimal cantidad,
-                                BigDecimal costo, List<EntradaRenglon> entradas) {}
+                                BigDecimal costo, List<EntradaRenglon> entradas, LocalDate decididaEl) {
+        public RenglonPedido(long id, String clave, String descripcion, String ordenSuministro, BigDecimal cantidad,
+                             BigDecimal costo, List<EntradaRenglon> entradas) {
+            this(id, clave, descripcion, ordenSuministro, cantidad, costo, entradas, null);
+        }
+    }
 
     /** fecha null si la entrada no la tiene capturada. */
     public record EntradaRenglon(LocalDate fecha, BigDecimal cantidad, String factura, String movimiento) {}
@@ -74,10 +83,11 @@ public class OficioRepository {
 
     /**
      * Renglones del pedido en el orden de Intelisis, cada uno con sus entradas en orden de llegada. ATRASO: todos (la
-     * pena también se cobra de las órdenes que Farmacia canceló); DEDUCTIVA: solo los de órdenes canceladas, los del
-     * oficio de ese expediente o, sin expediente, los que todavía no salen en un oficio de deductiva. ordenSuministro: en
-     * el de pena, solo los renglones de esa orden ('' = sin orden capturada); null = todos. En las órdenes canceladas
-     * cuenta lo que se pidió, aunque Intelisis cancele después las cantidades.
+     * pena también se cobra de las órdenes que Farmacia canceló); DEDUCTIVA: solo los de órdenes decididas (canceladas o
+     * con prórroga), los del oficio de ese expediente o, sin expediente, los que todavía no salen en un oficio de
+     * deductiva. ordenSuministro: en el de pena, solo los renglones de esa orden ('' = sin orden capturada); null =
+     * todos. En las órdenes decididas cuenta lo que se pidió, aunque Intelisis cancele después las cantidades; de las
+     * cerradas (canceladas o con la prórroga acabada) solo van las entradas que llegaron hasta el cierre.
      */
     public List<RenglonPedido> renglones(long pedidoId, TipoOficio tipo, Long expedienteId, String ordenSuministro) {
         // Entradas por clave; van al primer renglón del pedido con esa clave
@@ -105,23 +115,25 @@ public class OficioRepository {
                 });
 
         String orden = "ISNULL(LTRIM(RTRIM(pr.orden_suministro)), '')";
-        String cancelada = """
-                EXISTS (SELECT 1 FROM decision_orden_suministro dc
-                        WHERE dc.pedido_compra_id = pr.compra_id AND dc.orden_suministro = %s
-                          AND dc.decision = 'CANCELAR' AND dc.baja_en IS NULL%s)""";
+        // Decisión vigente de la orden del renglón (a lo más una: índice único filtrado)
+        String decision = """
+                LEFT JOIN decision_orden_suministro dc ON dc.pedido_compra_id = pr.compra_id
+                     AND dc.orden_suministro = %s AND dc.baja_en IS NULL""".formatted(orden);
         String deductiva = expedienteId != null ? " AND dc.expediente_id = :expediente"
                 : " AND NOT EXISTS (SELECT 1 FROM sancion_expediente sx WHERE sx.id = dc.expediente_id"
                         + " AND sx.baja_en IS NULL)";
+        LocalDate hoy = LocalDate.now();
         Map<Long, RenglonPedido> renglones = new LinkedHashMap<>();
         db.sql("""
                         SELECT pr.renglon, pr.clave, pr.descripcion, pr.orden_suministro,
-                               CASE WHEN %s THEN pr.cantidad ELSE pr.cantidad - pr.cancelada END AS cantidad,
-                               ISNULL(pr.costo, 0) AS costo
+                               CASE WHEN dc.id IS NOT NULL THEN pr.cantidad ELSE pr.cantidad - pr.cancelada END AS cantidad,
+                               ISNULL(pr.costo, 0) AS costo, dc.decision, dc.fecha_decision, dc.esperar_hasta,
+                               dc.tipo_cancelacion, dc.fecha_primera_decision
                         FROM v_pedido_partida pr
+                        %s
                         WHERE pr.compra_id = :pedidoId%s%s
-                        ORDER BY pr.renglon""".formatted(
-                        cancelada.formatted(orden, ""),
-                        tipo == TipoOficio.DEDUCTIVA ? " AND " + cancelada.formatted(orden, deductiva) : "",
+                        ORDER BY pr.renglon""".formatted(decision,
+                        tipo == TipoOficio.DEDUCTIVA ? " AND dc.id IS NOT NULL" + deductiva : "",
                         ordenSuministro == null ? "" : " AND " + orden + " = :orden"))
                 .param("pedidoId", pedidoId)
                 .param("orden", ordenSuministro)
@@ -131,9 +143,14 @@ public class OficioRepository {
                     String clave = rs.getString("clave");
                     List<EntradaRenglon> suyas = Long.valueOf(renglon).equals(primerRenglon.get(clave))
                             ? entradas.getOrDefault(clave, List.of()) : List.of();
+                    LocalDate cierre = ServicioSanciones.cierre(rs.getString("decision"), fecha(rs, "fecha_decision"),
+                            fecha(rs, "esperar_hasta"), rs.getString("tipo_cancelacion"), hoy);
+                    if (cierre != null) {
+                        suyas = suyas.stream().filter(e -> e.fecha() == null || !e.fecha().isAfter(cierre)).toList();
+                    }
                     renglones.put(renglon, new RenglonPedido(renglon, clave, rs.getString("descripcion"),
                             rs.getString("orden_suministro"), cero(rs.getBigDecimal("cantidad")),
-                            cero(rs.getBigDecimal("costo")), suyas));
+                            cero(rs.getBigDecimal("costo")), suyas, fecha(rs, "fecha_primera_decision")));
                 });
         return List.copyOf(renglones.values());
     }

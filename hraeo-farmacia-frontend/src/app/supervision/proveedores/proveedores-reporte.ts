@@ -86,7 +86,7 @@ const pesos = (v: number | null | undefined): number | null => (v === null || v 
 
         <h3>Pedidos con sanción</h3>
         <p class="hint">La pena corre por día desde la <span class="ayuda-hover" [title]="ayudaFechaLimite">fecha límite</span>
-          hasta los días máximos (4 por omisión); la deducción es por clave de la que no se entregó nada.</p>
+          hasta los días máximos (4 por omisión); la pena es solo de lo que llegó tarde y la deducción, de lo que no llegó.</p>
         <app-tabla-reporte id="proveedor-sanciones" [titulo]="'Sanciones de ' + (elegido()!.nombre || elegido()!.clave)"
           [columnas]="columnasSanciones" [filas]="sanciones()"
           [vacio]="cargandoDetalle() ? 'Cargando…' : 'Este proveedor no tiene pedidos con sanción.'" />

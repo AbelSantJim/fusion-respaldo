@@ -352,20 +352,43 @@ public class SeguimientoRepository {
     }
 
     /**
-     * Decisión del día de decisión de una orden de suministro, con los plazos y el cálculo congelados. esperarHasta: con
-     * SANCIONAR, hasta qué fecha se espera (prórroga, V104); null con CANCELAR. El índice único filtrado impide dos
-     * decisiones vigentes para la misma orden del mismo pedido.
+     * La decisión vigente de una orden: la decisión, el día de la primera decisión de la orden y el oficio de deductiva
+     * en que ya salió lo que faltaba (null si todavía no).
      */
-    public void insertarDecision(OrdenSancion o, String decision, LocalDate esperarHasta, BigDecimal pena,
-                                 String comentario, long por) {
+    public record DecisionVigente(String decision, LocalDate primeraDecision, Long expedienteId) {}
+
+    public Optional<DecisionVigente> decisionVigente(long pedidoId, String ordenSuministro) {
+        return db.sql("""
+                        SELECT decision, fecha_primera_decision, expediente_id FROM decision_orden_suministro
+                        WHERE pedido_compra_id = :pedido AND orden_suministro = :orden AND baja_en IS NULL""")
+                .param("pedido", pedidoId).param("orden", ordenSuministro)
+                .query((rs, n) -> new DecisionVigente(rs.getString("decision"),
+                        rs.getDate("fecha_primera_decision").toLocalDate(), rs.getObject("expediente_id", Long.class)))
+                .optional();
+    }
+
+    /**
+     * Decisión de una orden de suministro, con los plazos y el cálculo congelados. esperarHasta: con SANCIONAR, hasta qué
+     * fecha se espera (prórroga, V104); en la cancelada por exceder la prórroga, el día en que terminó. tipoCancelacion:
+     * con CANCELAR, FARMACIA o EXCEDIO_PRORROGA (V106). primeraDecision: el día en que se decidió la orden por primera vez
+     * (de ahí sale la deductiva); expedienteId: el oficio de deductiva en que ya salió. por: null = la plataforma. El
+     * índice único filtrado impide dos decisiones vigentes para la misma orden del mismo pedido.
+     */
+    public void insertarDecision(OrdenSancion o, String decision, LocalDate fecha, LocalDate esperarHasta,
+                                 String tipoCancelacion, BigDecimal pena, String comentario, Long por,
+                                 LocalDate primeraDecision, Long expedienteId) {
         db.sql("""
                         INSERT INTO decision_orden_suministro (pedido_compra_id, orden_suministro, decision, fecha_decision,
                             fecha_requerida, limite_natural, limite_erp, dias_sancion, pena_calculada, comentario,
-                            esperar_hasta, registrado_por)
-                        VALUES (:pedido, :orden, :decision, CAST(SYSDATETIME() AS date), :requerida, :natural, :erp,
-                                :dias, :pena, :comentario, :hasta, :por)""")
+                            esperar_hasta, tipo_cancelacion, fecha_primera_decision, expediente_id, registrado_por)
+                        VALUES (:pedido, :orden, :decision, :fecha, :requerida, :natural, :erp, :dias, :pena, :comentario,
+                                :hasta, :tipo, :primera, :expediente, :por)""")
                 .param("pedido", o.pedidoId()).param("orden", o.ordenSuministro()).param("decision", decision)
+                .param("fecha", Date.valueOf(fecha))
                 .param("hasta", esperarHasta == null ? null : Date.valueOf(esperarHasta))
+                .param("tipo", tipoCancelacion)
+                .param("primera", Date.valueOf(primeraDecision))
+                .param("expediente", expedienteId)
                 .param("requerida", o.fechaRequerida() == null ? Date.valueOf(o.limiteNatural().minusDays(15))
                         : Date.valueOf(o.fechaRequerida()))
                 .param("natural", Date.valueOf(o.limiteNatural()))
@@ -377,9 +400,9 @@ public class SeguimientoRepository {
 
     /**
      * Da de baja la decisión de esperar vigente de la orden (para registrar después la de cancelar o una nueva fecha).
-     * Devuelve false si ya no estaba vigente (alguien más la cambió).
+     * Devuelve false si ya no estaba vigente (alguien más la cambió). por: null = la plataforma.
      */
-    public boolean darDeBajaEspera(long pedidoId, String ordenSuministro, long por) {
+    public boolean darDeBajaEspera(long pedidoId, String ordenSuministro, Long por) {
         return db.sql("""
                         UPDATE decision_orden_suministro SET baja_en = SYSDATETIME(), baja_por = :por
                         WHERE pedido_compra_id = :pedido AND orden_suministro = :orden AND decision = 'SANCIONAR'
@@ -388,25 +411,34 @@ public class SeguimientoRepository {
                 .update() == 1;
     }
 
-    /** Liga al expediente de deductiva recién creado las órdenes canceladas del pedido que no tenían oficio. */
+    /**
+     * Liga al expediente de deductiva recién creado las órdenes decididas del pedido (canceladas o con prórroga) que no
+     * tenían oficio.
+     */
     public int ligarDeductivas(long pedidoId, long expedienteId) {
         return db.sql("""
                         UPDATE dc SET expediente_id = :expediente
                         FROM decision_orden_suministro dc
                         LEFT JOIN sancion_expediente sx ON sx.id = dc.expediente_id AND sx.baja_en IS NULL
-                        WHERE dc.pedido_compra_id = :pedido AND dc.decision = 'CANCELAR' AND dc.baja_en IS NULL
-                          AND sx.id IS NULL""")
+                        WHERE dc.pedido_compra_id = :pedido AND dc.baja_en IS NULL AND sx.id IS NULL""")
                 .param("pedido", pedidoId).param("expediente", expedienteId)
                 .update();
     }
 
-    /** Todas las decisiones de las órdenes del pedido, vigentes y dadas de baja, de la más antigua a la más reciente. */
+    /**
+     * Todas las decisiones de las órdenes del pedido, vigentes y dadas de baja, de la más antigua a la más reciente. Las
+     * que registró la plataforma (cancelación por exceder la prórroga) dicen «Plataforma (automático)».
+     */
     public List<DecisionRegistrada> decisiones(long pedidoId) {
         return db.sql("""
                         SELECT d.orden_suministro, d.decision, d.fecha_decision, d.dias_sancion, d.comentario,
-                               d.esperar_hasta,
-                               ur.nombre_completo AS registrado_por, d.registrado_en, d.baja_en,
-                               ub.nombre_completo AS baja_por, d.expediente_id
+                               d.esperar_hasta, d.tipo_cancelacion,
+                               CASE WHEN d.registrado_por IS NULL THEN N'Plataforma (automático)'
+                                    ELSE ur.nombre_completo END AS registrado_por,
+                               d.registrado_en, d.baja_en,
+                               CASE WHEN d.baja_en IS NOT NULL AND d.baja_por IS NULL THEN N'Plataforma (automático)'
+                                    ELSE ub.nombre_completo END AS baja_por,
+                               d.expediente_id
                         FROM decision_orden_suministro d
                         LEFT JOIN usuario ur ON ur.id = d.registrado_por
                         LEFT JOIN usuario ub ON ub.id = d.baja_por
@@ -419,7 +451,8 @@ public class SeguimientoRepository {
                         rs.getTimestamp("registrado_en").toLocalDateTime(),
                         rs.getTimestamp("baja_en") == null ? null : rs.getTimestamp("baja_en").toLocalDateTime(),
                         rs.getString("baja_por"), rs.getObject("expediente_id", Long.class),
-                        rs.getDate("esperar_hasta") == null ? null : rs.getDate("esperar_hasta").toLocalDate()))
+                        rs.getDate("esperar_hasta") == null ? null : rs.getDate("esperar_hasta").toLocalDate(),
+                        rs.getString("tipo_cancelacion")))
                 .list();
     }
 

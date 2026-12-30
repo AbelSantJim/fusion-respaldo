@@ -33,25 +33,25 @@ export const PASOS: DefinicionPaso[] = [
   {
     clave: 'ACUMULANDO', bloque: 'ORDENES', titulo: 'Acumulando pena', cuando: 'días 1 al 4 de atraso',
     unidad: ['orden', 'órdenes'],
-    queEs: 'Pasó su fecha límite sin llegar completa. La pena crece cada día hasta el tope del contrato.',
+    queEs: 'Pasó su fecha límite sin llegar completa. Cuentan los días de atraso hasta el tope del contrato; la pena es de lo que llegue tarde.',
     queHaces: 'Nada todavía: solo vigilar.'
   },
   {
     clave: 'POR_DECIDIR', bloque: 'ORDENES', titulo: '¿Cancelar o esperar?', cuando: 'no llegó completa',
     unidad: ['orden', 'órdenes'],
-    queEs: 'Pasó el tope sin llegar completa (nada o solo una parte), o se le venció la prórroga.',
-    queHaces: 'Decidir por orden: cancelarla (con motivo) o esperarla hasta una fecha. El oficio de pena sale ese día.'
+    queEs: 'Pasó el tope sin llegar completa (nada o solo una parte).',
+    queHaces: 'Decidir por orden: cancelarla (con motivo) o esperarla hasta una fecha (se proponen 45 días). En los dos casos lo que falta va a la deductiva.'
   },
   {
     clave: 'PRORROGA', bloque: 'ORDENES', titulo: 'Con prórroga', cuando: 'se espera hasta una fecha',
     unidad: ['orden', 'órdenes'],
-    queEs: 'Se decidió esperarla hasta una fecha. La pena ya no crece.',
-    queHaces: 'Dar seguimiento con el proveedor. Se puede cambiar la fecha o cancelarla. Si la fecha pasa sin que llegue completa, vuelve a decidirse.'
+    queEs: 'Se decidió esperarla hasta una fecha. Lo que llegue en la prórroga lleva pena.',
+    queHaces: 'Dar seguimiento con el proveedor. Se puede cambiar la fecha o cancelarla. Si la fecha pasa sin que llegue completa, se cancela sola: «Excedió la prórroga de tiempo adicional».'
   },
   {
     clave: 'POR_EMITIR', bloque: 'OFICIOS', titulo: 'Oficios por emitir', cuando: 'de pena o de deductiva',
     unidad: ['oficio', 'oficios'],
-    queEs: 'De pena: uno por orden que llegó tarde o ya se decidió. De deductiva: uno por pedido, con el 10% de lo que no llegó de sus órdenes canceladas.',
+    queEs: 'De pena: uno por orden, de lo que llegó tarde, cuando la orden se cierra. De deductiva: uno por pedido, con el 10% de lo que no llegó de sus órdenes decididas.',
     queHaces: 'Descargar el Word, revisarlo y, ya firmado, registrarlo con «Emitir oficio».'
   },
   {
@@ -64,10 +64,11 @@ export const PASOS: DefinicionPaso[] = [
 
 /** Los caminos que puede seguir una orden, en nombres de etapa (para la ayuda). */
 const CAMINOS: { cuando: string; pasos: string[] }[] = [
-  { cuando: 'Llega completa con atraso', pasos: ['Acumulando pena', 'Oficios por emitir'] },
-  { cuando: 'No llega completa y se cancela', pasos: ['Acumulando pena', '¿Cancelar o esperar?', 'Oficios por emitir (pena y deductiva)'] },
-  { cuando: 'No llega completa y se espera', pasos: ['Acumulando pena', '¿Cancelar o esperar?', 'Con prórroga', 'Oficios por emitir (pena)'] },
-  { cuando: 'Vence la prórroga sin llegar', pasos: ['Con prórroga', '¿Cancelar o esperar?'] },
+  { cuando: 'Llega completa con atraso', pasos: ['Acumulando pena', 'Oficios por emitir (pena)'] },
+  { cuando: 'Llega tarde y en parte, y se cancela', pasos: ['Acumulando pena', '¿Cancelar o esperar?', 'Oficios por emitir (pena y deductiva)'] },
+  { cuando: 'No llega nada y se cancela', pasos: ['Acumulando pena', '¿Cancelar o esperar?', 'Oficios por emitir (solo deductiva)'] },
+  { cuando: 'No llega completa y se espera', pasos: ['¿Cancelar o esperar?', 'Oficios por emitir (deductiva)', 'Con prórroga', 'Oficios por emitir (pena de lo que llegó tarde)'] },
+  { cuando: 'Se acaba la prórroga sin llegar', pasos: ['Con prórroga', 'Cancelada: excedió la prórroga de tiempo adicional', 'Oficios por emitir (pena, si algo llegó tarde)'] },
   { cuando: 'Ya emitido el oficio', pasos: ['Oficios por emitir', 'En Recursos Materiales', 'Recursos Financieros: pagó, o queda como obligación pendiente hasta que pague'] }
 ];
 

@@ -10,7 +10,7 @@ import { dinero, fechaTexto, mensajeError } from '../seguimiento-utilidades';
 
 /**
  * Oficio en Word con el formato que Farmacia envía a Recursos Materiales: el de pena (uno por orden de suministro) o el
- * de deductiva del pedido (órdenes canceladas). La plataforma propone el encabezado y la tabla, sin
+ * de deductiva del pedido (lo que no llegó de las órdenes decididas). La plataforma propone el encabezado y la tabla, sin
  * montos de sanción (RM los consulta y decide). La tabla lleva los días reales de atraso; Farmacia puede corregir la
  * fecha de entrega de cada renglón (la que capturó ella) y los días se vuelven a contar desde la fecha límite. Farmacia
  * ajusta los textos, descarga el .docx y lo revisa antes de firmarlo.

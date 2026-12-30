@@ -5,16 +5,17 @@ import java.time.LocalDate;
 
 /**
  * Un oficio por emitir: el de pena de una orden de suministro (uno por orden, también de las canceladas; solo lleva la
- * pena) o el de deductiva del pedido (uno por pedido, con sus órdenes canceladas; solo lleva la deducción). Los montos
- * son solo de las claves de ese oficio.
+ * pena de lo que llegó tarde) o el de deductiva del pedido (uno por pedido, con lo que faltaba de sus órdenes decididas
+ * al decidirlas; solo lleva la deducción). Los montos son solo de las claves de ese oficio (30/12/2026).
  *
- * @param estado            SIGUE_ATRASADO: no concluido y le falta algo (la sanción sigue creciendo);
+ * @param estado            SIGUE_ATRASADO: no concluido y le falta algo;
  *                          ENTREGADO_CON_ATRASO: llegó todo, pero después de la fecha límite;
  *                          CERRADO_INCOMPLETO: el ERP lo concluyó sin que llegara todo;
  *                          ORDEN_CANCELADA: Farmacia canceló la orden (su oficio de pena);
- *                          EN_PRORROGA: Farmacia decidió esperarla hasta una fecha que no ha pasado;
- *                          PRORROGA_VENCIDA: pasó esa fecha sin que llegara completa (vuelve a decidirse);
- *                          ORDENES_CANCELADAS: el renglón del oficio de deductiva
+ *                          EN_PRORROGA: Farmacia decidió esperarla hasta una fecha que no ha pasado (su oficio de pena
+ *                          sale al cerrarse);
+ *                          EXCEDIO_PRORROGA: se acabó la prórroga sin que llegara completa: quedó cancelada;
+ *                          ORDENES_DECIDIDAS: el renglón del oficio de deductiva
  * @param fechaCorte        último día con sanción: hoy si sigue atrasado; si no, el día en que llegó lo último o se cerró
  * @param ordenesSuministro órdenes de suministro distintas de sus renglones, separadas por coma; null si no tiene
  * @param diasAtraso        días que se cobran (con el tope del contrato)
@@ -30,8 +31,8 @@ import java.time.LocalDate;
  * @param diasMaximos       días de atraso que se cobran como máximo (4 si el contrato no tiene); el día de decisión es
  *                          el siguiente
  * @param tipo              oficio al que corresponde el renglón
- * @param listo             ya se puede emitir el oficio. Pena: su orden llegó completa con atraso o ya se decidió
- *                          (cancelar o esperar; sale el día de la decisión). Deductiva: el pedido no tiene órdenes por
+ * @param listo             ya se puede emitir el oficio. Pena: algo llegó tarde y la orden ya se cerró (llegó
+ *                          completa, se canceló o se acabó la prórroga). Deductiva: el pedido no tiene órdenes por
  *                          decidir
  * @param ordenesEnProrroga órdenes con prórroga vigente: en el de pena, 1 si su orden la tiene; en el de deductiva, las
  *                          del pedido

@@ -50,7 +50,7 @@
       <tr *ngIf="filtradas.length === 0">
         <td colspan="10" class="text-center text-muted py-4">No hay órdenes {{ modo === 'PRORROGA' ? 'con prórroga' : 'por decidir' }}{{ busqueda || pedidos.length ? ' con esta consulta' : '' }}.</td>
       </tr>
-      <tr *ngFor="let o of pagina_" [class.fila-antigua]="porVencer(o) || vencida(o)">
+      <tr *ngFor="let o of pagina_" [class.fila-antigua]="porVencer(o)">
         <td class="fw-semibold">
           <button type="button" class="link-pedido" (click)="verPedido.emit(o.pedidoId)" title="Ver el detalle del pedido">{{ o.folio }}</button>
         </td>
@@ -69,8 +69,6 @@
         </td>
         <td>
           {{ situacion(o) }}
-          <div *ngIf="vencida(o)" class="mt-1"><span class="badge-vencida" title="Se decidió esperarla y la fecha pasó sin que llegara completa">
-            Prórroga vencida el {{ fechaTexto(o.esperarHasta) }}</span></div>
         </td>
         <td *ngIf="modo === 'PRORROGA'" class="text-nowrap">
           <span class="badge-prorroga">{{ fechaTexto(o.esperarHasta) }}</span>
@@ -88,7 +86,7 @@
               <span>Cambiar fecha</span>
             </button>
             <button type="button" class="btn-toolbar btn-chico ms-1" (click)="abrir(o, 'CANCELAR')"
-                    title="Ya no se recibirá: cancelarla (resultan el oficio de pena y el de deductiva)">
+                    title="Ya no se recibirá: cancelarla (su oficio de pena sale si algo llegó tarde; la deductiva no cambia)">
               <span>Cancelar</span>
             </button>
           </ng-container>

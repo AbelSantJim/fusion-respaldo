@@ -170,7 +170,7 @@ function juntar(c: Criterios, pendientes: SancionPendiente[], porDecidir: OrdenS
     if ((paso !== 'ACUMULANDO' && paso !== 'POR_EMITIR') || !p.folio
         || !coincide(p.limiteNatural, p.folio, p.proveedor, p.contrato, p.ordenSuministro)) continue;
     lista.push({ paso, pedidoId: p.id, folio: p.folio, oficio: TIPOS_OFICIO[p.tipo],
-                 orden: p.tipo === 'DEDUCTIVA' ? 'Las canceladas' : p.ordenSuministro || 'Sin orden',
+                 orden: p.tipo === 'DEDUCTIVA' ? 'Lo que no llegó' : p.ordenSuministro || 'Sin orden',
                  proveedor: p.proveedor, detalle: paso === 'ACUMULANDO' ? 'La pena sigue creciendo' : 'Listo para emitir',
                  badge: null, vista: paso });
   }
@@ -188,7 +188,7 @@ function juntar(c: Criterios, pendientes: SancionPendiente[], porDecidir: OrdenS
     if (!x.pedidoFolio || !enFechas(x.limiteNatural)) continue;
     const etapa = etapaInfo(x.etapa);
     lista.push({ paso: 'RM', pedidoId: x.pedidoId, folio: x.pedidoFolio, oficio: `${TIPOS_OFICIO[x.tipo]} · ${x.folio}`,
-                 orden: x.tipo === 'DEDUCTIVA' ? 'Las canceladas' : x.ordenSuministro || 'Todo el pedido',
+                 orden: x.tipo === 'DEDUCTIVA' ? 'Lo que no llegó' : x.ordenSuministro || 'Todo el pedido',
                  proveedor: x.proveedor, detalle: etapa.etiqueta, badge: etapa.badge, vista: 'TODOS' });
   }
   const orden = PASOS.map(p => p.clave);

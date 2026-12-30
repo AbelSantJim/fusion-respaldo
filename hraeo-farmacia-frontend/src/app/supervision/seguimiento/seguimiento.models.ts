@@ -5,8 +5,8 @@ export type MedioReporte = 'CORREO' | 'FISICO';
 export type AreaSancion = 'FARMACIA' | 'RECURSOS_MATERIALES' | 'RECURSOS_FINANCIEROS';
 export type FormaPago = 'DEPOSITO' | 'DESCUENTO_FACTURA';
 /**
- * Oficio de Farmacia (28/12/2026): pena (ATRASO: la pena convencional de una orden, también si se canceló) o deductiva
- * (el % de lo que ya no se recibirá de las órdenes canceladas del pedido).
+ * Oficio de Farmacia (28/12/2026, revisado el 30/12/2026): pena (ATRASO: la pena convencional de una orden, solo de lo
+ * que llegó tarde) o deductiva (el % de lo que faltaba de las órdenes decididas del pedido, canceladas o con prórroga).
  */
 export type TipoOficio = 'ATRASO' | 'DEDUCTIVA';
 
@@ -59,7 +59,7 @@ export interface ResumenSeguimiento {
   porReportarDiasMax: number;
   /** Oficios de atraso de pedidos que todavía no llegan, dentro de los días que se cobran. */
   enMargen: number;
-  /** Órdenes en su día de decisión (o después) que no llegaron completas, sin decisión o con la prórroga vencida. */
+  /** Órdenes en su día de decisión (o después) que no llegaron completas y nadie ha decidido. */
   porDecidir: number;
   /** Órdenes que se decidió esperar hasta una fecha que todavía no pasa. */
   enProrroga: number;
@@ -88,9 +88,19 @@ export interface OrdenSancion {
   pena: number;
   /** SANCIONAR = esperarla hasta esperarHasta (prórroga); null = nadie ha decidido. */
   decision: 'SANCIONAR' | 'CANCELAR' | null;
-  /** Con SANCIONAR, hasta qué fecha se espera la orden. */
+  /** Con SANCIONAR, hasta qué fecha se espera la orden; en la que excedió la prórroga, el día en que terminó. */
   esperarHasta: string | null;
+  /** Con CANCELAR: la canceló Farmacia o se acabó su prórroga sin que llegara completa. */
+  tipoCancelacion: TipoCancelacion | null;
 }
+
+export type TipoCancelacion = 'FARMACIA' | 'EXCEDIO_PRORROGA';
+
+/** Categoría de la orden que se canceló sola al acabarse su prórroga (30/12/2026). */
+export const TEXTO_EXCEDIO_PRORROGA = 'Excedió la prórroga de tiempo adicional';
+
+/** Días de prórroga que se sugieren al esperar una orden; Farmacia elige la fecha final. */
+export const DIAS_PRORROGA_SUGERIDOS = 45;
 
 export function situacionOrden(o: OrdenSancion): string {
   return SITUACION_ORDEN[o.situacion];
@@ -103,16 +113,15 @@ function hoyDeLaOrden(o: OrdenSancion): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** Se decidió esperarla y ya pasó la fecha sin que llegara completa: vuelve a decidirse. */
 /** Monto que calculó Farmacia: la pena en el oficio de pena y la deducción en el de deductiva.
  * En ExpedienteResumen el backend ya manda en penaCalculada el monto que corresponde al tipo. */
 export function montoCalculado(e: { tipo: TipoOficio; penaCalculada: number; deduccionCalculada?: number }): number {
   return e.tipo === 'DEDUCTIVA' && e.deduccionCalculada != null ? e.deduccionCalculada : e.penaCalculada;
 }
 
-export function prorrogaVencida(o: OrdenSancion): boolean {
-  return o.decision === 'SANCIONAR' && o.situacion !== 'ENTREGADA_TARDE' && !!o.esperarHasta
-    && hoyDeLaOrden(o) > o.esperarHasta;
+/** Se acabó su prórroga sin que llegara completa: quedó cancelada («Excedió la prórroga de tiempo adicional»). */
+export function excedioProrroga(o: { decision: string | null; tipoCancelacion: TipoCancelacion | null }): boolean {
+  return o.decision === 'CANCELAR' && o.tipoCancelacion === 'EXCEDIO_PRORROGA';
 }
 
 /** Días que faltan para que venza la prórroga (0 = vence hoy). */
@@ -142,6 +151,8 @@ export interface DecisionRegistrada {
   expedienteId: number | null;
   /** Con SANCIONAR, hasta qué fecha se esperaba. */
   esperarHasta: string | null;
+  /** Con CANCELAR: FARMACIA o EXCEDIO_PRORROGA (la registró la plataforma). */
+  tipoCancelacion: TipoCancelacion | null;
 }
 
 /** SANCIONAR = esperar la orden hasta esperarHasta (prórroga); CANCELAR = ya no se recibe lo que falta. */
@@ -170,13 +181,13 @@ export interface PendienteEtapa {
 
 /**
  * Oficio por emitir (SancionVigente del backend): el de pena, uno por orden de suministro (solo la pena); el de
- * deductiva, uno por pedido con sus órdenes canceladas (solo la deducción).
+ * deductiva, uno por pedido con lo que faltaba de sus órdenes decididas (solo la deducción).
  */
 export interface SancionPendiente {
   id: number;
   folio: string | null;
-  estado: 'SIGUE_ATRASADO' | 'ENTREGADO_CON_ATRASO' | 'CERRADO_INCOMPLETO' | 'ORDENES_CANCELADAS'
-    | 'ORDEN_CANCELADA' | 'EN_PRORROGA' | 'PRORROGA_VENCIDA';
+  estado: 'SIGUE_ATRASADO' | 'ENTREGADO_CON_ATRASO' | 'CERRADO_INCOMPLETO' | 'ORDENES_DECIDIDAS'
+    | 'ORDEN_CANCELADA' | 'EN_PRORROGA' | 'EXCEDIO_PRORROGA';
   fechaCorte: string;
   ordenesSuministro: string | null;
   proveedor: string | null;
@@ -194,8 +205,8 @@ export interface SancionPendiente {
   diasMaximos: number;
   tipo: TipoOficio;
   /**
-   * Ya se puede emitir. Pena: la orden llegó completa con atraso o ya se decidió (cancelar o esperar). Deductiva: el
-   * pedido no tiene órdenes por decidir.
+   * Ya se puede emitir. Pena: algo llegó tarde y la orden ya se cerró (llegó completa, se canceló o se acabó la
+   * prórroga). Deductiva: el pedido no tiene órdenes por decidir.
    */
   listo: boolean;
   /** Órdenes con prórroga vigente (en el de pena, 1 si la suya la tiene). */

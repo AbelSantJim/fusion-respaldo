@@ -43,31 +43,45 @@ class CalculadoraSancionesTest {
         assertEquals(0, new BigDecimal(esperado).compareTo(real), () -> "esperado " + esperado + ", fue " + real);
     }
 
-    @Test
-    void sinRecibirNadaSeCongelaEnLosDiasMaximos() {
-        var r = calcular(pedido("PENDIENTE", null, 4, clave()));
-        assertEquals(4, r.diasAtraso());          // 05/11 a 08/11
-        igual("100", r.totalPena());                   // 4 × 2.5% de $1,000
-        igual("100", r.totalDeduccion());              // 10% de lo pedido: no se entregó nada
-        assertFalse(r.enCurso());                 // ya no crece
+    /** La misma clave, decidida por Farmacia (cancelada o con prórroga) el día indicado de noviembre. */
+    private static CalculadoraSanciones.Clave decidida(int dia, CalculadoraSanciones.Recepcion... recepciones) {
+        return new CalculadoraSanciones.Clave("010.000.0001", null, "OS-1", new BigDecimal("100"),
+                new BigDecimal("1000"), null, List.of(recepciones), false, LocalDate.of(2026, 11, dia));
     }
 
     @Test
-    void entregaParcialBajaElValorNoEntregado() {
-        // 05, 06 y 07 con 100 piezas (lo que llega el 07 todavía cuenta ese día); 08 y 09 con 50 (tope 5 días).
+    void siNoLlegaNadaSoloHayDeductiva() {
+        // 30/12/2026: la pena es por atraso de lo que llegó; lo que nunca llega solo lleva deductiva
+        var r = calcular(pedido("PENDIENTE", null, 4, decidida(9)));
+        assertEquals(4, r.diasAtraso());               // 05/11 a 08/11 siguen contando como días de atraso
+        igual("0", r.totalPena());
+        igual("100", r.totalDeduccion());              // 10% de lo que faltaba al decidir: todo
+        assertFalse(r.enCurso());
+    }
+
+    @Test
+    void tardeYParcialPenaDeLoQueLlegoYDeductivaDeLoQueNo() {
+        // Llegan 50 el 07 (tercer día); se decide el 09. Pena: 3 días × 2.5% de $500. Deductiva: 10% de las 50 que faltan.
+        var r = calcular(pedido("PENDIENTE", null, 4, decidida(9, llego(7, "50"))));
+        igual("37.50", r.totalPena());
+        igual("50", r.totalDeduccion());
+    }
+
+    @Test
+    void loQueLlegaEnLaProrrogaLlevaPenaPorTodosLosDias() {
+        // Se decidió esperar el 09; el 10 llegan 30 (en la prórroga): pena de los 4 días sobre $300. La deductiva no
+        // cambia: es de lo que faltaba al decidir.
+        var r = calcular(pedido("PENDIENTE", null, 4, decidida(9, llego(10, "30"))));
+        igual("30", r.totalPena());                    // 4 × 2.5% de $300
+        igual("100", r.totalDeduccion());
+    }
+
+    @Test
+    void sinDecisionLaDeduccionEsDeLoQueFaltaHoy() {
+        // Llegan 50 el 07; todavía nadie decide: se estima con lo que falta hoy
         var r = calcular(pedido("PENDIENTE", null, 5, clave(llego(7, "50"))));
-        igual("100", r.totalPena());                   // 3 × 25 + 2 × 12.50
-        igual("0", r.totalDeduccion());                // sí se entregó algo
-    }
-
-    @Test
-    void ordenCanceladaQueLlegoEnParteDeduceLoQueYaNoSeRecibe() {
-        // Farmacia canceló la orden: llegaron 30 de 100; la deductiva es el 10% de las 70 que faltan × $10 (28/12/2026)
-        var cancelada = new CalculadoraSanciones.Clave("010.000.0001", null, "OS-1", new BigDecimal("100"),
-                new BigDecimal("1000"), null, List.of(llego(10, "30")), true, false);
-        var r = calcular(pedido("PENDIENTE", null, 4, cancelada));
-        igual("70", r.totalDeduccion());
-        igual("100", r.totalPena());                   // los 4 días se cobran completos: llegó después del tope
+        igual("37.50", r.totalPena());                 // 05, 06 y 07: 2.5% de las 50 que llegaron tarde
+        igual("50", r.totalDeduccion());
     }
 
     @Test
@@ -82,7 +96,8 @@ class CalculadoraSancionesTest {
     void concluidoConEntregaParcialSigueHastaElTope() {
         var r = calcular(pedido("CONCLUIDO", LocalDate.of(2026, 11, 6), 5, clave(llego(6, "50"))));
         assertEquals(5, r.diasAtraso());
-        igual("87.50", r.totalPena());
+        igual("25", r.totalPena());                    // 05 y 06: las 50 que llegaron el 06
+        igual("50", r.totalDeduccion());
     }
 
     @Test
@@ -100,11 +115,11 @@ class CalculadoraSancionesTest {
     }
 
     @Test
-    void deduccionSoloDeLaClaveDeLaQueNoLlegoNada() {
+    void deduccionDeLoQueFaltaDeCadaClave() {
         var nada = new CalculadoraSanciones.Clave("010.000.0001", new BigDecimal("100"), new BigDecimal("1000"), List.of());
         var parte = new CalculadoraSanciones.Clave("010.000.0002", new BigDecimal("100"), new BigDecimal("2000"), List.of(llego(7, "50")));
         var r = calcular(new CalculadoraSanciones.Pedido(1, "PENDIENTE", LIMITE, null, 5, List.of(nada, parte)));
-        igual("100", r.totalDeduccion());
+        igual("200", r.totalDeduccion());              // $100 de la primera + 10% de 50 × $20
     }
 
     @Test
@@ -113,14 +128,14 @@ class CalculadoraSancionesTest {
         var r = calcular(pedido("PENDIENTE", null, 4, clave(llego(7, "50"))));
         assertEquals(4, r.dias().size());
         assertEquals(2, r.diasHabiles());
-        igual("25", r.dias().get(2).pena());          // 07: 100 pendientes al empezar el día
-        igual("12.50", r.dias().get(3).pena());       // 08: 50 pendientes
-        igual("87.50", r.dias().get(3).penaAcumulada());
+        igual("12.50", r.dias().get(2).pena());       // 07: las 50 que llegaron ese día
+        igual("0", r.dias().get(3).pena());           // 08: faltan 50, pero no han llegado
+        igual("37.50", r.dias().get(3).penaAcumulada());
         var c = r.claves().get(0);
         igual("50", c.recibida());
         igual("50", c.pendienteAlCorte());
-        assertEquals(4, c.diasConPena());
-        igual("87.50", c.totalPena());
+        assertEquals(3, c.diasConPena());
+        igual("37.50", c.totalPena());
     }
 
     @Test

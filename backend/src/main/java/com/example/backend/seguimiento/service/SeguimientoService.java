@@ -359,18 +359,19 @@ public class SeguimientoService {
                     : "las " + sinDecidir + " órdenes de suministro que no llegaron completas")
                     + " (etapa «¿Cancelar o esperar?»).");
         }
-        if (tipo == TipoOficio.DEDUCTIVA && ordenes.stream().noneMatch(OrdenSancion::cancelada)) {
-            throw new ConflictoException("El pedido no tiene órdenes de suministro canceladas.");
+        if (tipo == TipoOficio.DEDUCTIVA && ordenes.stream().noneMatch(o -> o.decision() != null)) {
+            throw new ConflictoException("El pedido no tiene órdenes de suministro decididas (canceladas o con prórroga).");
         }
         SancionPedido sancion = sanciones.detalle((int) reporte.pedidoId(), tipo, orden);
         if (tipo == TipoOficio.DEDUCTIVA && !sancion.aplica()) {
-            throw new ConflictoException("Las órdenes canceladas de este pedido ya salieron en su oficio de deductiva.");
+            throw new ConflictoException("Lo que faltaba de las órdenes decididas de este pedido ya salió en su oficio de "
+                    + "deductiva.");
         }
         if (!sancion.aplica()) {
             throw new ConflictoException("El pedido no tiene sanciones: " + sancion.motivo());
         }
         if (tipo == TipoOficio.DEDUCTIVA && signo(sancion.totalDeduccion()) <= 0) {
-            throw new ConflictoException("Las órdenes canceladas ya llegaron completas: no hay deductiva que cobrar.");
+            throw new ConflictoException("Las órdenes decididas ya habían llegado completas: no hay deductiva que cobrar.");
         }
         if (orden != null) {
             OrdenSancion o = ordenes.stream().filter(x -> x.ordenSuministro().equals(orden)).findFirst()
@@ -378,6 +379,12 @@ public class SeguimientoService {
             if (!o.ameritaOficioDePena()) {
                 throw new ConflictoException(o.porDecidir()
                         ? "Antes de emitir el oficio, decide si se cancela la orden o se espera (etapa «¿Cancelar o esperar?»)."
+                        : signo(o.pena()) <= 0 && o.cerrada()
+                        ? "No llegó nada con atraso: no hay pena convencional que cobrar (solo la deductiva)."
+                        : o.enProrroga()
+                        ? "La orden tiene prórroga hasta el " + o.esperarHasta().format(FECHA) + ": su oficio de pena sale "
+                                + "cuando llegue completa, se cancele o se acabe la prórroga (lo que llegue en ella "
+                                + "también lleva pena)."
                         : "La orden todavía está dentro de los días que se cobran: espera a que llegue completa o a que pasen.");
             }
         }
@@ -392,7 +399,7 @@ public class SeguimientoService {
                 repository.ligarDeductivas(reporte.pedidoId(), nuevo);
             }
             repository.registrarEvento(nuevo, EtapaSancion.OFICIO_EMITIDO, fecha,
-                    "Farmacia emitió el oficio " + oficio + " (" + (orden == null ? "deductiva de las órdenes canceladas"
+                    "Farmacia emitió el oficio " + oficio + " (" + (orden == null ? "deductiva de lo que no llegó"
                             : "pena · orden " + (orden.isEmpty() ? "sin capturar" : orden))
                             + "); cálculo de la plataforma: "
                             + dinero(tipo == TipoOficio.DEDUCTIVA ? calculo.deduccion() : calculo.pena()),
@@ -409,11 +416,13 @@ public class SeguimientoService {
 
     /**
      * Farmacia decide una orden de suministro que no llegó completa a su día de decisión (el siguiente a los días que se
-     * cobran; 28/12/2026): CANCELAR (lo que falta ya no se recibe; va al oficio de deductiva del pedido) o SANCIONAR
-     * (esperarla hasta esperarHasta: prórroga). En los dos casos su oficio de pena ya se puede emitir. Guarda congelados
-     * los plazos y el cálculo. Devuelve la orden como quedó.
-     * Una orden con prórroga (vigente o vencida) se puede cancelar o esperar hasta otra fecha: la decisión anterior se da
-     * de baja (queda en el historial) y se registra la nueva. Una cancelada ya no vuelve a esperarse.
+     * cobran; 28/12/2026, revisado el 30/12/2026): CANCELAR (lo que falta ya no se recibe) o SANCIONAR (esperarla hasta
+     * esperarHasta: prórroga; la pantalla sugiere 45 días). En los dos casos lo que faltaba ese día va al oficio de
+     * deductiva del pedido; su oficio de pena sale cuando la orden se cierre. Guarda congelados los plazos y el cálculo.
+     * Devuelve la orden como quedó.
+     * Una orden con prórroga se puede cancelar o esperar hasta otra fecha: la decisión anterior se da de baja (queda en
+     * el historial) y la nueva conserva el día de la primera decisión y el oficio de deductiva. Si la prórroga se acaba
+     * sin que llegue completa, la orden se cancela sola (CancelacionProrrogas); una cancelada ya no vuelve a esperarse.
      */
     public OrdenSancion decidir(DecisionOrden decision, Solicitante solicitante) {
         if (decision == null || decision.decision() == null) {
@@ -446,24 +455,64 @@ public class SeguimientoService {
                 .filter(x -> x.ordenSuministro().equals(orden)).findFirst()
                 .orElseThrow(() -> new ConflictoException("La orden de suministro no tiene sanción."));
         if (!o.porDecidir() && !o.enProrroga()) {
-            throw new ConflictoException(o.cancelada() ? "Esta orden ya se canceló."
+            throw new ConflictoException(o.excedioProrroga()
+                    ? "Esta orden quedó cancelada: se acabó su prórroga sin que llegara completa («"
+                            + OrdenSancion.TEXTO_EXCEDIO_PRORROGA + "»)."
+                    : o.cancelada() ? "Esta orden ya se canceló."
                     : o.completa() ? "La orden llegó completa: ya no hay nada que decidir."
                     : "La orden todavía no llega a su día de decisión (día " + o.diaDecision() + ").");
         }
-        // Con prórroga (vigente o vencida): se da de baja la espera anterior
-        boolean cambio = o.esperando();
         BigDecimal pena = redondear(o.pena());
         long quien = solicitante.usuarioId();
         LocalDate hasta = esperarHasta;
-        transaccion.executeWithoutResult(estado -> {
-            if (cambio && !repository.darDeBajaEspera(o.pedidoId(), o.ordenSuministro(), quien)) {
-                throw new ConflictoException("Alguien más cambió la decisión de esta orden. Vuelve a consultar.");
-            }
-            repository.insertarDecision(o, tipo, hasta, pena, comentario, quien);
-        });
+        String tipoCancelacion = tipo.equals(OrdenSancion.CANCELAR) ? OrdenSancion.CANCELADA_POR_FARMACIA : null;
+        transaccion.executeWithoutResult(estado -> reemplazarDecision(o, tipo, hoy, hasta, tipoCancelacion, pena,
+                comentario, quien));
         return new OrdenSancion(o.pedidoId(), o.folio(), o.ordenSuministro(), o.proveedor(), o.contrato(),
                 o.fechaRequerida(), o.limiteNatural(), o.limiteErp(), o.dia(), o.diasSancion(), o.diasMaximos(),
-                o.situacion(), pena, tipo, hasta);
+                o.situacion(), pena, tipo, hasta, tipoCancelacion);
+    }
+
+    /**
+     * Registra la decisión de una orden. Si se estaba esperando (prórroga vigente o acabada), da de baja esa decisión y la
+     * nueva conserva el día de la primera decisión (de ahí sale la deductiva) y el oficio de deductiva en que ya salió.
+     * quien: null = la plataforma. Sin transacción propia.
+     */
+    private void reemplazarDecision(OrdenSancion o, String decision, LocalDate fecha, LocalDate esperarHasta,
+                                    String tipoCancelacion, BigDecimal pena, String comentario, Long quien) {
+        boolean seEsperaba = o.esperando() || o.excedioProrroga();
+        Optional<SeguimientoRepository.DecisionVigente> anterior = seEsperaba
+                ? repository.decisionVigente(o.pedidoId(), o.ordenSuministro()) : Optional.empty();
+        if (seEsperaba && (anterior.isEmpty()
+                || !OrdenSancion.SANCIONAR.equals(anterior.get().decision())
+                || !repository.darDeBajaEspera(o.pedidoId(), o.ordenSuministro(), quien))) {
+            throw new ConflictoException("Alguien más cambió la decisión de esta orden. Vuelve a consultar.");
+        }
+        repository.insertarDecision(o, decision, fecha, esperarHasta, tipoCancelacion, pena, comentario, quien,
+                anterior.map(SeguimientoRepository.DecisionVigente::primeraDecision).orElse(fecha),
+                anterior.map(SeguimientoRepository.DecisionVigente::expedienteId).orElse(null));
+    }
+
+    /**
+     * Registra como canceladas (EXCEDIO_PRORROGA, «Excedió la prórroga de tiempo adicional») las órdenes cuya prórroga
+     * terminó antes de hoy sin que llegaran completas; lo que llegue después ya no cuenta. La cancelación lleva la fecha
+     * del día siguiente al fin de la prórroga y la registra la plataforma (sin usuario). Devuelve cuántas registró.
+     */
+    public int cancelarProrrogasExcedidas(LocalDate hoy) {
+        int registradas = 0;
+        for (OrdenSancion o : sanciones.prorrogasExcedidasSinRegistrar(hoy)) {
+            String motivo = OrdenSancion.TEXTO_EXCEDIO_PRORROGA + " (se esperaba hasta el "
+                    + o.esperarHasta().format(FECHA) + ")";
+            try {
+                transaccion.executeWithoutResult(estado -> reemplazarDecision(o, OrdenSancion.CANCELAR,
+                        o.esperarHasta().plusDays(1), o.esperarHasta(), OrdenSancion.EXCEDIO_PRORROGA,
+                        redondear(o.pena()), motivo, null));
+                registradas++;
+            } catch (ConflictoException e) {
+                // Farmacia la decidió al mismo tiempo: se queda su decisión
+            }
+        }
+        return registradas;
     }
 
     // ------------------------------------------------------------------ Avances

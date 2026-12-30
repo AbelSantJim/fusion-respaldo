@@ -60,7 +60,8 @@ final class BitacoraSigepa {
             WHERE ev.fecha_evento >= ? AND ev.fecha_evento < ?""".formatted(area("ev.registrado_por"), FOLIO_PEDIDO, JOIN_PEDIDO.formatted("se")),
             """
             SELECT d.registrado_en, NULL, %s, N'Seguimiento de sanciones',
-                   CASE d.decision WHEN 'CANCELAR' THEN N'Orden de suministro: cancelar' ELSE N'Orden de suministro: esperar (prórroga)' END,
+                   CASE WHEN d.tipo_cancelacion = 'EXCEDIO_PRORROGA' THEN N'Orden de suministro: excedió la prórroga de tiempo adicional (cancelada)'
+                        WHEN d.decision = 'CANCELAR' THEN N'Orden de suministro: cancelar' ELSE N'Orden de suministro: esperar (prórroga)' END,
                    d.registrado_por, NULL, NULL, d.dias_sancion, N'días de atraso', d.comentario,
                    CASE WHEN EXISTS (SELECT 1 FROM decision_orden_suministro a WHERE a.pedido_compra_id = d.pedido_compra_id
                                      AND a.orden_suministro = d.orden_suministro AND a.id <> d.id AND %s)

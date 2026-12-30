@@ -25,7 +25,7 @@
       <ng-container *ngIf="!cargando && expediente as e">
         <div class="montos">
           <div><span>Cálculo de Farmacia (sugerencia)</span><strong>{{ dinero(montoCalculado(e)) }}</strong>
-            <small *ngIf="e.tipo === 'DEDUCTIVA'">Deductiva de lo que no se entregó (órdenes canceladas)</small>
+            <small *ngIf="e.tipo === 'DEDUCTIVA'">Deductiva de lo que no llegó (órdenes decididas)</small>
             <small *ngIf="e.tipo !== 'DEDUCTIVA'">{{ e.diasAtraso }} días de sanción al {{ fechaTexto(e.fechaCorte) }}</small></div>
           <div *ngIf="e.tipo !== 'DEDUCTIVA' && e.deduccionCalculada > 0"><span>Deducción calculada</span><strong>{{ dinero(e.deduccionCalculada) }}</strong></div>
           <div class="final"><span>Monto final (RM)</span><strong>{{ dinero(e.montoFinal) }}</strong></div>

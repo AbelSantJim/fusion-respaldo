@@ -101,9 +101,7 @@ public class OficioSancionService {
             if (!sancion.aplica()) {
                 throw new ConflictoException("La orden no tiene sanción por atraso: " + sancion.motivo());
             }
-            // Lo que falta lleva los días de atraso hasta hoy (o hasta la fecha del oficio ya emitido)
-            LocalDate hasta = expediente.map(Expediente::fechaOficioFarmacia).orElse(LocalDate.now());
-            renglones = renglones(delPedido, pedido.fechaEntrega(), hasta);
+            renglones = renglones(delPedido, pedido.fechaEntrega());
         }
         BigDecimal total = renglones.stream().map(RenglonOficio::importe).reduce(BigDecimal.ZERO, BigDecimal::add);
         return new DatosOficio(pedido.id(), pedido.folio(), pedido.proveedor(), pedido.contrato(),
@@ -155,15 +153,16 @@ public class OficioSancionService {
     }
 
     /**
-     * Renglones del oficio de cancelación: uno por renglón del pedido de las órdenes canceladas, con lo solicitado, lo
-     * recibido (nada, porque solo se cancela lo que no llegó) y el importe de lo solicitado.
+     * Renglones del oficio de deductiva: uno por renglón del pedido de las órdenes decididas (canceladas o con prórroga),
+     * con lo solicitado, lo recibido hasta el día de la decisión y el importe de lo que faltaba ese día (30/12/2026).
      */
     static List<RenglonOficio> renglonesDeductiva(List<RenglonPedido> pedido, LocalDate fechaLimite) {
         List<RenglonOficio> filas = new ArrayList<>();
         for (RenglonPedido r : pedido) {
-            BigDecimal recibido = r.entradas().stream().map(EntradaRenglon::cantidad)
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
-            // Importe de lo que ya no se recibirá: lo pedido menos lo que llegó (28/12/2026)
+            BigDecimal recibido = r.entradas().stream()
+                    .filter(e -> r.decididaEl() == null || e.fecha() == null || !e.fecha().isAfter(r.decididaEl()))
+                    .map(EntradaRenglon::cantidad).reduce(BigDecimal.ZERO, BigDecimal::add);
+            // Importe de lo que faltaba el día en que se decidió la orden
             BigDecimal falta = r.cantidad().subtract(recibido).max(BigDecimal.ZERO);
             filas.add(new RenglonOficio(r.clave(), r.descripcion(), r.ordenSuministro(), fechaLimite, null,
                     r.cantidad(), recibido, null, null, importe(falta, r.costo()), null));
@@ -172,28 +171,20 @@ public class OficioSancionService {
     }
 
     /**
-     * Renglones de la tabla del oficio: cada entrada que llegó después de la fecha límite (las que llegaron a tiempo no
-     * se sancionan) y, por cada renglón del pedido que no se entregó completo, uno "sin entrega" con lo pendiente al corte.
-     * Los días cuentan como en el cálculo de sanciones: el día en que llegó la entrada todavía se sanciona.
+     * Renglones de la tabla del oficio de pena: cada entrada que llegó después de la fecha límite (las que llegaron a
+     * tiempo no se sancionan). Lo que no llegó ya no va aquí: va en el oficio de deductiva (30/12/2026). Los días cuentan
+     * como en el cálculo de sanciones: el día en que llegó la entrada todavía se sanciona.
      */
-    static List<RenglonOficio> renglones(List<RenglonPedido> pedido, LocalDate fechaLimite, LocalDate hasta) {
+    static List<RenglonOficio> renglones(List<RenglonPedido> pedido, LocalDate fechaLimite) {
         List<RenglonOficio> filas = new ArrayList<>();
         for (RenglonPedido r : pedido) {
-            BigDecimal recibido = BigDecimal.ZERO;
             for (EntradaRenglon e : r.entradas()) {
-                recibido = recibido.add(e.cantidad());
                 if (e.fecha() != null && !e.fecha().isAfter(fechaLimite)) {
                     continue;
                 }
                 filas.add(new RenglonOficio(r.clave(), r.descripcion(), r.ordenSuministro(), fechaLimite, e.fecha(),
                         r.cantidad(), e.cantidad(), e.factura(), dias(fechaLimite, e.fecha()),
                         importe(e.cantidad(), r.costo()), e.movimiento()));
-            }
-            BigDecimal pendiente = r.cantidad().subtract(recibido);
-            if (pendiente.signum() > 0) {
-                filas.add(new RenglonOficio(r.clave(), r.descripcion(), r.ordenSuministro(), fechaLimite, null,
-                        r.cantidad(), BigDecimal.ZERO, null, dias(fechaLimite, hasta),
-                        importe(pendiente, r.costo()), null));
             }
         }
         return filas;
@@ -218,7 +209,7 @@ public class OficioSancionService {
         }
         if (tipo == TipoOficio.DEDUCTIVA) {
             if (renglones.stream().anyMatch(r -> r.cantidadRecibida().signum() > 0)) {
-                avisos.add("Llegó una parte de alguna orden cancelada: el importe es solo de lo que ya no se recibirá.");
+                avisos.add("Llegó una parte antes de decidir alguna orden: el importe es solo de lo que faltaba ese día.");
             }
             return avisos;
         }
@@ -227,11 +218,6 @@ public class OficioSancionService {
         if (sinFactura > 0) {
             avisos.add(sinFactura + " entrada(s) sin factura en la plataforma: escríbela en el oficio (la sincronización "
                     + "nocturna trae las facturas del ERP).");
-        }
-        long sinEntrega = renglones.stream().filter(r -> r.movimiento() == null).count();
-        if (sinEntrega > 0) {
-            avisos.add(sinEntrega + " clave(s) no se entregaron completas: van como \"SIN ENTREGA\" con lo que falta y los "
-                    + "días de atraso hasta hoy.");
         }
         if (renglones.stream().anyMatch(r -> r.diasSancion() == null)) {
             avisos.add("Hay entradas sin fecha capturada en el ERP: revisa la fecha de entrega y los días de sanción.");

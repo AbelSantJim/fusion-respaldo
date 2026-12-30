@@ -5,7 +5,7 @@
         <h4>Emitir oficio de {{ tiposOficio[tipo].toLowerCase() }} · Pedido {{ folio || sancion?.folio }}<ng-container
             *ngIf="tipo === 'ATRASO' && orden"> · Orden {{ orden }}</ng-container></h4>
         <div class="sub">Paso 1 de 6: Farmacia emite el oficio. Después se registra su envío a Recursos Materiales.
-          {{ tipo === 'DEDUCTIVA' ? 'Incluye solo las órdenes de suministro que se cancelaron: el 10% de lo que no llegó.'
+          {{ tipo === 'DEDUCTIVA' ? 'Incluye las órdenes de suministro decididas (canceladas o con prórroga): el 10% de lo que faltaba al decidirlas.'
              : 'Un oficio por orden de suministro: incluye solo las claves de esta orden.' }}</div>
       </div>
       <button type="button" class="close-btn" (click)="cerrar.emit()">&times;</button>

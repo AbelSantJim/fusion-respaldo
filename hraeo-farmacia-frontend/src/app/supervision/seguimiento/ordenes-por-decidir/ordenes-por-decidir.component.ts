@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Subscription } from 'rxjs';
 import { SeguimientoService } from '../seguimiento.service';
-import { OrdenSancion, diasParaVencer, prorrogaVencida, situacionOrden } from '../seguimiento.models';
+import { OrdenSancion, diasParaVencer, situacionOrden } from '../seguimiento.models';
 import { PaginacionComponent } from '../comun/paginacion/paginacion.component';
 import { ExportacionService, FiltroExportacion, OpcionesExportacion } from '../exportacion.service';
 import { AYUDA_FECHA_LIMITE, dinero, fechaTexto, mensajeError } from '../seguimiento-utilidades';
@@ -17,11 +17,10 @@ type OrdenOrdenes = 'limiteNatural' | 'limiteErp' | 'dias' | 'pena' | 'esperarHa
 const DIAS_POR_VENCER = 3;
 
 /**
- * Etapas de órdenes de suministro de Seguimiento de sanciones (28/12/2026):
+ * Etapas de órdenes de suministro de Seguimiento de sanciones (28/12/2026, revisado el 30/12/2026):
  * - «¿Cancelar o esperar?» (POR_DECIDIR): órdenes que no llegaron completas en su día de decisión (el siguiente a los
- *   días que se cobran) o a las que se les venció la prórroga. Farmacia decide si la cancela (oficio de pena y de
- *   deductiva) o la espera hasta una fecha (prórroga; su oficio de pena sale ese día). La cancelación en el ERP la hace
- *   quien corresponda.
+ *   días que se cobran). Farmacia decide si la cancela o la espera hasta una fecha (prórroga; se proponen 45 días). En
+ *   los dos casos lo que falta va al oficio de deductiva. La cancelación en el ERP la hace quien corresponda.
  * - «Con prórroga» (PRORROGA): órdenes que se decidió esperar hasta una fecha que todavía no pasa. Se puede cambiar la
  *   fecha o cancelarlas (la decisión anterior queda en el historial). Si la fecha pasa sin que lleguen completas, vuelven
  *   a «¿Cancelar o esperar?».
@@ -54,7 +53,6 @@ export class OrdenesPorDecidirComponent implements OnInit, OnDestroy {
   readonly situacion = situacionOrden;
   readonly plazo = etiquetaPlazoSancion;
   readonly diferencia = diferenciaLimites;
-  readonly vencida = prorrogaVencida;
   readonly paraVencer = diasParaVencer;
   readonly diasPorVencer = DIAS_POR_VENCER;
 
@@ -183,12 +181,13 @@ export class OrdenesPorDecidirComponent implements OnInit, OnDestroy {
 
   textoVence(o: OrdenSancion): string {
     const d = diasParaVencer(o);
-    return d == null ? '' : d <= 0 ? 'Vence hoy' : d === 1 ? 'Vence mañana' : `Faltan ${d} días`;
+    return d == null ? '' : d < 0 ? 'Venció: se cancela al confirmar en Intelisis que no llegó'
+      : d === 0 ? 'Vence hoy' : d === 1 ? 'Vence mañana' : `Faltan ${d} días`;
   }
 
-  /** Cuántas de las consultadas tienen la prórroga vencida (por decidir) o por vencer (con prórroga). */
+  /** Cuántas de las consultadas tienen la prórroga por vencer (con prórroga). */
   get resaltadas(): number {
-    return this.filtradas.filter(o => this.modo === 'PRORROGA' ? this.porVencer(o) : prorrogaVencida(o)).length;
+    return this.modo === 'PRORROGA' ? this.filtradas.filter(o => this.porVencer(o)).length : 0;
   }
 
   exportarExcel(): void {
@@ -216,7 +215,7 @@ export class OrdenesPorDecidirComponent implements OnInit, OnDestroy {
         Proveedor: o.proveedor ?? '—',
         'Fecha límite': fechaTexto(o.limiteNatural),
         'Límite ERP': fechaTexto(o.limiteErp),
-        Situación: situacionOrden(o) + (prorrogaVencida(o) ? ` (prórroga vencida el ${fechaTexto(o.esperarHasta)})` : '')
+        Situación: situacionOrden(o)
       };
       if (this.modo === 'PRORROGA') {
         fila['Esperar hasta'] = fechaTexto(o.esperarHasta);

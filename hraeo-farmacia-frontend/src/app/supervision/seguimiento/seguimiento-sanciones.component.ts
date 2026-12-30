@@ -65,10 +65,10 @@ const ESTADO_PEDIDO: Record<SancionPendiente['estado'], string> = {
   SIGUE_ATRASADO: 'Entrega incompleta',
   ENTREGADO_CON_ATRASO: 'Llegó completa con atraso',
   CERRADO_INCOMPLETO: 'Cerrado sin llegar todo',
-  ORDENES_CANCELADAS: 'Órdenes canceladas',
+  ORDENES_DECIDIDAS: 'Lo que no llegó',
   ORDEN_CANCELADA: 'Se canceló',
   EN_PRORROGA: 'Con prórroga',
-  PRORROGA_VENCIDA: 'Prórroga vencida'
+  EXCEDIO_PRORROGA: 'Excedió la prórroga de tiempo adicional'
 };
 
 /** Lo que cobra el oficio: la pena en el de pena; la deducción en el de deductiva. */
@@ -121,7 +121,7 @@ export class SeguimientoSancionesComponent implements OnInit, OnDestroy {
     { clave: 'pedido', etiqueta: 'Pedido', valor: p => p.folio },
     { clave: 'tipo', etiqueta: 'Oficio', valor: p => TIPOS_OFICIO[p.tipo] },
     { clave: 'orden', etiqueta: 'Orden de suministro',
-      valor: p => p.tipo === 'DEDUCTIVA' ? 'Las canceladas' : p.ordenSuministro || 'Sin orden' },
+      valor: p => p.tipo === 'DEDUCTIVA' ? 'Lo que no llegó' : p.ordenSuministro || 'Sin orden' },
     { clave: 'proveedor', etiqueta: 'Proveedor', valor: p => p.proveedor },
     { clave: 'contrato', etiqueta: 'Contrato', valor: p => p.contrato, marcada: false },
     { clave: 'fechaEntrega', etiqueta: 'Fecha límite', valor: p => fechaTexto(p.limiteNatural) },
@@ -464,11 +464,12 @@ export class SeguimientoSancionesComponent implements OnInit, OnDestroy {
     if (this.enPendientes) this.cargarLista();
     const orden = o.ordenSuministro ? `La orden ${o.ordenSuministro}` : 'Los renglones sin orden de suministro';
     this.aviso = o.decision === 'CANCELAR'
-      ? { texto: `${orden} del pedido ${o.folio} se canceló: ya puedes emitir su oficio de pena y el oficio de deductiva `
-                 + 'del pedido (en cuanto no le queden órdenes por decidir). Avisa la cancelación al proveedor y en el ERP.',
+      ? { texto: `${orden} del pedido ${o.folio} se canceló: ya puedes emitir el oficio de deductiva del pedido (en cuanto `
+                 + 'no le queden órdenes por decidir) y, si algo llegó tarde, el de pena de la orden. Avisa la cancelación al '
+                 + 'proveedor y en el ERP.',
           ir: { vista: 'POR_EMITIR', folio: o.folio, etiqueta: 'Ver en Oficios por emitir' } }
-      : { texto: `${orden} del pedido ${o.folio} se esperará hasta el ${fechaTexto(o.esperarHasta)}. Su oficio de pena `
-                 + 'ya se puede emitir en «Oficios por emitir», si todavía no se emite.',
+      : { texto: `${orden} del pedido ${o.folio} se esperará hasta el ${fechaTexto(o.esperarHasta)}. Lo que faltaba va al `
+                 + 'oficio de deductiva del pedido; el de pena sale cuando llegue completa o se acabe la prórroga.',
           ir: { vista: 'PRORROGA', folio: o.folio, etiqueta: 'Ver en Con prórroga' } };
   }
 
@@ -753,7 +754,7 @@ export class SeguimientoSancionesComponent implements OnInit, OnDestroy {
 
 /** La orden del expediente: deductiva = las canceladas; pena sin orden = expediente anterior de todo el pedido. */
 function ordenDeExpediente(x: ExpedienteResumen): string {
-  return x.tipo === 'DEDUCTIVA' ? 'Las canceladas' : x.ordenSuministro || 'Todo el pedido';
+  return x.tipo === 'DEDUCTIVA' ? 'Lo que no llegó' : x.ordenSuministro || 'Todo el pedido';
 }
 
 /** Cuántos hay en cada etapa de la barra; en «En Recursos Materiales», los expedientes en curso (sin los pagados; las obligaciones pendientes sí cuentan). */

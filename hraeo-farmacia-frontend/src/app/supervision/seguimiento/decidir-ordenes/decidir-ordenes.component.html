@@ -7,7 +7,7 @@
     <div class="modal-body">
       <p *ngIf="primera as p" class="encabezado">
         Pedido <strong>{{ p.folio }}</strong> · {{ p.proveedor }}<br>
-        <span *ngIf="accion === 'DECIDIR'" class="text-muted">Estas órdenes no llegaron completas en los días que se cobran. Elige para cada una si se cancela o se espera hasta una fecha; las que no elijas siguen por decidir.</span>
+        <span *ngIf="accion === 'DECIDIR'" class="text-muted">Estas órdenes no llegaron completas en los días que se cobran. Elige para cada una si se cancela o se espera hasta una fecha (se proponen {{ diasSugeridos }} días); en los dos casos lo que falta va al oficio de deductiva. Las que no elijas siguen por decidir.</span>
         <span *ngIf="accion === 'PRORROGA'" class="text-muted">Elige la nueva fecha hasta la que se espera. La anterior queda en el historial.</span>
         <span *ngIf="accion === 'CANCELAR'" class="text-muted">Se estaba esperando esta orden. Si ya no se recibirá, cancélala: la prórroga queda en el historial.</span>
       </p>
@@ -15,7 +15,6 @@
       <div class="orden" *ngFor="let e of elecciones">
         <div class="orden-titulo">
           {{ nombreOrden(e.orden) }}
-          <span *ngIf="vencida(e.orden)" class="marca-vencida">Prórroga vencida el {{ fechaTexto(e.orden.esperarHasta) }}</span>
         </div>
         <div class="orden-datos">
           {{ situacion(e.orden) }} · límite {{ fechaTexto(e.orden.limiteNatural) }} ·
@@ -40,7 +39,7 @@
           <button type="button" class="opcion opcion-esperar" role="radio" [attr.aria-checked]="e.decision === 'SANCIONAR'"
                   [class.elegida]="e.decision === 'SANCIONAR'" [disabled]="guardando" (click)="elegir(e, 'SANCIONAR')">
             <span class="opcion-titulo">Esperar hasta…</span>
-            <span class="opcion-nota">Darle una prórroga</span>
+            <span class="opcion-nota">Darle una prórroga ({{ diasSugeridos }} días sugeridos)</span>
           </button>
         </div>
 
@@ -57,15 +56,17 @@
           </div>
           <p class="efecto">
             <ng-container *ngIf="e.esperarHasta">Se espera {{ diasHasta(e.esperarHasta) }} {{ diasHasta(e.esperarHasta) === 1 ? 'día' : 'días' }} más, hasta el <strong>{{ fechaTexto(e.esperarHasta) }}</strong>. </ng-container>
-            La orden pasa a «Con prórroga» y la pena ya no crece. <ng-container *ngIf="accion === 'DECIDIR' && !e.orden.decision">Su <strong>oficio de pena</strong> ({{ dinero(e.orden.pena) }}) ya se puede emitir hoy en «Oficios por emitir». </ng-container>Si para esa fecha no llega completa, vuelve a «¿Cancelar o esperar?».
+            La orden pasa a «Con prórroga». <ng-container *ngIf="accion === 'DECIDIR' && !e.orden.decision">Lo que falta hoy va al <strong>oficio de deductiva</strong> del pedido (10%), que ya se puede emitir. </ng-container>Lo que llegue en la prórroga lleva pena convencional: el <strong>oficio de pena</strong> sale cuando llegue completa o se acabe la prórroga. Si para esa fecha no llega completa, la orden se cancela sola: «Excedió la prórroga de tiempo adicional».
           </p>
         </ng-container>
         <ng-container *ngIf="e.decision === 'CANCELAR'">
           <div class="efecto efecto-cancelar">
-            Lo que falta ya no se recibirá. Resultan <strong>dos oficios</strong>:
+            Lo que falta ya no se recibirá.
             <ul>
-              <li><span class="chip-oficio pena">Oficio de pena</span> de la orden: {{ dinero(e.orden.pena) }} (los días que se cobran){{ e.orden.decision ? ', si todavía no se emite' : '' }}.</li>
-              <li><span class="chip-oficio deductiva">Oficio de deductiva</span> del pedido: el 10% de lo que no llegó.</li>
+              <li *ngIf="e.orden.pena > 0"><span class="chip-oficio pena">Oficio de pena</span> de la orden: {{ dinero(e.orden.pena) }}, de lo que llegó tarde.</li>
+              <li *ngIf="!(e.orden.pena > 0)"><span class="chip-oficio pena">Sin oficio de pena</span>: no llegó nada con atraso.</li>
+              <li *ngIf="!e.orden.decision"><span class="chip-oficio deductiva">Oficio de deductiva</span> del pedido: el 10% de lo que no llegó.</li>
+              <li *ngIf="e.orden.decision"><span class="chip-oficio deductiva">Deductiva</span>: la de lo que faltaba al darle la prórroga; no cambia.</li>
             </ul>
             La plataforma solo lo registra: avisa al proveedor y cancela la orden en el ERP.
           </div>
